@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OJqACM · 本地 Online Judge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#/problems">OJ<span>q</span>ACM</a>
+    <nav class="nav" id="nav">
+      <a href="#/problems" data-route="problems">题库</a>
+      <a href="#/submissions" data-route="submissions">提交记录</a>
+      <a href="#/lists" data-route="lists">题单 / 考试</a>
+      <a href="#/stats" data-route="stats">统计</a>
+      <a href="#/settings" data-route="settings">设置</a>
+    </nav>
+    <div class="topbar-right">
+      <span class="offline-badge" id="offlineBadge" hidden>离线版 · 不可判题</span>
+      <div class="notify-wrap">
+        <button class="btn ghost" id="notifyBtn" title="通知中心">通知<span class="notify-badge" id="notifyBadge" hidden>0</span></button>
+        <div class="notify-panel" id="notifyPanel" hidden></div>
+      </div>
+      <button class="btn ghost" id="userChip" title="点击修改用户名">player</button>
+      <button class="btn ghost" id="themeBtn" title="切换主题">浅色</button>
+    </div>
+  </header>
+
+  <main id="app" class="app">
+    <div class="loading"><span class="spin"></span> 正在加载 OJqACM…</div>
+  </main>
+
+  <div id="toast-root" class="toast-root"></div>
+  <div id="modal-root"></div>
+  <canvas id="confetti-canvas"></canvas>
+
+  <script src="latex.js"></script>
+  <script src="editor.js"></script>
+  <script src="app.js"></script>
+  <script src="views-problems.js"></script>
+  <script src="views-problem.js"></script>
+  <script src="views-exam.js"></script>
+  <script src="views-misc.js"></script>
+</body>
+</html>

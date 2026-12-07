@@ -1,0 +1,457 @@
+'use strict';
+(function () {
+  const App = window.App;
+  const S = App.S;
+  const esc = App.esc;
+
+  function myDoneSubmissions() {
+    return S.submissions.filter(function (s) { return s.user === S.user && s.phase === 'done'; });
+  }
+
+  App.route('stats', async function () {
+    const subs = myDoneSubmissions();
+    const acSubs = subs.filter(function (s) { return s.status === 'ac'; });
+    const solvedSet = new Set(acSubs.map(function (s) { return s.problemId; }));
+    const rate = subs.length ? Math.round(acSubs.length / subs.length * 100) : 0;
+
+    const byDay = {};
+    const days = [];
+    const today = new Date();
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      d.setDate(d.getDate() - i);
+      const key = App.dayKey(d);
+      byDay[key] = { total: 0, ac: 0 };
+      days.push({ key: key, date: d });
+    }
+    subs.forEach(function (s) {
+      const d = new Date(s.createdAt);
+      const key = App.dayKey(d);
+      if (byDay[key]) {
+        byDay[key].total++;
+        if (s.status === 'ac') byDay[key].ac++;
+      }
+    });
+    let streak = 0;
+    (function () {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      function has(day) { return byDay[App.dayKey(day)] && byDay[App.dayKey(day)].total > 0; }
+      if (!has(d)) {
+        d.setDate(d.getDate() - 1);
+        if (!has(d)) return;
+      }
+      while (has(d)) { streak++; d.setDate(d.getDate() - 1); }
+    })();
+    const maxDay = Math.max(1, days.reduce(function (m, d) { return Math.max(m, byDay[d.key].total); }, 0));
+    const bars = days.map(function (d, idx) {
+      const v = byDay[d.key];
+      const hp = v.total ? Math.max(3, Math.round(v.total / maxDay * 100)) : 0;
+      const ap = v.total ? Math.round(v.ac / v.total * 100) : 0;
+      const label = (idx % 5 === 0 || idx === 29) ? String(d.date.getDate()) : '';
+      return '<div class="bar-col" title="' + esc(d.key) + '：' + v.total + ' 次提交 / ' + v.ac + ' 次 AC">' +
+        '<div class="bar-stack"><div class="bar-total" style="height:' + hp + '%;display:flex;flex-direction:column;justify-content:flex-end;">' +
+        '<div class="bar-ac" style="height:' + ap + '%"></div></div></div>' +
+        '<div class="bar-label">' + label + '</div></div>';
+    }).join('');
+
+    const tagStat = new Map();
+    S.problems.forEach(function (p) {
+      const tags = (p.knowledge && p.knowledge.length) ? p.knowledge : (p.tags || []);
+      tags.forEach(function (t) {
+        let it = tagStat.get(t);
+        if (!it) { it = { name: t, total: 0, solved: 0 }; tagStat.set(t, it); }
+        it.total++;
+        if (solvedSet.has(p.id)) it.solved++;
+      });
+    });
+    const tagRows = Array.from(tagStat.values()).sort(function (a, b) {
+      return (b.total - a.total) || a.name.localeCompare(b.name);
+    });
+    const tagTable = tagRows.length ? '<div class="table-wrap"><table class="tbl"><thead><tr>' +
+      '<th>知识点 / 标签</th><th class="right">题目数</th><th class="right">已通过</th><th>AC 率</th></tr></thead><tbody>' +
+      tagRows.map(function (t) {
+        const pct = t.total ? Math.round(t.solved / t.total * 100) : 0;
+        return '<tr><td>' + esc(t.name) + '</td><td class="right">' + t.total + '</td><td class="right">' + t.solved + '</td>' +
+          '<td><div style="display:flex;align-items:center;gap:8px;"><div class="progress"><i style="width:' + pct + '%"></i></div>' +
+          '<span class="small muted mono">' + pct + '%</span></div></td></tr>';
+      }).join('') + '</tbody></table></div>'
+      : '<div class="muted small">题目还没有标签 / 知识点，添加题目时可以填写。</div>';
+
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">统计</h1>' +
+      '<div class="page-sub">用户「' + esc(S.user) + '」的学习数据 · 只统计已完成判题的提交</div></div></div>' +
+      '<div class="stat-cards">' +
+      '<div class="stat-card ok"><div class="stat-num">' + solvedSet.size + '</div><div class="stat-label">已通过题目（任意语言 AC）</div></div>' +
+      '<div class="stat-card"><div class="stat-num">' + subs.length + '</div><div class="stat-label">总提交次数</div></div>' +
+      '<div class="stat-card accent"><div class="stat-num">' + rate + '%</div><div class="stat-label">提交 AC 率</div></div>' +
+      '<div class="stat-card"><div class="stat-num">' + streak + '</div><div class="stat-label">连续刷题天数</div></div>' +
+      '</div>' +
+      '<div class="chart-card"><h3 class="chart-title">近 30 天每日刷题量</h3><div class="chart">' + bars + '</div>' +
+      '<div class="muted small" style="margin-top:6px;">浅色为当日提交总数，深色为其中 AC 的提交数；悬停查看日期。</div></div>' +
+      '<div class="chart-card"><h3 class="chart-title">知识点 AC 率</h3>' + tagTable + '</div>'
+    );
+  });
+
+  function cookieStatus(site) {
+    const c = (S.cookies || {})[site];
+    if (!c || !c.saved) return '未保存';
+    return '已保存 · ' + (c.source || 'manual') + ' · ' + App.fmtDate(c.savedAt) + ' · ' + (c.length || 0) + ' 字节';
+  }
+
+  const SITES = [
+    { id: 'luogu', name: '洛谷 Luogu' },
+    { id: 'nowcoder', name: '牛客 Nowcoder' },
+    { id: 'jisuanke', name: '计蒜客 Jisuanke' },
+    { id: 'vjudge', name: 'Vjudge' }
+  ];
+
+  function envHTML() {
+    const env = S.env;
+    if (!env) return '<div class="muted small">环境未检测。</div>';
+    const names = { c: 'C', cpp: 'C++', python: 'Python', java: 'Java', gdb: 'GDB' };
+    const order = ['c', 'cpp', 'python', 'java', 'gdb'];
+    return '<div class="env-grid">' + order.map(function (k) {
+      const c = env.compilers[k] || {};
+      const badge = c.ok ? '<span class="badge free">已就绪</span>' : '<span class="badge exam">未检测到</span>';
+      const standards = Array.isArray(c.standards) && c.standards.length
+        ? c.standards.map(function (s) {
+          return '<span class="chip" title="' + (s.ok === false ? '不可用' : '可用') + '">' + esc(s.label || s.id) + (s.ok === false ? '✗' : '') + '</span>';
+        }).join(' ')
+        : '';
+      return '<div class="env-item"><div class="name">' + names[k] + ' ' + badge + '</div>' +
+        '<div class="path">' + esc(c.path || '—') + '</div>' +
+        '<div class="ver">' + esc(c.version || '') + '</div>' +
+        (standards ? '<div style="margin-top:5px;">' + standards + '</div>' : '') +
+        '</div>';
+    }).join('') + '</div>';
+  }
+
+  /* 判题执行方式卡片：Linux 显示 isolate 状态与模式选择，Windows 固定本机进程。 */
+  function sandboxCardHTML(sb) {
+    sb = sb || {};
+    if (!S.online) {
+      return '<div class="settings-card"><div class="settings-title">判题执行方式</div>' +
+        '<div class="notice-box">离线单文件版不能编译 / 判题。完整版在 Windows 上固定本机进程判题，Linux 上安装 isolate 后启用沙箱。</div></div>';
+    }
+    const iso = sb.isolate || {};
+    const isWin = sb.platform === 'win32';
+    const isIso = sb.backend === 'isolate';
+    const desc = isIso
+      ? '编译与运行都在 isolate 沙箱内：无网络、只读系统目录、看不到本机文件与 data 目录，超时 / 内存 / 进程数由沙箱强制限制'
+      : '在服务所在机器上直接编译并运行，无文件系统 / 网络隔离，只受超时、内存与输出上限约束';
+    let html = '<div class="settings-card"><div class="settings-title">判题执行方式</div>' +
+      '<div class="env-item"><div class="name">当前后端</div><div class="ver"><b>' + esc(isIso ? 'isolate 沙箱' : '本机进程') + '</b>（' + esc(desc) + '）</div></div>';
+    if (isWin) {
+      html += '<div class="muted small" style="margin-top:8px;">Windows 上不启用 isolate，判题固定使用本机进程；Linux 端安装 isolate 后会自动启用沙箱。</div>';
+      html += '</div>';
+      return html;
+    }
+    html += '<div class="env-item"><div class="name">isolate</div><div class="ver">' +
+      (iso.available ? '<b>可用</b>' + (iso.version ? ' · 版本 ' + esc(iso.version) : '') + (iso.cgMode ? ' · cgroup 内存限额' : ' · rlimit 限额') : '<b>不可用</b>') +
+      (iso.cgMode ? ' · cg-keeper ' + esc(iso.cgKeeper || '未知') : '') + '</div></div>';
+    if (!iso.available && iso.reason) html += '<div class="notice-box">' + esc(iso.reason) + '</div>';
+    const modes = [
+      ['auto', '自动：有 isolate 就用沙箱，否则本机进程'],
+      ['isolate', '仅 isolate：不可用时回退本机进程'],
+      ['local', '仅本机进程']
+    ];
+    html += '<div class="form-grid" style="margin-top:10px;"><div class="field"><label>后端模式</label><select id="sandboxMode" class="select"' + (S.online ? '' : ' disabled') + '>' +
+      modes.map(function (m) {
+        return '<option value="' + m[0] + '"' + ((sb.mode || 'auto') === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>';
+      }).join('') + '</select></div></div>' +
+      '<div class="actions-row"><button class="btn small" id="sandboxRefreshBtn"' + (S.online ? '' : ' disabled') + '>重新检测 isolate</button>' +
+      '<span class="small muted">Linux 一键安装：<span class="mono">sudo bash tools/isolate-setup.sh</span></span></div>' +
+      '</div>';
+    return html;
+  }
+
+  /* 数据维护卡片：清空做题记录（两步确认，题库不动） */
+  function dangerCardHTML() {
+    const all = (S.submissions || []).length;
+    const mine = (S.submissions || []).filter(function (x) { return x.user === S.user; }).length;
+    return '<div class="settings-card"><div class="settings-title">数据维护</div>' +
+      '<div class="env-item"><div class="name">清空做题记录</div><div class="ver">删除提交与由它派生的成绩，<b>不删除题面与题库</b></div></div>' +
+      '<div class="muted small" style="margin-top:8px;">当前共 <b>' + all + '</b> 条提交，其中你的 <b>' + mine + '</b> 条。' +
+      '清空后题库的通过标记、统计进度、题单与考试成绩都会归零；题目、测试数据、题单、模板、Cookie、草稿保留。' +
+      '操作不可撤销，需要留档请先备份 <span class="mono">data/submissions.json</span>。</div>' +
+      '<div class="actions-row"><button class="btn danger" id="clearRecordsBtn"' + (S.online ? '' : ' disabled') + '>清空做题记录…</button>' +
+      (S.online ? '' : '<span class="small muted">离线单文件版没有服务端记录，此功能不可用。</span>') + '</div></div>';
+  }
+
+  App.route('settings', async function () {
+    if (S.online) { try { await App.loadCookies(); } catch (e) { S.cookies = S.cookies || {}; } }
+    if (S.online) { try { await App.loadSandbox(); } catch (e) { S.sandbox = S.sandbox || null; } }
+    const env = S.env || {};
+    const siteRows = SITES.map(function (site) {
+      return '<div class="site-row" data-site="' + site.id + '">' +
+        '<div class="top"><b>' + site.name + '</b>' +
+        '<span class="cookie-status" data-cookie-status="' + site.id + '">' + esc(cookieStatus(site.id)) + '</span>' +
+        '<span class="spacer"></span>' +
+        '<button class="btn small" data-act="auto"' + (S.online ? '' : ' disabled') + '>自动读取浏览器 Cookie</button></div>' +
+        '<textarea placeholder="手动粘贴 Cookie：name1=value1; name2=value2" ' + (S.online ? '' : 'disabled') + '></textarea>' +
+        '<div class="actions-row"><button class="btn small" data-act="saveCookie"' + (S.online ? '' : ' disabled') + '>保存 Cookie</button>' +
+        '<span class="small muted">仅保存在本机 data/cookies.json；自动读取支持 Windows Chrome / Edge（v20 加密暂不支持）。</span></div></div>';
+    }).join('');
+
+    const tplLangs = App.LANG_ORDER;
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">设置</h1>' +
+      '<div class="page-sub">个人偏好、编译器路径、站外 Cookie 与每语言代码模板</div></div></div>' +
+      '<div class="settings-card"><div class="settings-title">个人设置</div>' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>用户名</label><div style="display:flex;gap:8px;"><input id="setUser" class="input" maxlength="32" value="' + esc(S.user) + '">' +
+      '<button class="btn small" id="saveUserBtn">保存</button></div></div>' +
+      '<div class="field"><label>主题</label><select id="setTheme" class="select">' +
+      '<option value="dark"' + (S.theme !== 'light' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
+      '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div>' +
+      '</div><div class="muted small">用户名用于区分提交记录、考试排行榜；同一台电脑多人使用时请各自设置。</div></div>' +
+
+      '<div class="settings-card"><div class="settings-title">编译器环境</div>' +
+      (S.online ? '' : '<div class="notice-box">当前为离线单文件版，只能编辑代码，不能编译 / 判题。运行 <span class="mono">node server.js</span> 后访问 http://localhost:28500 使用完整功能。</div>') +
+      envHTML() +
+      '<div class="form-grid" style="margin-top:10px;">' +
+      '<div class="field"><label>gcc 路径</label><input id="path_gcc" class="input" placeholder="自动检测，如 D:\\mingw64\\bin\\gcc.exe"></div>' +
+      '<div class="field"><label>g++ 路径</label><input id="path_gpp" class="input" placeholder="自动检测"></div>' +
+      '<div class="field"><label>python 路径</label><input id="path_python" class="input" placeholder="自动检测"></div>' +
+      '<div class="field"><label>javac 路径</label><input id="path_javac" class="input" placeholder="自动检测"></div>' +
+      '<div class="field"><label>java 路径</label><input id="path_java" class="input" placeholder="自动检测"></div>' +
+      '</div>' +
+      '<div class="actions-row"><button class="btn small primary" id="savePathsBtn"' + (S.online ? '' : ' disabled') + '>保存路径并重新检测</button>' +
+      '<button class="btn small" id="redetectBtn"' + (S.online ? '' : ' disabled') + '>仅重新检测（清空自定义路径）</button>' +
+      '<span class="small muted">平台：' + esc(env.platform || '') + ' ' + esc(env.arch || '') + ' · Linux 默认使用 /usr/bin/gcc、g++、python3 等。</span></div></div>' +
+
+      sandboxCardHTML(S.sandbox) +
+
+      '<div class="settings-card"><div class="settings-title">站外题库 Cookie（实验性 / 拉取功能大概率失败）</div>' +
+      (S.online ? '' : '<div class="notice-box">离线版不可用。</div>') +
+      '<div id="cookiesBox">' + siteRows + '</div></div>' +
+
+      '<div class="settings-card"><div class="settings-title">每语言代码模板</div>' +
+      '<div class="template-tabs">' + tplLangs.map(function (l) {
+        return '<button class="tab' + (l === 'cpp' ? ' active' : '') + '" data-lang="' + l + '">' + esc(App.LANGS[l].name) + '</button>';
+      }).join('') + '</div>' +
+      '<textarea id="tplText" class="input" rows="12" spellcheck="false" style="font-family:var(--mono);font-size:12px;"></textarea>' +
+      '<div class="actions-row"><button class="btn small primary" id="saveTplBtn">保存模板</button>' +
+      '<span class="small muted">新建代码或点击题目页「模板」时使用。</span></div></div>' +
+
+      '<div class="settings-card"><div class="settings-title">快捷键与说明</div>' +
+      '<div class="md"><ul>' +
+      '<li><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> 提交代码；<span class="kbd">Ctrl</span> + <span class="kbd">S</span> 保存草稿</li>' +
+      '<li><span class="kbd">Ctrl</span> + <span class="kbd">Space</span> 触发补全；输入时自动弹出简洁补全（关键字、变量、函数等）</li>' +
+      '<li>输入 <span class="mono">( [ { " \'</span> 自动补全配对字符；<span class="kbd">Tab</span> / <span class="kbd">Shift+Tab</span> 缩进</li>' +
+      '<li><span class="kbd">Ctrl</span> + <span class="kbd">/</span> 切换行注释</li>' +
+      '<li>默认忽略行末空格、CRLF 与末尾空行差异；题面或样例明确要求时可开启严格比对</li>' +
+      '<li>提交编号 12 位：年份后 2 位 + 年内第几天 3 位 + 语言 1 位（1=C, 2=C++, 3=Python, 4=Java）+ 当日该语言序号 6 位</li>' +
+      '</ul><p class="muted small">安全提示：本系统会在本机直接编译并运行你提交的代码（带超时 / 内存 / 输出限制），请勿运行来源不明的恶意代码。服务仅监听 127.0.0.1:28500（仅本机可访问），不对局域网或公网开放。</p></div></div>' +
+
+      dangerCardHTML()
+    );
+
+    const tplState = { lang: 'cpp', drafts: Object.assign({}, S.templates) };
+    const tplText = App.$('#tplText');
+    function loadTpl(lang) {
+      tplText.value = tplState.drafts[lang] != null ? tplState.drafts[lang] : (App.FALLBACK_TEMPLATES[lang] || '');
+    }
+    loadTpl('cpp');
+    App.$$('.template-tabs .tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        tplState.drafts[tplState.lang] = tplText.value;
+        tplState.lang = tab.getAttribute('data-lang');
+        App.$$('.template-tabs .tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        loadTpl(tplState.lang);
+      });
+    });
+
+    App.$('#saveUserBtn').addEventListener('click', function () {
+      const v = App.$('#setUser').value.trim();
+      if (!v) { App.toast('用户名不能为空', 'err'); return; }
+      S.user = v;
+      try { localStorage.setItem('ojq.user', v); } catch (e) { /* ignore */ }
+      App.updateUserChip();
+      App.toast('用户名已更新', 'ok');
+    });
+    App.$('#setTheme').addEventListener('change', function () {
+      S.theme = this.value;
+      try { localStorage.setItem('ojq.theme', S.theme); } catch (e) { /* ignore */ }
+      App.applyTheme();
+    });
+
+    async function doSavePaths(clear) {
+      const btn = App.$('#savePathsBtn');
+      btn.disabled = true;
+      try {
+        const paths = {};
+        if (!clear) {
+          const map = { gcc: '#path_gcc', gpp: '#path_gpp', python: '#path_python', javac: '#path_javac', java: '#path_java' };
+          Object.keys(map).forEach(function (k) {
+            const v = App.$(map[k]).value.trim();
+            if (v) paths[k] = v;
+          });
+          if (!Object.keys(paths).length) { App.toast('请输入至少一个路径，或使用「仅重新检测」', 'err'); return; }
+        }
+        await App.saveConfig(clear ? {} : paths);
+        App.toast('环境已重新检测', 'ok');
+        App.onRoute();
+      } catch (e) {
+        App.toast('保存失败：' + e.message, 'err');
+      } finally { btn.disabled = false; }
+    }
+    App.$('#savePathsBtn').addEventListener('click', function () { doSavePaths(false); });
+    App.$('#redetectBtn').addEventListener('click', function () { doSavePaths(true); });
+
+    const sbMode = App.$('#sandboxMode');
+    if (sbMode) {
+      sbMode.addEventListener('change', async function () {
+        const sel = this;
+        sel.disabled = true;
+        try {
+          await App.setSandboxMode(sel.value);
+          App.toast('判题后端已切换', 'ok');
+          App.onRoute();
+        } catch (e) {
+          App.toast('切换失败：' + e.message, 'err');
+          sel.disabled = false;
+        }
+      });
+    }
+    const sbRefresh = App.$('#sandboxRefreshBtn');
+    if (sbRefresh) {
+      sbRefresh.addEventListener('click', async function () {
+        const btn = this;
+        btn.disabled = true;
+        try {
+          await App.loadSandbox(true);
+          App.toast('已重新检测判题隔离', 'ok');
+          App.onRoute();
+        } catch (e) {
+          App.toast('检测失败：' + e.message, 'err');
+          btn.disabled = false;
+        }
+      });
+    }
+
+    const clearBtn = App.$('#clearRecordsBtn');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', function () { openClearStep1(); });
+    }
+
+    function openClearStep1() {
+      const all = (S.submissions || []).length;
+      const mine = (S.submissions || []).filter(function (x) { return x.user === S.user; }).length;
+      App.modal({
+        title: '清空做题记录（第 1 步 / 共 2 步）',
+        body: '<div class="notice-box">接下来会删除做题记录本身及由它派生的成绩，<b>题面与题库不受影响</b>。</div>' +
+          '<div class="md"><ul>' +
+          '<li>删除：提交代码、逐测试点结果、AC 状态、运行时间与内存记录</li>' +
+          '<li>随之归零：题库通过标记、统计页进度、题单与考试成绩、连续解题天数</li>' +
+          '<li>保留：题目与测试数据、题单与比赛、模板、Cookie、草稿、站内通知</li>' +
+          '<li>不可撤销；需要留档请先备份 <span class="mono">data/submissions.json</span></li>' +
+          '</ul></div>' +
+          '<div class="form-grid"><div class="field"><label>清空范围</label>' +
+          '<label class="small"><input type="radio" name="clearScope" value="all" checked> 全部记录（' + all + ' 条）</label>' +
+          '<label class="small" style="margin-left:14px;"><input type="radio" name="clearScope" value="user"' + (mine > 0 ? '' : ' disabled') + '> 仅我的记录（' + mine + ' 条）</label>' +
+          '</div></div>',
+        footer: [
+          { text: '取消', cls: 'ghost', onClick: function (close) { close(); } },
+          {
+            text: '下一步', cls: 'danger', onClick: function (close) {
+              const picked = document.querySelector('#modal-root input[name="clearScope"]:checked');
+              const scope = picked && picked.value === 'user' ? 'user' : 'all';
+              close();
+              openClearStep2(scope);
+            }
+          }
+        ]
+      });
+    }
+
+    function openClearStep2(scope) {
+      const word = '清空做题记录';
+      const scopeText = scope === 'user' ? '仅你的做题记录' : '全部做题记录（所有用户）';
+      App.modal({
+        title: '清空做题记录（第 2 步 / 共 2 步）',
+        body: '<div>即将清空 <b>' + esc(scopeText) + '</b>。请逐字输入 <span class="mono">' + word + '</span> 确认：</div>' +
+          '<input id="clearWordInput" class="input" autocomplete="off" spellcheck="false" placeholder="' + word + '" style="margin-top:10px;">' +
+          '<div class="muted small" style="margin-top:6px;">只有输入完全一致，服务端才会执行清空；题库与题面不会被删除。</div>',
+        footer: [
+          { text: '取消', cls: 'ghost', onClick: function (close) { close(); } },
+          {
+            text: '确认清空', cls: 'danger', onClick: function (close) {
+              const input = document.getElementById('clearWordInput');
+              const val = input ? input.value.trim() : '';
+              if (val !== word) {
+                App.toast('确认词不正确，未执行清空', 'err');
+                if (input) { input.focus(); input.select(); }
+                return;
+              }
+              close();
+              runClearRecords(scope, val);
+            }
+          }
+        ],
+        onMount: function () {
+          const input = document.getElementById('clearWordInput');
+          if (input) input.focus();
+        }
+      });
+    }
+
+    async function runClearRecords(scope, word) {
+      try {
+        const r = await App.clearSubmissions({ confirm: word, scope: scope, user: S.user });
+        App.toast('已清空 ' + (r && r.removed) + ' 条做题记录', 'ok');
+        App.onRoute();
+      } catch (e) {
+        App.toast('清空失败：' + e.message, 'err');
+      }
+    }
+
+    App.$('#saveTplBtn').addEventListener('click', async function () {
+      tplState.drafts[tplState.lang] = tplText.value;
+      this.disabled = true;
+      try {
+        await App.saveTemplates(Object.assign({}, S.templates, tplState.drafts));
+        App.toast('模板已保存', 'ok');
+      } catch (e) {
+        App.toast('模板保存失败：' + e.message, 'err');
+      } finally { this.disabled = false; }
+    });
+
+    const cookiesBox = App.$('#cookiesBox');
+    if (cookiesBox) {
+      cookiesBox.addEventListener('click', async function (e) {
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        const row = btn.closest('.site-row');
+        const site = row.getAttribute('data-site');
+        if (btn.getAttribute('data-act') === 'saveCookie') {
+          const ta = row.querySelector('textarea');
+          const val = ta.value.trim();
+          if (!val) { App.toast('请先粘贴 Cookie', 'err'); return; }
+          btn.disabled = true;
+          try {
+            await App.saveCookie(site, val);
+            ta.value = '';
+            row.querySelector('[data-cookie-status]').textContent = cookieStatus(site);
+            App.toast('Cookie 已保存', 'ok');
+          } catch (err) {
+            App.toast('保存失败：' + err.message, 'err');
+          } finally { btn.disabled = false; }
+        } else if (btn.getAttribute('data-act') === 'auto') {
+          btn.disabled = true;
+          App.toast('正在从浏览器读取 Cookie…');
+          try {
+            await App.autoCookie(site);
+            App.$$('[data-cookie-status]').forEach(function (el) {
+              el.textContent = cookieStatus(el.getAttribute('data-cookie-status'));
+            });
+            App.toast('自动读取成功（请重试拉取）', 'ok');
+          } catch (err) {
+            App.toast('自动读取失败：' + err.message, 'err');
+          } finally { btn.disabled = false; }
+        }
+      });
+    }
+  });
+})();

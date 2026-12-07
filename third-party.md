@@ -1,0 +1,81 @@
+# 第三方组件与版权清单
+
+本文件列出 OJqACM 使用到的第三方组件、它们各自的权利人与许可证，并说明与本项目 GPLv3 的关系。
+
+**一句话结论**：本仓库的源代码为本项目原创，**不内置任何第三方 JavaScript 库**（无 `package.json`、无 `node_modules`、页面不引用任何 CDN）；下面列出的组件都由系统在**运行时**提供，不随本项目的压缩包分发，**版权各归其作者/组织所有**。
+
+---
+
+## 1. 运行时依赖（外部程序，不随包分发）
+
+| 组件 | 在本项目中的作用 | 版本 | 许可证 | 版权归属 | 来源 |
+| --- | --- | --- | --- | --- | --- |
+| **Node.js** | 运行 HTTP 服务、判题调度、文件与压缩等全部后端逻辑 | 本机实测 v22.22.3，要求 ≥ 18 | MIT | © Node.js contributors / OpenJS Foundation | <https://nodejs.org> |
+| **isolate** | Linux 判题沙箱：每道提交经 `--init` / `--run` / `--cleanup` 以独立进程调用 | 本机实测 2.7 | GPL-2.0-or-later | © 2012–2026 Martin Mareš、Bernard Blackham（程序自述：`(c) 2012--2026 Martin Mares and Bernard Blackham`） | <https://github.com/ioi/isolate> |
+| **GCC / G++** | 编译 C、C++ 提交（沙箱内或本机进程） | 本机实测 12.3.0 | GPL-3.0-or-later（含 GCC Runtime Library Exception） | © Free Software Foundation, Inc. | <https://gcc.gnu.org> |
+| **Python 3** | 解释执行 Python 提交，`py_compile` 做语法检查 | 本机实测 3.13.13 | PSF-2.0 | © Python Software Foundation | <https://www.python.org> |
+| **OpenJDK（javac / java）** | 编译并运行 Java 提交 | 本机实测 17.0.12 | GPL-2.0-or-later（含 Classpath Exception） | © Oracle 及 OpenJDK 贡献者 | <https://openjdk.org> |
+| **systemd** | 仅 Linux：`isolate.service`（cg-keeper）提供 cgroup 委托，实现内存与进程数限额 | 本机实测 255 | LGPL-2.1-or-later | © systemd 贡献者 | <https://systemd.io> |
+| **系统工具**：bash、coreutils、curl、tar、make、apt/dpkg | `tools/isolate-setup.sh` 安装 isolate 时调用（探测、下载、编译、装包） | 随发行版 | 各自许可证（GPL 系列等） | 各自作者 | 发行版软件源 |
+| **浏览器** | 运行前端页面（MathML 原生渲染公式、Canvas 绘制彩带） | Chrome / Edge / Firefox 最新版 | 各自许可证 | 各自作者 | 浏览器厂商 |
+
+> 上表的版本是本项目验证时的实测值，不是硬性绑定；更高版本一般同样可用（`isolate` 需 2.x）。
+
+## 2. 本项目未使用的第三方库（显式排除）
+
+为了避免“零依赖”被误读，这里明确列出**没有**使用的东西：
+
+- 前端框架与工具链：React、Vue、Svelte、jQuery、webpack、Vite、TypeScript 编译器；
+- 代码编辑器：CodeMirror、Monaco、Ace；
+- 高亮与 Markdown：highlight.js、Prism、marked、markdown-it；
+- 公式渲染：KaTeX、MathJax；
+- 压缩与协议：jszip、archiver、ws、socket.io；
+- 后端框架：Express、Koa、Fastify。
+
+对应能力全部自研，代码在本仓库内：
+
+| 能力 | 实现位置 | 说明 |
+| --- | --- | --- |
+| 代码编辑器（高亮 / 补全 / 缩进 / 格式化） | `public/editor.js` | 自研，无外部内核 |
+| LaTeX 子集 → MathML | `public/latex.js` | 自研；用浏览器原生 MathML 渲染，不引入 KaTeX/MathJax |
+| Markdown 渲染 | `public/app.js`（`App.md`） | 自研，公式先提取再转义 |
+| ZIP 读写（题目包） | `lib/zip.js` | 自研格式处理，压缩/解压调用 Node 内置 `zlib` |
+| WebSocket 推送 | `lib/ws.js` | 自研 RFC 6455 子集（握手、掩码帧、ping、心跳） |
+| HTTP 服务、路由、持久化 | `server.js`、`lib/store.js` | 只用 Node 标准库 `http`/`fs`/`path`/`os` |
+| 判题隔离调用 | `lib/isolate.js` | 以子进程方式调用外部 `isolate`，不复制其代码 |
+
+## 3. 素材与视觉参考
+
+- 没有引入任何第三方字体文件、图标库或图片素材；界面图标为内联 SVG / 纯 CSS，字体使用系统字体栈。
+- 深色/浅色配色**参考**了 VS Code 默认主题的色值（MIT，© Microsoft），仅作为取色灵感，未复制其代码或样式表。
+- 示例题目与题面为本项目原创；用户上传的题面图片保存在 `data/uploads/`，版权归上传者。
+
+## 4. 版权归属声明（重要）
+
+- **本项目自己的代码**：© 2026 OJqACM 项目作者，按 GNU GPL v3（或更高版本）发布，全文见 [`LICENSE`](LICENSE)。
+- **上表中的第三方组件**：**版权各归其作者/组织所有**，各自按其自身许可证分发。本清单只做说明，不改变、也不能改变任何组件的许可条款。
+- 本项目对第三方组件的名称、商标不主张任何权利；文中出现的产品名仅用于指代与说明。
+- 如果你在分发中**打包了**第三方组件（例如把 `isolate` 二进制、编译器一起塞进你的发行包），必须同时履行该组件自己的许可证义务：
+  - `isolate`（GPL-2.0+）：分发二进制时须附带对应源码或书面报价，并保留其版权与许可声明；
+  - GCC（GPL-3.0+ 及运行时例外）、OpenJDK（GPL-2.0+ 及 Classpath 例外）：按其例外条款处理运行时库；
+  - Node.js（MIT）、Python（PSF-2.0）：保留版权与许可声明即可。
+
+## 5. 与本项目 GPLv3 的关系
+
+- `isolate` 是**独立可执行程序**，本项目通过 `child_process` 调用其命令行，不链接、不复制、不修改其代码，因此不构成衍生作品；本项目采用 GPLv3 与调用 GPL-2.0+ 程序并不冲突。
+- Node.js（MIT）、Python（PSF-2.0）、OpenJDK（GPL-2.0+ 例外）与本项目 GPLv3 组合属于常见且兼容的搭配。
+- 本项目以 **GPL-3.0-or-later** 发布：你可以再分发与修改，但分发时必须
+  1. 附上完整对应源码（含你对本项目所做的修改），
+  2. 保留版权声明与 `LICENSE`，
+  3. 以同一许可证（GPLv3 或更高版本）授权你的衍生作品，
+  4. 若提供网络服务，按 GPLv3 第 13 条向用户提供对应源码的获取方式。
+
+## 6. 许可证文本与校验
+
+- `LICENSE` 为 GNU General Public License Version 3（29 June 2007）全文，取自 <https://www.gnu.org/licenses/gpl-3.0.txt>，**任何条款都未改写**。
+- 校验值：`md5: 1ebbd3e34237af26da5dc08a4e440464`（674 行，35149 字节）。
+- 若本项目仓库内 `LICENSE` 的校验值与此不同，请以 <https://www.gnu.org/licenses/gpl-3.0.txt> 的官方文本为准并提 issue 说明。
+
+---
+
+最后更新：2026-12-07。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。

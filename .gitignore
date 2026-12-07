@@ -1,0 +1,123 @@
+# ══════════════════════════════════════════════════════════════════
+#  OJqACM · Git 忽略规则（GPL-3.0-or-later）
+#
+#  原则：仓库里只放「源码 + 脚本 + 文档 + 许可证」四类东西。
+#        其余内容 —— 本机运行数据、你的做题代码、Cookie、编译产物、
+#        打包成品、开发过程笔记 —— 一律不进仓库。
+#
+#  允许提交（不要给这些加规则）：
+#    server.js   build-offline.js   lib/*.js   public/**   tools/*
+#    start-local.bat  start-local.sh  stop.bat  stop.sh  stop.ps1
+#    README.md   third-party.md   LICENSE   .gitignore
+#
+#  自查：git status --ignored --short   /   git check-ignore -v <路径>
+# ══════════════════════════════════════════════════════════════════
+
+# ── 1. 数据目录整体（提交记录、题库、题单、模板、通知、配置…）──────
+# data/submissions.json 存提交源码，data/drafts.json 存草稿，
+# data/cookies.json 存站点 Cookie 原文，data/runs/ 存判题中间文件与用户代码，
+# data/uploads/ 存上传的题目包。首次启动会自动重建 data/ 结构，故整目录不入库。
+/data/
+
+# 兜底：即使有人把单个数据文件拷到仓库别处，也不让它进仓库
+submissions*.json
+drafts*.json
+cookies*.json
+cookie*.json
+*.cookie
+cookies.txt
+clarifications*.json
+notifications*.json
+counters*.json
+
+# ── 2. 凭据与 Cookie（任何形态）────────────────────────────────────
+.env
+.env.*
+!.env.example
+secrets*.json
+credentials*.json
+tokens*.json
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+known_hosts
+.cookies/
+cookies/
+*.session
+
+# ── 3. 判题与编译中间产物 ─────────────────────────────────────────
+/data/runs/
+/runs/
+*.exe
+*.class
+*.o
+*.obj
+*.dll
+*.so
+*.dylib
+*.a
+*.out
+
+# C/C++ 编译输出的默认名（仅根目录，避免误伤源码目录里的同名文件）
+/main
+/Main
+
+# 脚本语言缓存
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# ── 4. 构建产物与分发包 ───────────────────────────────────────────
+# dist/OJqACM-offline.html 由 build-offline.js 内联 public/* 生成，可随时重建
+/dist/
+/build/
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+# ── 5. 运行时状态、日志与崩溃转储 ─────────────────────────────────
+.ojq.pid
+*.pid
+*.log
+logs/
+npm-debug.log*
+yarn-error.log*
+core
+core.*
+hs_err_pid*
+replay_pid*
+
+# ── 6. 依赖缓存（本项目零 npm 依赖，规则仅防止误提交）──────────────
+node_modules/
+package-lock.json
+yarn.lock
+pnpm-lock.yaml
+.pnpm-store/
+.yarn/
+.npm/
+
+# ── 7. 开发过程笔记（.work/ 是内部记录，不属于交付内容）────────────
+/.work/
+
+# ── 8. 临时文件、备份与编辑器 / 操作系统垃圾 ──────────────────────
+*.tmp
+*.temp
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+.DS_Store
+._*
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.code-workspace

@@ -1,0 +1,570 @@
+'use strict';
+(function () {
+  const App = window.App;
+  const S = App.S;
+  const esc = App.esc;
+
+  function stdOptions(lang) {
+    const list = App.standardsFor(lang);
+    let std = '';
+    try { std = localStorage.getItem('ojq.std.' + lang) || ''; } catch (e) { /* ignore */ }
+    if (!list.some(function (x) { return x.id === std; })) std = (list[0] || {}).id || '';
+    return list.map(function (x) {
+      return '<option value="' + esc(x.id) + '"' + (x.id === std ? ' selected' : '') + '>' +
+        esc(x.label || x.id) + (x.ok === false ? '（不可用）' : '') + '</option>';
+    }).join('');
+  }
+
+  App.route('problem', async function (parts, query) {
+    const id = parts[1];
+    if (!id) { location.hash = '#/problems'; return; }
+    if (parts[2] === 'edit') { return viewEditProblem(id); }
+    if (!window.OJEditor) {
+      App.setApp('<div class="error-box">编辑器内核未加载，请刷新页面。</div>');
+      return;
+    }
+    const p = S.problems.find(function (x) { return x.id === id; });
+    if (!p) {
+      App.setApp('<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
+        '<h1 class="page-title">题目不存在</h1></div></div><div class="empty"><div class="big">' + esc(id) + '</div><div>该题目可能已被删除</div></div>');
+      return;
+    }
+
+    let examList = null;
+    if (query && query.list) {
+      examList = S.lists.find(function (l) { return l.id === query.list; }) || null;
+      if (examList && examList.mode !== 'exam') examList = null;
+    }
+    if (examList) S.activeExamListId = examList.id;
+
+    let curLang = App.LANG_ORDER.indexOf(S.editorLang) >= 0 ? S.editorLang : 'cpp';
+    let initialCode = S.codeCache[p.id + ':' + curLang];
+    if (initialCode == null) {
+      let draft = null;
+      try { draft = await App.loadDraft(p.id, curLang); } catch (e) { /* ignore */ }
+      initialCode = (draft && draft.code != null) ? draft.code : (S.templates[curLang] || App.FALLBACK_TEMPLATES[curLang] || '');
+      S.codeCache[p.id + ':' + curLang] = initialCode;
+    }
+
+    const chips = [];
+    if (p.source) chips.push('<span class="meta-chip">' + esc(p.source) + '</span>');
+    if (p.difficulty) chips.push('<span class="meta-chip">难度：' + esc(p.difficulty) + '</span>');
+    (p.tags || []).forEach(function (t) { chips.push('<span class="chip">#' + esc(t) + '</span>'); });
+    (p.knowledge || []).forEach(function (t) { chips.push('<span class="chip">' + esc(t) + '</span>'); });
+    chips.push('<span class="meta-chip">' + esc(p.id) + '</span>');
+
+    let examBanner = '';
+    if (examList) {
+      const now = Date.now();
+      const st = Date.parse(examList.start || 0);
+      const en = Date.parse(examList.end || 0);
+      const active = st && en && now >= st && now <= en;
+      examBanner = '<div class="exam-banner"><b>' + (active ? '考试进行中' : '非考试时间') + '</b> · 《' + esc(examList.name) + '》' +
+        (active ? ' · 本次提交会计入题单排行榜 · ' : ' · 提交不计入题单 · ') +
+        '<span id="examTimer" class="countdown"></span></div>';
+    }
+
+    const comp = S.env && S.env.compilers && S.env.compilers[curLang];
+    const compWarn = comp && comp.ok === false
+      ? '<span class="small" style="color:var(--warn)">未检测到 ' + esc(App.langName(curLang)) + ' 编译器</span>'
+      : '';
+
+    App.setApp(
+      '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
+      '<h1 class="page-title"><span class="mono">' + esc(p.id) + '</span> · ' + esc(p.title) + '</h1></div>' +
+      '<span class="spacer"></span><a class="btn" href="#/problem/' + esc(p.id) + '/edit">编辑题目</a>' +
+      '<button class="btn" id="printProblemBtn">导出 PDF</button>' +
+      '<button class="btn" id="exportProblemBtn">导出题目包</button>' +
+      '<button class="btn danger" id="delProblemBtn">删除</button></div>' +
+      examBanner +
+      '<div class="problem-layout">' +
+      '<section class="pane"><h2 class="pane-title">题目描述</h2>' +
+      '<div class="statement-meta">' + chips.join('') + '</div>' +
+      '<div class="limits">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · ' + (p.judgeType === 'special' ? '评测：特殊评判' : ('比对：' + (p.strictOutput ? '严格' : '忽略行末空格'))) + '</div>' +
+      '<div class="md">' + App.md(p.description) + '</div>' +
+      (p.inputFormat ? '<div class="md"><h3>输入格式</h3>' + App.md(p.inputFormat) + '</div>' : '') +
+      (p.outputFormat ? '<div class="md"><h3>输出格式</h3>' + App.md(p.outputFormat) + '</div>' : '') +
+      App.samplesHTML(p.samples) +
+      (p.hint ? '<div class="md"><h3>提示</h3>' + App.md(p.hint) + '</div>' : '') +
+      '</section>' +
+      '<section class="pane workspace">' +
+      '<div class="editor-toolbar">' +
+      '<select id="langSel" class="select">' + App.LANG_ORDER.map(function (l) {
+        return '<option value="' + l + '"' + (l === curLang ? ' selected' : '') + '>' + esc(App.LANGS[l].name) + '</option>';
+      }).join('') + '</select>' +
+      '<select id="stdSel" class="select">' + stdOptions(curLang) + '</select>' +
+      '<button class="btn small" id="tplBtn">模板</button>' +
+      '<button class="btn small" id="fmtKr">格式化 KR</button>' +
+      '<button class="btn small" id="fmtAllman">格式化 Allman</button>' +
+      '<span class="spacer"></span>' + compWarn +
+      '<button class="btn small" id="draftBtn" data-draft-btn>存草稿</button>' +
+      '</div>' +
+      '<div id="editorHost"></div>' +
+      '<div class="actions">' +
+      '<button class="btn primary" id="submitBtn" data-submit-btn>提交</button>' +
+      '<button class="btn" id="runBtn">自测运行（样例）</button>' +
+      '<span class="spacer"></span>' +
+      '<span class="small muted">Ctrl+Enter 提交 · Ctrl+S 存草稿</span>' +
+      '</div>' +
+      '<details class="custom-input" id="customBox"><summary>自定义输入 / 调试（不生成提交记录）</summary>' +
+      '<textarea id="customInput" class="input" placeholder="将作为标准输入运行一次"></textarea>' +
+      '<div class="actions-row"><button class="btn small" id="runCustomBtn">运行自定义输入</button>' +
+      '<span class="small muted">只运行，不判题，不记录</span></div></details>' +
+      '<div class="result-host" id="resultHost"><div class="result-card"><span class="muted">提交或自测后，这里会显示结果、差异对比和首个不同行。</span></div></div>' +
+      '</section></div>'
+    );
+
+    const ed = window.OJEditor.create(App.$('#editorHost'), { lang: curLang, value: initialCode, height: 560 });
+    const langSel = App.$('#langSel');
+    const stdSel = App.$('#stdSel');
+    const resultHost = App.$('#resultHost');
+    const submitBtn = App.$('#submitBtn');
+    const runBtn = App.$('#runBtn');
+
+    if (examBanner) {
+      const timerEl = App.$('#examTimer');
+      const now = Date.now();
+      const st = Date.parse(examList.start || 0), en = Date.parse(examList.end || 0);
+      if (en && now > en) timerEl.textContent = '已结束';
+      else if (st && now < st) App.startCountdown(timerEl, st, '距开始 ');
+      else if (en) App.startCountdown(timerEl, en, '剩余 ');
+    }
+
+    function fillStd(lang) {
+      stdSel.innerHTML = stdOptions(lang);
+    }
+
+    langSel.addEventListener('change', async function () {
+      S.codeCache[p.id + ':' + curLang] = ed.getValue();
+      const nl = langSel.value;
+      curLang = nl;
+      S.editorLang = nl;
+      try { localStorage.setItem('ojq.lang', nl); } catch (e) { /* ignore */ }
+      ed.setLang(nl);
+      fillStd(nl);
+      let code = S.codeCache[p.id + ':' + nl];
+      if (code == null) {
+        ed.setValue(S.templates[nl] || App.FALLBACK_TEMPLATES[nl] || '');
+        try {
+          const draft = await App.loadDraft(p.id, nl);
+          if (draft && draft.code != null && langSel.value === nl) ed.setValue(draft.code);
+        } catch (e) { /* ignore */ }
+        S.codeCache[p.id + ':' + nl] = ed.getValue();
+      } else {
+        ed.setValue(code);
+      }
+    });
+    stdSel.addEventListener('change', function () {
+      try { localStorage.setItem('ojq.std.' + curLang, stdSel.value); } catch (e) { /* ignore */ }
+    });
+
+    App.$('#tplBtn').addEventListener('click', function () {
+      if (ed.getValue().trim() && !window.confirm('将使用代码模板覆盖当前内容，继续？')) return;
+      ed.setValue(S.templates[curLang] || App.FALLBACK_TEMPLATES[curLang] || '');
+    });
+    App.$('#fmtKr').addEventListener('click', function () {
+      ed.setValue(window.OJEditor.format(ed.getValue(), curLang, 'kr'));
+      App.toast('已格式化为 KR 风格', 'ok');
+    });
+    App.$('#fmtAllman').addEventListener('click', function () {
+      ed.setValue(window.OJEditor.format(ed.getValue(), curLang, 'allman'));
+      App.toast('已格式化为 Allman 风格', 'ok');
+    });
+    App.$('#draftBtn').addEventListener('click', async function () {
+      this.disabled = true;
+      try {
+        await App.saveDraft(p.id, curLang, ed.getValue());
+        App.toast('草稿已保存（' + App.langName(curLang) + '）', 'ok');
+      } catch (e) {
+        App.toast('草稿保存失败：' + e.message, 'err');
+      } finally { this.disabled = false; }
+    });
+
+    async function doSubmit() {
+      if (!S.online) { App.toast('离线单文件版无法判题，请运行 node server.js', 'err'); return; }
+      const code = ed.getValue();
+      if (!code.trim()) { App.toast('代码不能为空', 'err'); return; }
+      const lang = langSel.value;
+      const std = stdSel.value;
+      let listId = '';
+      if (examList) {
+        if (App.examWindow(examList)) listId = examList.id;
+        else App.toast('当前不在考试时间内，本次提交不计入题单', 'err');
+      }
+      submitBtn.disabled = true;
+      runBtn.disabled = true;
+      resultHost.innerHTML = '<div class="result-card"><span class="spin"></span> 正在提交并排队判题…</div>';
+      try {
+        const r = await App.submitCode({ user: S.user, problemId: p.id, lang: lang, std: std, code: code, listId: listId });
+        App.toast('提交成功，编号 ' + r.sid, 'ok');
+        resultHost.innerHTML = '<div class="result-card"><span class="spin"></span> 判题中（' + esc(r.sid) + '）…</div>';
+        App.watchSubmission(r.sid, resultHost, {});
+      } catch (e) {
+        resultHost.innerHTML = '<div class="error-box">' + esc(e.message) + '</div>';
+        App.toast('提交失败：' + e.message, 'err');
+      } finally {
+        submitBtn.disabled = false;
+        runBtn.disabled = false;
+      }
+    }
+    submitBtn.addEventListener('click', doSubmit);
+
+    async function doRun(custom) {
+      if (!S.online) { App.toast('离线单文件版无法运行代码，请运行 node server.js', 'err'); return; }
+      const code = ed.getValue();
+      if (!code.trim()) { App.toast('代码不能为空', 'err'); return; }
+      const payload = { problemId: p.id, lang: langSel.value, std: stdSel.value, code: code };
+      if (custom) {
+        const inputText = App.$('#customInput').value;
+        if (!inputText.trim()) { App.toast('请输入自定义输入', 'err'); return; }
+        payload.input = inputText;
+      }
+      runBtn.disabled = true;
+      submitBtn.disabled = true;
+      resultHost.innerHTML = '<div class="result-card"><span class="spin"></span> 正在编译并运行' + (custom ? '自定义输入' : '全部样例') + '…</div>';
+      try {
+        const res = await App.runCode(payload);
+        resultHost.innerHTML = App.runResultHTML(res, !!custom);
+        App.toast(custom ? '自定义运行完成' : '样例自测完成', 'ok');
+      } catch (e) {
+        resultHost.innerHTML = '<div class="error-box">' + esc(e.message) + '</div>';
+        App.toast('运行失败：' + e.message, 'err');
+      } finally {
+        runBtn.disabled = false;
+        submitBtn.disabled = false;
+      }
+    }
+    runBtn.addEventListener('click', function () { doRun(false); });
+    App.$('#runCustomBtn').addEventListener('click', function () { doRun(true); });
+
+    const exportBtn = App.$('#exportProblemBtn');
+    if (exportBtn) exportBtn.addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持导出题目包', 'err'); return; }
+      this.disabled = true;
+      try {
+        await App.downloadExport('/api/problems/export', { ids: [p.id] }, 'ojq-problem-' + p.id + '.zip');
+        App.toast('已开始下载题目包', 'ok');
+      } catch (e) { App.toast('导出失败：' + e.message, 'err'); }
+      finally { this.disabled = false; }
+    });
+
+    const printBtn = App.$('#printProblemBtn');
+    if (printBtn) printBtn.addEventListener('click', function () { App.printProblem(p); });
+
+    App.$('#delProblemBtn').addEventListener('click', async function () {
+      if (!window.confirm('确定删除题目 ' + p.id + ' 吗？该操作不可撤销。')) return;
+      this.disabled = true;
+      try {
+        await App.deleteProblem(p.id);
+        App.toast('题目已删除', 'ok');
+        location.hash = '#/problems';
+      } catch (e) {
+        App.toast('删除失败：' + e.message, 'err');
+        this.disabled = false;
+      }
+    });
+  });
+
+  function defaultProblem() {
+    return {
+      title: '', source: '本地题库', difficulty: '', tags: [], knowledge: [],
+      description: '', inputFormat: '', outputFormat: '', hint: '',
+      samples: [], tests: [], timeLimit: 1000, memoryLimit: 256,
+      strictOutput: false, judgeType: 'normal',
+      specialJudge: { mode: 'float', eps: 1e-6, lang: 'cpp', code: '' },
+      origin: 'local'
+    };
+  }
+
+  async function viewEditProblem(id) {
+    if (!window.OJEditor) {
+      App.setApp('<div class="error-box">编辑器内核未加载，请刷新页面。</div>');
+      return;
+    }
+    let existing = id ? S.problems.find(function (x) { return x.id === id; }) : null;
+    const fetched = !id ? S.fetchedDraft : null;
+    if (!id) S.fetchedDraft = null;
+    if (id && !existing) {
+      App.setApp('<div class="empty"><div class="big">题目不存在</div><div>' + esc(id) + '</div></div>');
+      return;
+    }
+    const base = Object.assign(defaultProblem(), existing || {}, fetched || {});
+    const samples = (Array.isArray(base.samples) && base.samples.length ? base.samples : [{ input: '', output: '' }])
+      .map(function (s) { return { input: s.input || '', output: s.output || '' }; });
+    const tests = (Array.isArray(base.tests) ? base.tests : []).map(function (t) {
+      return { input: t.input || '', output: t.output || '', points: typeof t.points === 'number' ? t.points : null };
+    });
+
+    App.setApp(
+      '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
+      '<h1 class="page-title">' + (id ? '编辑题目 ' + esc(id) : '添加题目') + '</h1>' +
+      '<div class="page-sub">题面支持 Markdown 渲染 · 测试点为空时自动使用样例判题</div></div>' +
+      '<span class="spacer"></span><button class="btn" id="cancelEdit">取消</button>' +
+      '<button class="btn primary" id="saveProblem">保存题目</button></div>' +
+      (fetched ? '<div class="notice-box">已从站外拉取题目草稿（实验性功能，可能不完整）。来源：' + esc(base.source || '') + '，请核对题面、样例与限制后保存。</div>' : '') +
+      '<div class="settings-card"><div class="form-grid">' +
+      '<div class="field"><label>标题 *</label><input id="pf_title" class="input" maxlength="200"></div>' +
+      '<div class="field"><label>来源</label><input id="pf_source" class="input" maxlength="100" placeholder="本地题库 / 洛谷 P1001"></div>' +
+      '<div class="field"><label>难度</label><input id="pf_difficulty" class="input" maxlength="20" placeholder="入门 / 简单 / 中等 / 困难"></div>' +
+      '<div class="field"><label>时间限制（ms）</label><input id="pf_time" class="input" type="number" min="100" max="20000"></div>' +
+      '<div class="field"><label>内存限制（MB）</label><input id="pf_mem" class="input" type="number" min="16" max="4096"></div>' +
+      '<div class="field"><label>标签（逗号分隔）</label><input id="pf_tags" class="input" placeholder="基础, 模拟"></div>' +
+      '<div class="field"><label>知识点（可选，逗号分隔）</label><input id="pf_knowledge" class="input" placeholder="二分, 动态规划"></div>' +
+      '<div class="field"><label>输出比对</label><label class="inline"><input type="checkbox" id="pf_strict"> 严格比对（默认忽略行末空格与末尾空行）</label></div>' +
+      '<div class="field"><label>气球颜色（可选）</label><input id="pf_balloon" class="input" maxlength="20" placeholder="#ef4444，留空按题序自动分配"></div>' +
+      '<div class="field"><label>评测方式</label><select id="pf_judgeType" class="select">' +
+      '<option value="normal">普通比对（与标准答案逐项比较）</option>' +
+      '<option value="special">特殊评判（Special Judge）</option></select></div>' +
+      '</div>' +
+      '<div class="settings-card" id="pf_spjCard" style="display:none;"><div class="settings-title">特殊评判（Special Judge）</div>' +
+      '<div class="muted small" style="margin-bottom:8px;">用于答案不唯一（多解 / 构造题）或实数答案的题目：不再逐字比对，而是按规则或校验器判断选手输出是否合格。详见 README「特殊评判」章节。</div>' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>校验方式</label><select id="pf_specMode" class="select">' +
+      '<option value="float">内置浮点误差比较</option>' +
+      '<option value="code">自定义校验器</option></select></div>' +
+      '<div class="field" id="pf_epsField"><label>允许误差（绝对值 / 相对值，如 1e-6）</label>' +
+      '<input id="pf_eps" class="input" type="text" placeholder="1e-6" value="1e-6"></div>' +
+      '<div class="field" id="pf_langField" style="display:none;"><label>校验器语言</label><select id="pf_specLang" class="select">' +
+      '<option value="cpp">C++</option><option value="c">C</option><option value="python">Python</option></select></div>' +
+      '</div>' +
+      '<div class="field" id="pf_codeField" style="display:none;"><label>校验器代码</label>' +
+      '<textarea id="pf_specCode" class="input" rows="12" spellcheck="false" style="font-family:var(--mono);font-size:12px;"></textarea>' +
+      '<div class="muted small">约定：argv[1]=题目输入，argv[2]=标准答案，argv[3]=选手输出；退出码 0 表示通过，非 0 表示不通过（stderr / stdout 会作为原因展示）。</div>' +
+      '<div class="actions-row"><button class="btn small" id="fillSpjTemplate">填入模板</button>' +
+      '<span class="small muted">校验器与选手代码一样在沙箱中编译运行。</span></div></div></div>' +
+      '<div class="field"><label>题目描述（Markdown，支持 $行内公式$ 与 $$块级公式$$）</label>' +
+      '<div class="md-tools actions-row"><button class="btn small" type="button" id="insertImgBtn">插入图片</button>' +
+      '<input id="imgFileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden>' +
+      '<span class="small muted">图片会压缩后上传到 data/uploads，并插入 ![](/uploads/…) 到光标处</span></div>' +
+      '<div class="md-editor-wrap"><textarea id="pf_desc" class="input" rows="8"></textarea><div class="md-preview" id="pf_preview"></div></div></div>' +
+      '<div class="field"><label>输入格式（Markdown）</label><textarea id="pf_input" class="input" rows="3"></textarea></div>' +
+      '<div class="field"><label>输出格式（Markdown）</label><textarea id="pf_output" class="input" rows="3"></textarea></div>' +
+      '<div class="field"><label>提示 / 说明（Markdown，可选）</label><textarea id="pf_hint" class="input" rows="3"></textarea></div>' +
+      '</div>' +
+      '<div class="settings-card"><div class="settings-title">样例（展示 + 自测运行）</div>' +
+      '<div id="samplesBox" class="test-rows"></div>' +
+      '<div class="actions-row"><button class="btn small" id="addSample">添加样例</button>' +
+      '<span class="small muted">自测运行会依次运行全部样例，不生成提交记录。</span></div></div>' +
+      '<div class="settings-card"><div class="settings-title">测试点（正式判题；为空则使用样例）</div>' +
+      '<div id="testsBox" class="test-rows"></div>' +
+      '<div class="actions-row"><button class="btn small" id="addTest">添加测试点</button>' +
+      '<button class="btn small" id="importSamples">从样例导入</button>' +
+      '<span class="small muted">分值用于考试「按测试点计分」模式；留空则自动平分 100 分。</span></div></div>'
+    );
+
+    App.$('#pf_title').value = base.title || '';
+    App.$('#pf_source').value = base.source || '';
+    App.$('#pf_difficulty').value = base.difficulty || '';
+    App.$('#pf_time').value = base.timeLimit || 1000;
+    App.$('#pf_mem').value = base.memoryLimit || 256;
+    App.$('#pf_tags').value = (base.tags || []).join(', ');
+    App.$('#pf_knowledge').value = (base.knowledge || []).join(', ');
+    App.$('#pf_strict').checked = !!base.strictOutput;
+    App.$('#pf_balloon').value = base.balloonColor || '';
+    const specInit = base.specialJudge || {};
+    App.$('#pf_judgeType').value = base.judgeType === 'special' ? 'special' : 'normal';
+    App.$('#pf_specMode').value = specInit.mode === 'code' ? 'code' : 'float';
+    App.$('#pf_eps').value = specInit.eps != null ? specInit.eps : '1e-6';
+    App.$('#pf_specLang').value = ['c', 'cpp', 'python'].indexOf(specInit.lang) >= 0 ? specInit.lang : 'cpp';
+    App.$('#pf_specCode').value = specInit.code || '';
+    App.$('#pf_desc').value = base.description || '';
+    App.$('#pf_input').value = base.inputFormat || '';
+    App.$('#pf_output').value = base.outputFormat || '';
+    App.$('#pf_hint').value = base.hint || '';
+
+    function updatePreview() {
+      const v = App.$('#pf_desc').value;
+      App.$('#pf_preview').innerHTML = App.md(v) || '<span class="muted small">Markdown 预览</span>';
+    }
+    updatePreview();
+    App.$('#pf_desc').addEventListener('input', App.debounce(updatePreview, 150));
+
+    /* ---- 题面图片上传 ---- */
+    const imgBtn = App.$('#insertImgBtn');
+    const imgInput = App.$('#imgFileInput');
+    if (imgBtn && imgInput) {
+      imgBtn.addEventListener('click', function () {
+        if (!S.online) { App.toast('离线单文件版不支持图片上传', 'err'); return; }
+        imgInput.click();
+      });
+      imgInput.addEventListener('change', async function () {
+        const file = imgInput.files && imgInput.files[0];
+        imgInput.value = '';
+        if (!file) return;
+        if (file.size > 8 * 1024 * 1024) { App.toast('图片过大（上限 8 MB）', 'err'); return; }
+        imgBtn.disabled = true;
+        imgBtn.textContent = '上传中…';
+        try {
+          const dataUrl = await App.shrinkImage(file);
+          const r = await App.uploadImage(dataUrl);
+          const ta = App.$('#pf_desc');
+          const start = ta.selectionStart != null ? ta.selectionStart : ta.value.length;
+          const end = ta.selectionEnd != null ? ta.selectionEnd : start;
+          const snippet = '![](' + r.url + ')';
+          ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+          ta.focus();
+          ta.selectionStart = ta.selectionEnd = start + snippet.length;
+          updatePreview();
+          App.toast('图片已插入题面', 'ok');
+        } catch (e) { App.toast('上传失败：' + e.message, 'err'); }
+        imgBtn.disabled = false;
+        imgBtn.textContent = '插入图片';
+      });
+    }
+
+    const SPJ_TEMPLATES = {
+      cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main(int argc, char** argv) {\n    if (argc < 4) return 2;\n    ifstream fin(argv[1]), fans(argv[2]), fout(argv[3]);\n    // 示例：逐整数比较，允许 ±1 误差；换行与空格不敏感\n    long long a, b;\n    while (fans >> a) {\n        if (!(fout >> b)) { cerr << "输出项不足" << endl; return 1; }\n        if (llabs(a - b) > 1) { cerr << "答案不一致：" << b << "（期望 " << a << "）" << endl; return 1; }\n    }\n    string extra;\n    if (fout >> extra) { cerr << "输出有多余内容：" << extra << endl; return 1; }\n    return 0;\n}\n',
+      c: '#include <stdio.h>\n#include <stdlib.h>\n\nint main(int argc, char** argv) {\n    if (argc < 4) return 2;\n    FILE* fans = fopen(argv[2], "r");\n    FILE* fout = fopen(argv[3], "r");\n    if (!fans || !fout) return 2;\n    long long a, b;\n    while (fscanf(fans, "%lld", &a) == 1) {\n        if (fscanf(fout, "%lld", &b) != 1) { fprintf(stderr, "输出项不足\\n"); return 1; }\n        if (llabs(a - b) > 1) { fprintf(stderr, "答案不一致：%lld（期望 %lld）\\n", b, a); return 1; }\n    }\n    return 0;\n}\n',
+      python: 'import sys\n\n\ndef main():\n    if len(sys.argv) < 4:\n        return 2\n    with open(sys.argv[2], encoding="utf-8") as f:\n        expected = f.read().split()\n    with open(sys.argv[3], encoding="utf-8") as f:\n        actual = f.read().split()\n    if len(actual) != len(expected):\n        print("输出项数不一致：期望 %d 项，实际 %d 项" % (len(expected), len(actual)), file=sys.stderr)\n        return 1\n    for i, (a, e) in enumerate(zip(expected, actual), 1):\n        if a != e:\n            print("第 %d 项不一致：%s（期望 %s）" % (i, e, a), file=sys.stderr)\n            return 1\n    return 0\n\n\nsys.exit(main())\n'
+    };
+
+    function syncJudgeUI() {
+      const special = App.$('#pf_judgeType').value === 'special';
+      App.$('#pf_spjCard').style.display = special ? '' : 'none';
+      const codeMode = App.$('#pf_specMode').value === 'code';
+      App.$('#pf_epsField').style.display = codeMode ? 'none' : '';
+      App.$('#pf_langField').style.display = codeMode ? '' : 'none';
+      App.$('#pf_codeField').style.display = codeMode ? '' : 'none';
+    }
+    syncJudgeUI();
+    App.$('#pf_judgeType').addEventListener('change', syncJudgeUI);
+    App.$('#pf_specMode').addEventListener('change', syncJudgeUI);
+    App.$('#fillSpjTemplate').addEventListener('click', function () {
+      const lang = App.$('#pf_specLang').value;
+      App.$('#pf_specCode').value = SPJ_TEMPLATES[lang] || SPJ_TEMPLATES.cpp;
+      App.toast('已填入 ' + App.langName(lang) + ' 校验器模板', 'ok');
+    });
+
+    const samplesBox = App.$('#samplesBox');
+    const testsBox = App.$('#testsBox');
+    function renderSamples() {
+      if (!samples.length) {
+        samplesBox.innerHTML = '<div class="muted small">暂无样例，可点击下方按钮添加。</div>';
+        return;
+      }
+      samplesBox.innerHTML = samples.map(function (s, i) {
+        return '<div class="test-row"><div class="test-head"><b>样例 ' + (i + 1) + '</b>' +
+          '<span class="spacer"></span><button class="iconbtn" data-act="del-sample" data-i="' + i + '" title="删除">×</button></div>' +
+          '<div class="cases-grid"><div><div class="small muted">输入</div><textarea data-kind="sample" data-i="' + i + '" data-f="input">' + esc(s.input) + '</textarea></div>' +
+          '<div><div class="small muted">输出</div><textarea data-kind="sample" data-i="' + i + '" data-f="output">' + esc(s.output) + '</textarea></div></div></div>';
+      }).join('');
+    }
+    function renderTests() {
+      if (!tests.length) {
+        testsBox.innerHTML = '<div class="muted small">暂无测试点。留空时判题将自动使用样例。</div>';
+        return;
+      }
+      testsBox.innerHTML = tests.map(function (t, i) {
+        return '<div class="test-row"><div class="test-head"><b>测试点 ' + (i + 1) + '</b>' +
+          '<label class="small muted">分值 <input class="input points-input" type="number" min="0" data-kind="test" data-i="' + i + '" data-f="points" value="' + (t.points == null ? '' : esc(t.points)) + '" placeholder="自动"></label>' +
+          '<span class="spacer"></span><button class="iconbtn" data-act="del-test" data-i="' + i + '" title="删除">×</button></div>' +
+          '<div class="cases-grid"><div><div class="small muted">输入</div><textarea data-kind="test" data-i="' + i + '" data-f="input">' + esc(t.input) + '</textarea></div>' +
+          '<div><div class="small muted">输出</div><textarea data-kind="test" data-i="' + i + '" data-f="output">' + esc(t.output) + '</textarea></div></div></div>';
+      }).join('');
+    }
+    renderSamples();
+    renderTests();
+
+    function bindRows(box) {
+      box.addEventListener('input', function (e) {
+        const t = e.target;
+        const kind = t.getAttribute('data-kind');
+        if (!kind) return;
+        const i = +t.getAttribute('data-i');
+        const f = t.getAttribute('data-f');
+        if (kind === 'sample') {
+          if (samples[i]) samples[i][f] = t.value;
+        } else if (tests[i]) {
+          if (f === 'points') {
+            const v = t.value.trim();
+            tests[i].points = v === '' ? null : Math.max(0, Number(v) || 0);
+          } else {
+            tests[i][f] = t.value;
+          }
+        }
+      });
+      box.addEventListener('click', function (e) {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        const i = +b.getAttribute('data-i');
+        if (b.getAttribute('data-act') === 'del-sample') samples.splice(i, 1);
+        else tests.splice(i, 1);
+        renderSamples();
+        renderTests();
+      });
+    }
+    bindRows(samplesBox);
+    bindRows(testsBox);
+
+    App.$('#addSample').addEventListener('click', function () {
+      samples.push({ input: '', output: '' });
+      renderSamples();
+    });
+    App.$('#addTest').addEventListener('click', function () {
+      tests.push({ input: '', output: '', points: null });
+      renderTests();
+    });
+    App.$('#importSamples').addEventListener('click', function () {
+      const valid = samples.filter(function (s) { return s.input !== '' || s.output !== ''; });
+      if (!valid.length) { App.toast('没有可导入的样例', 'err'); return; }
+      valid.forEach(function (s) { tests.push({ input: s.input, output: s.output, points: null }); });
+      renderTests();
+      App.toast('已从样例导入 ' + valid.length + ' 个测试点', 'ok');
+    });
+
+    function splitList(v) {
+      return v.split(/[,，]/).map(function (s) { return s.trim(); }).filter(Boolean);
+    }
+
+    App.$('#saveProblem').addEventListener('click', async function () {
+      const title = App.$('#pf_title').value.trim();
+      if (!title) { App.toast('标题不能为空', 'err'); App.$('#pf_title').focus(); return; }
+      const payload = {
+        title: title,
+        source: App.$('#pf_source').value.trim() || '本地题库',
+        difficulty: App.$('#pf_difficulty').value.trim(),
+        tags: splitList(App.$('#pf_tags').value),
+        knowledge: splitList(App.$('#pf_knowledge').value),
+        description: App.$('#pf_desc').value,
+        inputFormat: App.$('#pf_input').value,
+        outputFormat: App.$('#pf_output').value,
+        hint: App.$('#pf_hint').value,
+        samples: samples.filter(function (s) { return s.input !== '' || s.output !== ''; }),
+        tests: tests.filter(function (t) { return t.input !== '' || t.output !== ''; }).map(function (t) {
+          const o = { input: t.input, output: t.output };
+          if (t.points != null && isFinite(t.points)) o.points = Number(t.points);
+          return o;
+        }),
+        timeLimit: Math.max(100, Math.min(20000, Number(App.$('#pf_time').value) || 1000)),
+        memoryLimit: Math.max(16, Math.min(4096, Number(App.$('#pf_mem').value) || 256)),
+        strictOutput: App.$('#pf_strict').checked,
+        balloonColor: App.$('#pf_balloon').value.trim(),
+        judgeType: App.$('#pf_judgeType').value === 'special' ? 'special' : 'normal',
+        specialJudge: {
+          mode: App.$('#pf_specMode').value === 'code' ? 'code' : 'float',
+          eps: Number(App.$('#pf_eps').value) || 1e-6,
+          lang: App.$('#pf_specLang').value,
+          code: App.$('#pf_specCode').value
+        },
+        origin: base.origin || 'local',
+        externalId: base.externalId || ''
+      };
+      this.disabled = true;
+      try {
+        const saved = await App.saveProblem(payload, id);
+        App.toast('题目已保存：' + saved.id, 'ok');
+        location.hash = '#/problem/' + saved.id;
+      } catch (e) {
+        App.toast('保存失败：' + e.message, 'err');
+        this.disabled = false;
+      }
+    });
+    App.$('#cancelEdit').addEventListener('click', function () {
+      location.hash = id ? '#/problem/' + id : '#/problems';
+    });
+  }
+
+  App.route('new-problem', async function () {
+    return viewEditProblem(null);
+  });
+})();

@@ -1,0 +1,936 @@
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const store = require('./lib/store');
+const { detect: detectEnv } = require('./lib/env');
+const judge = require('./lib/judge');
+const external = require('./lib/external');
+const spjLib = require('./lib/spj');
+const transfer = require('./lib/transfer');
+const notify = require('./lib/notify');
+const ws = require('./lib/ws');
+const clarify = require('./lib/clarify');
+const crypto = require('crypto');
+
+const PORT = parseInt(process.env.PORT || '28503', 10);
+// 只提供本机部署：固定绑定回环地址，忽略 HOST 环境变量，
+// 避免判题接口（可编译运行任意代码）暴露到局域网或公网。
+const HOST = '127.0.0.1';
+// 清空做题记录的确认词：服务端校验，前端只是辅助
+const CLEAR_CONFIRM_WORD = '清空做题记录';
+const ROOT = __dirname;
+const PUBLIC_DIR = path.join(ROOT, 'public');
+const PID_FILE = path.join(ROOT, '.ojq.pid');
+
+let ENV = null;
+
+function writePidFile() {
+  try { fs.writeFileSync(PID_FILE, String(process.pid) + '\n', 'utf8'); }
+  catch (e) { console.error('[server] 写入 PID 文件失败:', e.message); }
+}
+
+function removePidFile() {
+  try {
+    if (!fs.existsSync(PID_FILE)) return;
+    const pid = parseInt(fs.readFileSync(PID_FILE, 'utf8'), 10);
+    if (pid === process.pid) fs.unlinkSync(PID_FILE);
+  } catch (e) { /* ignore */ }
+}
+
+process.on('exit', removePidFile);
+process.on('SIGINT', function () { removePidFile(); process.exit(0); });
+process.on('SIGTERM', function () { removePidFile(); process.exit(0); });
+
+function json(res, obj, status) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status || 200, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'Content-Length': Buffer.byteLength(body)
+  });
+  res.end(body);
+}
+
+function fail(res, status, message) {
+  json(res, { error: String(message || '请求失败') }, status);
+}
+
+class HttpError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+function bad(status, msg) { throw new HttpError(status, msg); }
+
+function readBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (d) => {
+      size += d.length;
+      if (size > (limit || 8 * 1024 * 1024)) {
+        reject(new HttpError(413, '请求体过大'));
+        req.destroy();
+      } else {
+        chunks.push(d);
+      }
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function readJSON(req, limit) {
+  const raw = await readBody(req, limit || 8 * 1024 * 1024);
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw);
+  } catch (e) {
+    bad(400, 'JSON 格式错误');
+  }
+}
+
+function safeString(v, max) {
+  return typeof v === 'string' ? v.slice(0, max == null ? 1e6 : max) : '';
+}
+function safeTags(v) {
+  if (!Array.isArray(v)) return [];
+  return v.map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 30);
+}
+function clampInt(v, min, max, def) {
+  const n = Number(v);
+  if (!isFinite(n)) return def;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+function normalizeCases(arr, withPoints) {
+  if (!Array.isArray(arr)) return [];
+  return arr.slice(0, 100).map((c) => {
+    const item = {
+      input: typeof c.input === 'string' ? c.input.slice(0, 2000000) : '',
+      output: typeof c.output === 'string' ? c.output.slice(0, 2000000) : ''
+    };
+    if (typeof c.note === 'string' && c.note) item.note = c.note.slice(0, 500);
+    if (withPoints) {
+      if (typeof c.points === 'number' && isFinite(c.points)) item.points = Math.max(0, Math.min(10000, c.points));
+    }
+    return item;
+  });
+}
+
+function normalizeProblem(body) {
+  return {
+    title: safeString(body.title, 200).trim(),
+    source: safeString(body.source, 100).trim() || '本地题库',
+    difficulty: safeString(body.difficulty, 20).trim(),
+    tags: safeTags(body.tags),
+    knowledge: safeTags(body.knowledge),
+    description: safeString(body.description, 500000),
+    inputFormat: safeString(body.inputFormat, 200000),
+    outputFormat: safeString(body.outputFormat, 200000),
+    hint: safeString(body.hint, 200000),
+    samples: normalizeCases(body.samples, false),
+    tests: normalizeCases(body.tests, true),
+    timeLimit: clampInt(body.timeLimit, 100, 20000, 1000),
+    memoryLimit: clampInt(body.memoryLimit, 16, 4096, 256),
+    strictOutput: !!body.strictOutput,
+    balloonColor: safeString(body.balloonColor, 20).trim(),
+    judgeType: body.judgeType === 'special' ? 'special' : 'normal',
+    specialJudge: normalizeSpecialJudge(body.judgeType, body.specialJudge),
+    origin: safeString(body.origin, 20) || 'local',
+    externalId: safeString(body.externalId, 100)
+  };
+}
+
+function normalizeSpecialJudge(judgeType, raw) {
+  const spec = spjLib.normalizeSpecial(raw);
+  if (judgeType !== 'special') {
+    // 普通题目不保存校验器源码，避免题库体积无谓膨胀
+    return { mode: 'float', eps: 1e-6, lang: 'cpp', code: '' };
+  }
+  return spec;
+}
+
+function normalizeList(body, existing) {
+  const mode = body.mode === 'exam' ? 'exam' : 'free';
+  const scoring = body.scoring === 'points' ? 'points' : 'acm';
+  const list = {
+    name: safeString(body.name, 100).trim() || '未命名题单',
+    description: safeString(body.description, 20000),
+    mode,
+    scoring,
+    problemIds: Array.isArray(body.problemIds)
+      ? body.problemIds.map((x) => String(x)).filter((id) => store.getProblem(id)).slice(0, 200)
+      : (existing ? existing.problemIds : []),
+    start: safeString(body.start, 40),
+    end: safeString(body.end, 40),
+    freezeMinutes: clampInt(body.freezeMinutes, 0, 100000, 0),
+    updatedAt: new Date().toISOString()
+  };
+  return list;
+}
+
+function dayOfYear(d) {
+  const start = new Date(d.getFullYear(), 0, 1);
+  return Math.floor((d - start) / 86400000) + 1;
+}
+
+function generateSid(langDigit) {
+  const now = new Date();
+  const yy = String(now.getFullYear() % 100).padStart(2, '0');
+  const doy = String(dayOfYear(now)).padStart(3, '0');
+  const key = yy + doy + langDigit;
+  const n = (parseInt(store.state.counters[key], 10) || 0) + 1;
+  store.state.counters[key] = n;
+  store.save('counters');
+  return key + String(n).padStart(6, '0');
+}
+
+function standardsFor(lang) {
+  if (!ENV || !ENV.compilers[lang]) return [];
+  return ENV.compilers[lang].standards || [];
+}
+
+function summaryOf(sub) {
+  return {
+    sid: sub.sid,
+    problemId: sub.problemId,
+    user: sub.user,
+    lang: sub.lang,
+    std: sub.std,
+    phase: sub.phase,
+    status: sub.status,
+    timeMs: sub.timeMs || 0,
+    memoryKB: sub.memoryKB || 0,
+    score: sub.score || 0,
+    maxScore: sub.maxScore || 0,
+    passCount: sub.passCount || 0,
+    totalCount: sub.totalCount || 0,
+    listId: sub.listId || '',
+    createdAt: sub.createdAt
+  };
+}
+
+async function handleApi(req, res, url) {
+  const p = url.pathname;
+
+  if (p === '/api/ping' && req.method === 'GET') {
+    return json(res, { ok: true, name: 'OJqACM', version: '1.0.0', port: PORT });
+  }
+
+  if (p === '/api/env' && req.method === 'GET') {
+    return json(res, { ...ENV });
+  }
+
+  if (p === '/api/sandbox' && req.method === 'GET') {
+    const force = url.searchParams.get('refresh') === '1';
+    return json(res, force ? judge.refreshSandbox() : judge.sandboxState());
+  }
+
+  if (p === '/api/sandbox' && req.method === 'PUT') {
+    const body = await readJSON(req);
+    try {
+      return json(res, judge.setSandboxMode(String(body.mode || '')));
+    } catch (e) {
+      return bad(400, e.message || '参数错误');
+    }
+  }
+
+  if (p === '/api/config' && req.method === 'PUT') {
+    const body = await readJSON(req);
+    const paths = {};
+    for (const k of ['gcc', 'gpp', 'python', 'javac', 'java']) {
+      if (typeof body[k] === 'string' && body[k].trim()) paths[k] = body[k].trim();
+    }
+    store.state.config = { ...(store.state.config || {}), paths };
+    store.save('config');
+    ENV = detectEnv(true);
+    judge.updateEnv(ENV);
+    return json(res, { ...ENV });
+  }
+
+
+  if (p === '/api/problems' && req.method === 'GET') {
+    return json(res, store.state.problems);
+  }
+
+  if (p === '/api/problems' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const data = normalizeProblem(body);
+    if (!data.title) bad(400, '题目标题不能为空');
+    const now = new Date().toISOString();
+    const problem = { id: store.nextProblemId(), ...data, createdAt: now, updatedAt: now };
+    store.state.problems.push(problem);
+    store.save('problems');
+    return json(res, { problem }, 201);
+  }
+
+  if (p === '/api/problems/export' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    const problems = ids.length
+      ? ids.map((id) => store.getProblem(id)).filter(Boolean)
+      : store.state.problems.slice();
+    if (!problems.length) bad(400, '没有可导出的题目');
+    const buf = transfer.exportPack(problems);
+    const filename = 'ojq-problems-' + problems.length + '-' + Date.now() + '.zip';
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': 'attachment; filename="' + filename + '"',
+      'Content-Length': buf.length
+    });
+    return res.end(buf);
+  }
+
+  if (p === '/api/problems/import' && req.method === 'POST') {
+    const body = await readJSON(req, 120 * 1024 * 1024);
+    const raw = typeof body.data === 'string' ? body.data : '';
+    if (!raw) bad(400, '缺少压缩包内容');
+    let buf;
+    try { buf = Buffer.from(raw, 'base64'); } catch (e) { bad(400, '压缩包内容不是有效的 base64'); }
+    if (!buf || !buf.length) bad(400, '压缩包内容为空');
+    let parsed;
+    try { parsed = transfer.parsePack(buf); } catch (e) { bad(400, e.message || '题目包解析失败'); }
+    const keepId = !!body.keepId;
+    const overwrite = !!body.overwrite;
+    const user = safeString(body.user, 32).trim() || 'player';
+    const created = [];
+    const skipped = [];
+    const now = new Date().toISOString();
+    for (const item of parsed.problems) {
+      const data = normalizeProblem(item);
+      if (!data.title) { skipped.push({ title: item.title || '(无标题)', reason: '缺少标题' }); continue; }
+      if (keepId && item.id && /^[A-Za-z0-9_-]{1,20}$/.test(item.id)) {
+        const exist = store.getProblem(item.id);
+        if (exist && overwrite) {
+          Object.assign(exist, data, { id: item.id, createdAt: exist.createdAt, updatedAt: now });
+          created.push({ id: item.id, title: data.title, updated: true });
+          continue;
+        }
+        if (exist) { skipped.push({ title: data.title, reason: '题目 ' + item.id + ' 已存在' }); continue; }
+        store.state.problems.push({ id: item.id, ...data, createdAt: now, updatedAt: now });
+        created.push({ id: item.id, title: data.title });
+        continue;
+      }
+      const id = store.nextProblemId();
+      store.state.problems.push({ id, ...data, createdAt: now, updatedAt: now });
+      created.push({ id, title: data.title });
+    }
+    if (created.length) store.save('problems');
+    notify.push(user, {
+      type: 'import',
+      title: '题目包导入完成',
+      body: '新增/更新 ' + created.length + ' 题，跳过 ' + skipped.length + ' 题' +
+        (parsed.warnings && parsed.warnings.length ? '，警告 ' + parsed.warnings.length + ' 条' : ''),
+      link: '#/problems'
+    });
+    return json(res, { created, skipped, warnings: parsed.warnings || [] });
+  }
+
+  let m = /^\/api\/problems\/([A-Za-z0-9_-]+)(\/export)?$/.exec(p);
+  if (m) {
+    const id = m[1];
+    const problem = store.getProblem(id);
+    if (m[2] === '/export') {
+      if (req.method !== 'GET') bad(405, '方法不允许');
+      if (!problem) bad(404, '题目不存在');
+      const buf = transfer.exportPack([problem]);
+      const filename = 'ojq-problem-' + problem.id + '.zip';
+      res.writeHead(200, {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': 'attachment; filename="' + filename + '"',
+        'Content-Length': buf.length
+      });
+      return res.end(buf);
+    }
+    if (req.method === 'GET') {
+      if (!problem) bad(404, '题目不存在');
+      return json(res, problem);
+    }
+    if (req.method === 'PUT') {
+      if (!problem) bad(404, '题目不存在');
+      const body = await readJSON(req);
+      const data = normalizeProblem(body);
+      if (!data.title) bad(400, '题目标题不能为空');
+      Object.assign(problem, data, { id, createdAt: problem.createdAt, updatedAt: new Date().toISOString() });
+      store.save('problems');
+      return json(res, { problem });
+    }
+    if (req.method === 'DELETE') {
+      if (!problem) bad(404, '题目不存在');
+      store.state.problems = store.state.problems.filter((x) => x.id !== id);
+      store.save('problems');
+      return json(res, { ok: true });
+    }
+  }
+
+  if (p === '/api/submit' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const problem = store.getProblem(String(body.problemId || ''));
+    if (!problem) bad(400, '题目不存在');
+    const lang = String(body.lang || '');
+    if (!judge.LANGS[lang]) bad(400, '不支持的语言');
+    const std = String(body.std || '');
+    const standards = standardsFor(lang);
+    if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
+    const code = safeString(body.code, 600000);
+    if (!code.trim()) bad(400, '代码不能为空');
+    const user = (safeString(body.user, 32).trim() || 'player');
+    if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再提交');
+    let listId = safeString(body.listId, 20);
+    if (listId) {
+      const list = store.state.lists.find((l) => l.id === listId);
+      if (!list) listId = '';
+    }
+    const sid = generateSid(judge.LANGS[lang].digit);
+    const sub = {
+      sid,
+      problemId: problem.id,
+      user,
+      lang,
+      std,
+      code,
+      listId,
+      phase: 'queued',
+      status: '',
+      timeMs: 0,
+      memoryKB: 0,
+      score: 0,
+      maxScore: 0,
+      passCount: 0,
+      totalCount: 0,
+      cases: [],
+      createdAt: new Date().toISOString()
+    };
+    store.state.submissions.push(sub);
+    store.save('submissions');
+    judge.enqueueSubmission(sub);
+    return json(res, { sid }, 201);
+  }
+
+  if (p === '/api/run' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const lang = String(body.lang || '');
+    if (!judge.LANGS[lang]) bad(400, '不支持的语言');
+    const std = String(body.std || '');
+    const standards = standardsFor(lang);
+    if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
+    const code = safeString(body.code, 600000);
+    if (!code.trim()) bad(400, '代码不能为空');
+    let problem = null;
+    if (body.problemId) {
+      problem = store.getProblem(String(body.problemId));
+      if (!problem) bad(400, '题目不存在');
+    }
+    const customInput = typeof body.input === 'string' ? body.input : null;
+    let runTests;
+    if (customInput !== null && customInput !== undefined) {
+      runTests = [{ input: customInput, custom: true, output: '' }];
+    } else {
+      const samples = problem ? (problem.samples || []) : [];
+      runTests = samples.slice(0, 20).map((s) => ({ input: s.input, output: s.output }));
+    }
+    if (!runTests.length) bad(400, '没有可运行的样例，请输入自定义输入');
+    const base = problem || { timeLimit: 2000, memoryLimit: 256, strictOutput: false };
+    if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再试');
+    const result = await judge.runOnce({
+      problem: { ...base, runTests },
+      lang, std, code
+    });
+    return json(res, result);
+  }
+
+  if (p === '/api/submissions' && req.method === 'GET') {
+    const limit = Math.min(10000, Math.max(1, parseInt(url.searchParams.get('limit') || '2000', 10) || 2000));
+    const problemId = url.searchParams.get('problemId') || '';
+    const listId = url.searchParams.get('listId') || '';
+    const user = url.searchParams.get('user') || '';
+    let list = store.state.submissions.slice();
+    if (problemId) list = list.filter((s) => s.problemId === problemId);
+    if (listId) list = list.filter((s) => s.listId === listId);
+    if (user) list = list.filter((s) => s.user === user);
+    list.sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0));
+    return json(res, list.slice(0, limit).map(summaryOf));
+  }
+
+  if (p === '/api/submissions/clear' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const confirm = safeString(body.confirm, 40).trim();
+    if (confirm !== CLEAR_CONFIRM_WORD) bad(400, '确认词不正确，未执行清空');
+    if (judge.queueLength() > 0) bad(409, '还有提交在判题队列中，请等判题结束后再清空');
+    const scope = body.scope === 'user' ? 'user' : 'all';
+    const targetUser = safeString(body.user, 32).trim();
+    if (scope === 'user' && !targetUser) bad(400, '缺少用户名');
+    const before = store.state.submissions.length;
+    if (scope === 'all') store.state.submissions = [];
+    else store.state.submissions = store.state.submissions.filter((s) => s.user !== targetUser);
+    const removed = before - store.state.submissions.length;
+    store.save('submissions');
+    try { ws.broadcast('', { reason: 'clear', removed: removed }); } catch (e) { /* 广播失败不影响结果 */ }
+    return json(res, {
+      ok: true,
+      removed: removed,
+      scope: scope,
+      remaining: store.state.submissions.length,
+      problems: store.state.problems.length
+    });
+  }
+
+  m = /^\/api\/submissions\/([A-Za-z0-9_-]+)$/.exec(p);
+  if (m && req.method === 'GET') {
+    const sub = store.state.submissions.find((s) => s.sid === m[1]);
+    if (!sub) bad(404, '提交记录不存在');
+    return json(res, sub);
+  }
+
+  m = /^\/api\/submissions\/([A-Za-z0-9_-]+)\/rejudge$/.exec(p);
+  if (m && req.method === 'POST') {
+    const sub = store.state.submissions.find((s) => s.sid === m[1]);
+    if (!sub) bad(404, '提交记录不存在');
+    if (!store.getProblem(sub.problemId)) bad(400, '题目已不存在，无法重判');
+    if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再重判');
+    judge.rejudge(sub);
+    return json(res, { ok: true, sid: sub.sid });
+  }
+
+  if (p === '/api/rejudge' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const problemId = safeString(body.problemId, 20);
+    const status = safeString(body.status, 10);
+    const limit = Math.min(500, Math.max(1, parseInt(body.limit, 10) || 200));
+    const sids = Array.isArray(body.sids) ? body.sids.map(String) : [];
+    let targets = store.state.submissions.slice();
+    if (sids.length) targets = targets.filter((s) => sids.indexOf(s.sid) >= 0);
+    if (problemId) targets = targets.filter((s) => s.problemId === problemId);
+    if (status) targets = targets.filter((s) => s.status === status);
+    targets = targets.filter((s) => s.phase === 'done' || s.phase === 'queued' || s.phase === 'se');
+    targets.sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+    targets = targets.slice(-limit);
+    const done = [];
+    const missed = [];
+    for (const s of targets) {
+      if (!store.getProblem(s.problemId)) { missed.push(s.sid); continue; }
+      judge.rejudge(s);
+      done.push(s.sid);
+    }
+    const user = safeString(body.user, 32).trim() || 'player';
+    if (done.length) {
+      notify.push(user, {
+        type: 'rejudge',
+        title: '批量重判已开始',
+        body: '共 ' + done.length + ' 条提交进入重判队列' + (missed.length ? '，' + missed.length + ' 条因题目缺失被跳过' : ''),
+        link: '#/submissions'
+      });
+    }
+    return json(res, { count: done.length, sids: done, skipped: missed });
+  }
+
+  if (p === '/api/lists' && req.method === 'GET') {
+    return json(res, store.state.lists);
+  }
+
+  if (p === '/api/lists' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const data = normalizeList(body, null);
+    const now = new Date().toISOString();
+    const list = { id: store.nextListId(), ...data, createdAt: now };
+    store.state.lists.push(list);
+    store.save('lists');
+    return json(res, { list }, 201);
+  }
+
+  m = /^\/api\/lists\/([A-Za-z0-9_-]+)(\/export)?$/.exec(p);
+  if (m) {
+    const list = store.state.lists.find((l) => l.id === m[1]);
+    if (!list) bad(404, '题单不存在');
+    if (m[2] === '/export' && req.method === 'GET') {
+      const subs = store.state.submissions
+        .filter((s) => s.listId === list.id)
+        .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1));
+      const users = {};
+      for (const s of subs) {
+        if (!users[s.user]) users[s.user] = { submissions: [], problems: {} };
+        users[s.user].submissions.push({
+          sid: s.sid, problemId: s.problemId, lang: s.lang, std: s.std,
+          status: s.status, phase: s.phase, timeMs: s.timeMs, memoryKB: s.memoryKB,
+          score: s.score, maxScore: s.maxScore, passCount: s.passCount, totalCount: s.totalCount,
+          createdAt: s.createdAt, code: s.code, compileError: s.compileError || '',
+          cases: s.cases || []
+        });
+        const pr = users[s.user].problems[s.problemId] || (users[s.user].problems[s.problemId] = { submissions: 0, bestScore: 0, ac: false });
+        pr.submissions++;
+        if (s.phase === 'done') {
+          pr.bestScore = Math.max(pr.bestScore, s.score || 0);
+          if (s.status === 'ac') pr.ac = true;
+        }
+      }
+      const data = {
+        exportedAt: new Date().toISOString(),
+        list: {
+          id: list.id, name: list.name, mode: list.mode, scoring: list.scoring,
+          description: list.description, problemIds: list.problemIds,
+          start: list.start, end: list.end, freezeMinutes: list.freezeMinutes
+        },
+        problems: list.problemIds.map((id) => {
+          const pr = store.getProblem(id);
+          return pr ? { id: pr.id, title: pr.title, pointsTotal: (pr.tests || []).reduce((a, t) => a + (typeof t.points === 'number' ? t.points : 0), 0) } : { id };
+        }),
+        users
+      };
+      const body = JSON.stringify(data, null, 2);
+      const filename = 'exam-' + list.id + '-' + Date.now() + '.json';
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="' + filename + '"',
+        'Content-Length': Buffer.byteLength(body)
+      });
+      return res.end(body);
+    }
+    if (req.method === 'PUT') {
+      const body = await readJSON(req);
+      Object.assign(list, normalizeList(body, list));
+      store.save('lists');
+      return json(res, { list });
+    }
+    if (req.method === 'DELETE') {
+      store.state.lists = store.state.lists.filter((l) => l.id !== list.id);
+      store.save('lists');
+      return json(res, { ok: true });
+    }
+  }
+
+  if (p === '/api/notifications' && req.method === 'GET') {
+    const user = url.searchParams.get('user') || 'player';
+    const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
+    return json(res, notify.list(user, limit));
+  }
+  if (p === '/api/notifications/read' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const user = safeString(body.user, 32).trim() || 'player';
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    const changed = notify.markRead(user, ids);
+    return json(res, { ok: true, changed, ...notify.list(user, 50) });
+  }
+  if (p === '/api/notifications/announce' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const title = safeString(body.title, 120).trim();
+    if (!title) bad(400, '公告标题不能为空');
+    const item = notify.announce({
+      title,
+      body: safeString(body.body, 600),
+      link: safeString(body.link, 300)
+    });
+    return json(res, { ok: true, id: item.id });
+  }
+
+  if (p === '/api/uploads' && req.method === 'POST') {
+    const body = await readJSON(req, 12 * 1024 * 1024);
+    const name = safeString(body.name, 200).trim();
+    const raw = typeof body.data === 'string' ? body.data : '';
+    if (!raw) bad(400, '缺少图片数据');
+    const dm = /^data:image\/([a-z+]+);base64,/i.exec(raw);
+    const b64 = dm ? raw.slice(dm[0].length) : raw;
+    const byMime = { png: 'png', jpeg: 'jpg', jpg: 'jpg', gif: 'gif', webp: 'webp' };
+    let ext = dm ? (byMime[dm[1].toLowerCase()] || '') : '';
+    if (!ext) {
+      const e = path.extname(name).toLowerCase().replace('.', '');
+      ext = byMime[e === 'jpeg' ? 'jpg' : e] || '';
+    }
+    if (!ext) bad(400, '仅支持 png / jpg / gif / webp');
+    let buf;
+    try { buf = Buffer.from(b64, 'base64'); } catch (e) { bad(400, '图片数据无效'); }
+    if (!buf || !buf.length) bad(400, '图片数据为空');
+    if (buf.length > 4 * 1024 * 1024) bad(400, '图片超过 4 MB');
+    const sigOk = (ext === 'png' && buf.slice(1, 4).toString() === 'PNG') ||
+      (ext === 'jpg' && buf[0] === 0xFF && buf[1] === 0xD8) ||
+      (ext === 'gif' && buf.slice(0, 3).toString() === 'GIF') ||
+      (ext === 'webp' && buf.slice(0, 4).toString() === 'RIFF');
+    if (!sigOk) bad(400, '图片内容与扩展名不符');
+    const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 24);
+    const filename = hash + '.' + ext;
+    fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+    fs.writeFileSync(path.join(UPLOAD_DIR, filename), buf);
+    return json(res, { url: '/uploads/' + filename, size: buf.length }, 201);
+  }
+
+  m = /^\/api\/lists\/([A-Za-z0-9_-]+)\/clarifications$/.exec(p);
+  if (m) {
+    if (req.method === 'GET') {
+      const user = url.searchParams.get('user') || 'player';
+      return json(res, { items: clarify.list(m[1], user) });
+    }
+    if (req.method === 'POST') {
+      const body = await readJSON(req);
+      const item = clarify.ask(m[1], safeString(body.user, 32).trim() || 'player', safeString(body.question, 2000));
+      ws.broadcast(m[1], { reason: 'clarify' });
+      return json(res, { item }, 201);
+    }
+  }
+
+  if (p === '/api/clarifications/answer' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const item = clarify.answer(safeString(body.id, 40), safeString(body.answer, 4000),
+      safeString(body.by, 32), !!body.isPublic);
+    ws.broadcast(item.listId, { reason: 'clarify' });
+    return json(res, { item });
+  }
+
+  m = /^\/api\/lists\/([A-Za-z0-9_-]+)\/announce$/.exec(p);
+  if (m && req.method === 'POST') {
+    const body = await readJSON(req);
+    const item = clarify.announce(m[1], safeString(body.title, 200), safeString(body.body, 2000), safeString(body.by, 32));
+    ws.broadcast(m[1], { reason: 'clarify' });
+    return json(res, { item }, 201);
+  }
+
+  m = /^\/api\/lists\/([A-Za-z0-9_-]+)\/virtual$/.exec(p);
+  if (m) {
+    const list = store.state.lists.find((x) => x.id === m[1]);
+    if (!list) bad(404, '题单不存在');
+    if (req.method === 'POST') {
+      const body = await readJSON(req);
+      const user = safeString(body.user, 32).trim() || 'player';
+      const minutes = Math.max(0, Math.min(24 * 60, parseInt(body.minutes, 10) || 0));
+      if (!minutes) bad(400, '虚拟参赛时长无效');
+      const start = Date.now();
+      const end = start + minutes * 60000;
+      if (!Array.isArray(list.virtuals)) list.virtuals = [];
+      list.virtuals = list.virtuals.filter((v) => v.user !== user);
+      list.virtuals.push({
+        user,
+        start: new Date(start).toISOString(),
+        end: new Date(end).toISOString(),
+        minutes,
+        createdAt: new Date().toISOString()
+      });
+      store.save('lists');
+      ws.broadcast(m[1], { reason: 'virtual' });
+      return json(res, { virtual: list.virtuals.find((v) => v.user === user) });
+    }
+    if (req.method === 'DELETE') {
+      const user = url.searchParams.get('user') || '';
+      if (!user) bad(400, '缺少用户');
+      list.virtuals = (list.virtuals || []).filter((v) => v.user !== user);
+      store.save('lists');
+      ws.broadcast(m[1], { reason: 'virtual' });
+      return json(res, { ok: true });
+    }
+  }
+
+  if (p === '/api/templates' && req.method === 'GET') {
+    return json(res, store.state.templates);
+  }
+  if (p === '/api/templates' && req.method === 'PUT') {
+    const body = await readJSON(req);
+    const out = {};
+    for (const k of ['c', 'cpp', 'python', 'java']) {
+      if (typeof body[k] === 'string') out[k] = body[k].slice(0, 200000);
+    }
+    store.state.templates = { ...store.state.templates, ...out };
+    store.save('templates');
+    return json(res, store.state.templates);
+  }
+
+  if (p === '/api/drafts') {
+    if (req.method === 'GET') {
+      const user = url.searchParams.get('user') || 'player';
+      const problemId = url.searchParams.get('problemId') || '';
+      const lang = url.searchParams.get('lang') || '';
+      if (!problemId || !lang) bad(400, '缺少参数');
+      const key = user + '|' + problemId + '|' + lang;
+      return json(res, store.state.drafts[key] || null);
+    }
+    if (req.method === 'PUT') {
+      const body = await readJSON(req);
+      const user = safeString(body.user, 32).trim() || 'player';
+      const problemId = safeString(body.problemId, 20);
+      const lang = safeString(body.lang, 10);
+      if (!problemId || !judge.LANGS[lang]) bad(400, '参数错误');
+      const key = user + '|' + problemId + '|' + lang;
+      store.state.drafts[key] = { code: safeString(body.code, 600000), updatedAt: new Date().toISOString() };
+      store.save('drafts');
+      return json(res, { ok: true, updatedAt: store.state.drafts[key].updatedAt });
+    }
+  }
+
+  if (p === '/api/cookies' && req.method === 'GET') {
+    const out = {};
+    for (const site of Object.keys(external.SITE_META)) {
+      const item = store.state.cookies[site];
+      out[site] = item ? {
+        saved: true,
+        savedAt: item.savedAt,
+        source: item.source || 'manual',
+        preview: (item.cookie || '').slice(0, 32) + ((item.cookie || '').length > 32 ? '…' : ''),
+        length: (item.cookie || '').length
+      } : { saved: false };
+    }
+    return json(res, out);
+  }
+  if (p === '/api/cookies' && req.method === 'PUT') {
+    const body = await readJSON(req);
+    const site = String(body.site || '');
+    if (!external.SITE_META[site]) bad(400, '不支持的站点');
+    const cookie = safeString(body.cookie, 30000).trim();
+    if (!cookie) bad(400, 'Cookie 不能为空');
+    store.state.cookies[site] = { cookie, savedAt: new Date().toISOString(), source: 'manual' };
+    store.save('cookies');
+    return json(res, { ok: true });
+  }
+  if (p === '/api/cookies/auto' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const site = String(body.site || '');
+    if (!external.SITE_META[site]) bad(400, '不支持的站点');
+    const result = await external.autoCookies(site);
+    return json(res, { ok: true, ...result });
+  }
+
+  if (p === '/api/external/fetch' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const site = String(body.site || '');
+    if (!external.SITE_META[site]) bad(400, '不支持的站点');
+    const cookie = external.cookieFor(site);
+    try {
+      const data = await external.fetchProblem(site, String(body.query || ''), cookie);
+      return json(res, { ok: true, problem: data, usedCookie: !!cookie });
+    } catch (e) {
+      bad(502, e.message || '拉取失败');
+    }
+  }
+
+  bad(404, '接口不存在: ' + req.method + ' ' + p);
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.md': 'text/markdown; charset=utf-8'
+};
+
+function serveStatic(req, res, pathname) {
+  let rel = pathname === '/' ? '/index.html' : pathname;
+  try { rel = decodeURIComponent(rel); } catch (e) { /* keep */ }
+  const filePath = path.resolve(PUBLIC_DIR, '.' + rel);
+  if (!(filePath === PUBLIC_DIR || filePath.startsWith(PUBLIC_DIR + path.sep))) {
+    return fail(res, 403, '禁止访问');
+  }
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) return fail(res, 404, '文件不存在');
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, {
+      'Content-Type': MIME[ext] || 'application/octet-stream',
+      'Cache-Control': 'no-store',
+      'Content-Length': st.size
+    });
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+const UPLOAD_DIR = path.join(store.DATA_DIR, 'uploads');
+
+function serveUpload(req, res, pathname) {
+  const name = path.basename(pathname);
+  if (!/^[A-Za-z0-9_-]+\.(png|jpe?g|gif|webp)$/i.test(name)) {
+    return fail(res, 400, '非法的文件名');
+  }
+  const fp = path.join(UPLOAD_DIR, name);
+  fs.stat(fp, (err, st) => {
+    if (err || !st.isFile()) return fail(res, 404, '文件不存在');
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(fp).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'public, max-age=31536000',
+      'Content-Length': st.size
+    });
+    fs.createReadStream(fp).pipe(res);
+  });
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname.startsWith('/api/')) {
+    try {
+      await handleApi(req, res, url);
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      if (status >= 500) console.error('[api]', req.method, url.pathname, e);
+      if (!res.headersSent) fail(res, status, e.message || '服务器内部错误');
+    }
+    return;
+  }
+  if (url.pathname.startsWith('/uploads/')) {
+    serveUpload(req, res, url.pathname);
+    return;
+  }
+  serveStatic(req, res, url.pathname);
+}
+
+function sandboxLine() {
+  const st = judge.sandboxState();
+  if (st.platform === 'win32') return 'Windows 本地进程判题（isolate 仅在 Linux 启用）';
+  if (st.backend === 'isolate') {
+    const v = st.isolate.version ? ' · isolate ' + st.isolate.version : '';
+    return 'isolate 沙箱已启用' + v + (st.isolate.cgMode ? '（cgroup 限额）' : '（rlimit 限额）');
+  }
+  if (st.mode === 'local') return '本地进程判题（已在设置中选择「本机进程」）';
+  return '本地进程判题（isolate 不可用：' + (st.isolate.reason || '未知原因') + '）';
+}
+
+function main() {
+  store.init();
+  ENV = detectEnv();
+  judge.init(ENV);
+  ws.startHeartbeat();
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      console.error('[server]', e);
+      try { if (!res.headersSent) fail(res, 500, '服务器内部错误'); } catch (e2) { /* ignore */ }
+    });
+  });
+
+  server.on('upgrade', (req, socket) => ws.onUpgrade(req, socket));
+
+  server.on('error', (e) => {
+    if (e.code === 'EADDRINUSE') {
+      console.error('端口 ' + PORT + ' 已被占用。请关闭占用该端口的程序，或使用 PORT=其他端口 启动。');
+    } else {
+      console.error('[server]', e);
+    }
+    process.exit(1);
+  });
+
+  server.listen(PORT, HOST, async () => {
+    writePidFile();
+    console.log('');
+    console.log('  OJqACM 本地 Online Judge 已启动');
+    console.log('  ---------------------------------');
+    console.log('  监听地址 : ' + HOST + ':' + PORT);
+    console.log('  本机访问 : http://localhost:' + PORT);
+    console.log('  访问范围 : 仅本机（局域网不可访问）');
+    console.log('  平台     : ' + ENV.platform);
+    console.log('  C        : ' + (ENV.compilers.c.ok ? ENV.compilers.c.version : '未检测到'));
+    console.log('  C++      : ' + (ENV.compilers.cpp.ok ? ENV.compilers.cpp.version : '未检测到'));
+    console.log('  Python   : ' + (ENV.compilers.python.ok ? ENV.compilers.python.version : '未检测到'));
+    console.log('  Java     : ' + (ENV.compilers.java.ok ? ENV.compilers.java.version : '未检测到'));
+    console.log('  ---------------------------------');
+    console.log('  判题隔离 : ' + sandboxLine());
+    console.log('  ---------------------------------');
+    console.log('  按 Ctrl+C 停止服务');
+    console.log('');
+  });
+}
+
+main();

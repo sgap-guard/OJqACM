@@ -1,0 +1,1366 @@
+'use strict';
+(function () {
+  const App = window.App = {};
+  const VIEWS = {};
+
+  function storageGet(key, def) {
+    try { const v = localStorage.getItem(key); return v == null ? def : v; } catch (e) { return def; }
+  }
+  function storageSet(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) { /* ignore */ }
+  }
+
+  const S = App.S = {
+    online: false,
+    offlineBuild: !!window.OJ_OFFLINE_BUILD,
+    loaded: false,
+    problems: [],
+    submissions: [],
+    lists: [],
+    templates: {},
+    env: null,
+    cookies: null,
+    user: storageGet('ojq.user', 'player') || 'player',
+    theme: storageGet('ojq.theme', 'dark'),
+    editorLang: storageGet('ojq.lang', 'cpp'),
+    codeCache: {},
+    timers: [],
+    fetchedDraft: null,
+    activeExamListId: '',
+    route: { parts: [], query: {} }
+  };
+
+  const LANGS = App.LANGS = {
+    c: { name: 'C', digit: 1 },
+    cpp: { name: 'C++', digit: 2 },
+    python: { name: 'Python', digit: 3 },
+    java: { name: 'Java', digit: 4 }
+  };
+  App.LANG_ORDER = ['c', 'cpp', 'python', 'java'];
+
+  const STATUS_INFO = App.STATUS_INFO = {
+    ac: { label: 'AC', desc: '通过' },
+    wa: { label: 'WA', desc: '答案错误' },
+    pe: { label: 'PE', desc: '格式错误' },
+    ce: { label: 'CE', desc: '编译错误' },
+    re: { label: 'RE', desc: '运行错误' },
+    tle: { label: 'TLE', desc: '运行超时' },
+    mle: { label: 'MLE', desc: '内存超限' },
+    se: { label: 'SE', desc: '系统错误' }
+  };
+  const STD_FALLBACK = App.STD_FALLBACK = {
+    c: ['gnu23', 'gnu17', 'gnu11'],
+    cpp: ['gnu++26', 'gnu++17', 'gnu++14', 'gnu++11'],
+    python: ['3.15'],
+    java: ['17', '21']
+  };
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  App.esc = esc;
+  App.$ = function (sel, root) { return (root || document).querySelector(sel); };
+  App.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function debounce(fn, ms) {
+    let t = null;
+    return function () {
+      const args = arguments, ctx = this;
+      clearTimeout(t);
+      t = setTimeout(function () { fn.apply(ctx, args); }, ms || 200);
+    };
+  }
+  App.debounce = debounce;
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function fmtTime(ms) {
+    if (ms == null || !isFinite(ms) || ms <= 0) return '—';
+    return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
+  }
+  function fmtMem(kb) {
+    if (kb == null || !isFinite(kb) || kb <= 0) return '—';
+    return kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.round(kb) + ' KB';
+  }
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtDateShort(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtClock(sec) {
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return (h > 0 ? pad2(h) + ':' : '') + pad2(m) + ':' + pad2(s);
+  }
+  function dayKey(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  App.fmtTime = fmtTime; App.fmtMem = fmtMem; App.fmtDate = fmtDate; App.fmtDateShort = fmtDateShort;
+  App.fmtClock = fmtClock; App.dayKey = dayKey;
+  App.langName = function (lang) { return (LANGS[lang] || {}).name || lang || ''; };
+  App.stLabel = function (s) { return (STATUS_INFO[s] || {}).label || (s ? String(s).toUpperCase() : '—'); };
+  App.phaseText = function (ph) { return ({ queued: '排队中', compiling: '编译中', running: '运行中' })[ph] || ''; };
+
+  App.addTimer = function (cancelFn) { S.timers.push(cancelFn); };
+  function clearTimers() {
+    for (const fn of S.timers) { try { fn(); } catch (e) { /* ignore */ } }
+    S.timers = [];
+  }
+  App.clearTimers = clearTimers;
+
+  function downloadText(text, filename, mime) {
+    const blob = new Blob([text], { type: mime || 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  App.downloadJSON = function (obj, filename) { downloadText(JSON.stringify(obj, null, 2), filename); };
+
+  function toast(msg, type) {
+    const root = document.getElementById('toast-root');
+    if (!root) return;
+    const el = document.createElement('div');
+    el.className = 'toast' + (type ? ' ' + type : '');
+    el.textContent = msg;
+    root.appendChild(el);
+    setTimeout(function () { el.classList.add('out'); }, 2400);
+    setTimeout(function () { el.remove(); }, 2850);
+  }
+  App.toast = toast;
+
+  function openModal(opts) {
+    const root = document.getElementById('modal-root');
+    root.innerHTML = '<div class="modal-mask"><div class="modal' + (opts.wide ? ' wide' : '') + '">' +
+      '<div class="modal-head"><h3>' + esc(opts.title || '') + '</h3><button class="modal-close" title="关闭">×</button></div>' +
+      '<div class="modal-body"></div>' + (opts.footer ? '<div class="modal-foot"></div>' : '') + '</div></div>';
+    const mask = root.firstElementChild;
+    const body = mask.querySelector('.modal-body');
+    if (typeof opts.body === 'string') body.innerHTML = opts.body;
+    else if (opts.body) body.appendChild(opts.body);
+    let closed = false;
+    function close() {
+      if (closed) return; closed = true;
+      document.removeEventListener('keydown', escHandler);
+      mask.remove();
+    }
+    function escHandler(e) { if (e.key === 'Escape') close(); }
+    mask.querySelector('.modal-close').addEventListener('click', close);
+    mask.addEventListener('mousedown', function (e) { if (e.target === mask) close(); });
+    document.addEventListener('keydown', escHandler);
+    if (opts.footer) {
+      const foot = mask.querySelector('.modal-foot');
+      for (const b of opts.footer) {
+        const btn = document.createElement('button');
+        btn.className = 'btn ' + (b.cls || '');
+        btn.textContent = b.text;
+        btn.addEventListener('click', function () { b.onClick(close); });
+        foot.appendChild(btn);
+      }
+    }
+    if (opts.onMount) opts.onMount(body, close);
+    return { close: close, body: body, mask: mask };
+  }
+  App.modal = openModal;
+
+  function renderMath(tex, display) {
+    if (window.OJLatex && window.OJLatex.convert) {
+      try { return window.OJLatex.convert(tex, display); } catch (e) { /* fallthrough */ }
+    }
+    return '<code class="latex-error">' + esc(tex) + '</code>';
+  }
+  App.renderMath = renderMath;
+
+  function inlineMd(s) {
+    const codes = [];
+    const maths = [];
+    let t = String(s == null ? '' : s);
+    // 公式要在转义前提取，否则 \frac 的 {}、& 会被 HTML 转义破坏
+    t = t.replace(/\$([^$\n]+?)\$/g, function (m, tex) {
+      maths.push(renderMath(tex, false));
+      return '\u0002' + (maths.length - 1) + '\u0002';
+    });
+    t = esc(t);
+    t = t.replace(/`([^`]+)`/g, function (m, c) {
+      codes.push('<code>' + c + '</code>');
+      return '\u0001' + (codes.length - 1) + '\u0001';
+    });
+    t = t.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
+    t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    t = t.replace(/~~([^~]+?)~~/g, '<del>$1</del>');
+    t = t.replace(/!\[([^\]]*)\]\(([A-Za-z0-9_./:\-]+)\)/g, '<img class="md-img" alt="$1" src="$2" loading="lazy">');
+    t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    t = t.replace(/\u0001(\d+)\u0001/g, function (m, i) { return codes[+i]; });
+    t = t.replace(/\u0002(\d+)\u0002/g, function (m, i) { return maths[+i]; });
+    return t;
+  }
+  function splitRow(line) {
+    return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (s) { return s.trim(); });
+  }
+  function md(src) {
+    if (src == null || src === '') return '';
+    const raw = String(src).replace(/\r\n?/g, '\n');
+    const blocks = [];
+    let text = raw.replace(/```([A-Za-z0-9+#-]*)[ \t]*\n?([\s\S]*?)```/g, function (m, lang, code) {
+      blocks.push('<pre class="md-pre"><code>' + esc(code.replace(/\n$/, '')) + '</code></pre>');
+      return '\n\u0000CB' + (blocks.length - 1) + '\u0000\n';
+    });
+    // 块级公式 $$...$$（可跨行）
+    text = text.replace(/\$\$([\s\S]+?)\$\$/g, function (m, tex) {
+      blocks.push('<div class="math-block">' + renderMath(tex, true) + '</div>');
+      return '\n\u0000MB' + (blocks.length - 1) + '\u0000\n';
+    });
+    const lines = text.split('\n');
+    const out = [];
+    let i = 0;
+    let para = [];
+    function flush() {
+      if (!para.length) return;
+      out.push('<p>' + para.map(inlineMd).join('<br>') + '</p>');
+      para = [];
+    }
+    while (i < lines.length) {
+      const line = lines[i];
+      const cb = /^\u0000CB(\d+)\u0000$/.exec(line.trim());
+      if (cb) { flush(); out.push(blocks[+cb[1]]); i++; continue; }
+      const mb = /^\u0000MB(\d+)\u0000$/.exec(line.trim());
+      if (mb) { flush(); out.push(blocks[+mb[1]]); i++; continue; }
+      if (line.trim() === '') { flush(); i++; continue; }
+      let m = /^(#{1,6})\s+(.*)$/.exec(line);
+      if (m) { flush(); const lv = m[1].length; out.push('<h' + lv + '>' + inlineMd(m[2].trim()) + '</h' + lv + '>'); i++; continue; }
+      if (/^(---+|\*\*\*+|___+)\s*$/.test(line.trim())) { flush(); out.push('<hr>'); i++; continue; }
+      if (/^\s*>/.test(line)) {
+        flush();
+        const q = [];
+        while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push('<blockquote>' + q.map(inlineMd).join('<br>') + '</blockquote>');
+        continue;
+      }
+      if (/^\s*[-*+]\s+/.test(line)) {
+        flush();
+        const items = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*[-*+]\s+/, '')); i++; }
+        out.push('<ul>' + items.map(function (t) { return '<li>' + inlineMd(t) + '</li>'; }).join('') + '</ul>');
+        continue;
+      }
+      if (/^\s*\d+[.)]\s+/.test(line)) {
+        flush();
+        const items = [];
+        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { items.push(lines[i].replace(/^\s*\d+[.)]\s+/, '')); i++; }
+        out.push('<ol>' + items.map(function (t) { return '<li>' + inlineMd(t) + '</li>'; }).join('') + '</ol>');
+        continue;
+      }
+      if (line.indexOf('|') >= 0 && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+        flush();
+        const header = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].indexOf('|') >= 0 && lines[i].trim() !== '') { rows.push(splitRow(lines[i])); i++; }
+        out.push('<table><thead><tr>' + header.map(function (c) { return '<th>' + inlineMd(c) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+          rows.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + inlineMd(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+        continue;
+      }
+      para.push(line);
+      i++;
+    }
+    flush();
+    return out.join('\n');
+  }
+  App.md = md;
+
+  /* ---------------- 题面打印（导出 PDF） ---------------- */
+  const PRINT_CSS = [
+    '@page { size: A4; margin: 14mm 14mm 16mm; }',
+    'body { font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; font-size: 12pt; line-height: 1.6; color: #111; margin: 0; }',
+    'h1 { font-size: 17pt; margin: 0 0 2mm; }',
+    '.meta { font-size: 9.5pt; color: #555; border-bottom: 1px solid #ddd; padding-bottom: 3mm; margin-bottom: 4mm; }',
+    'h2 { font-size: 13pt; margin: 5mm 0 2mm; }',
+    'h3 { font-size: 12pt; margin: 4mm 0 1.5mm; }',
+    'p { margin: 0 0 2.5mm; }',
+    'pre { background: #f7f7f8; border: 1px solid #e3e3e6; border-radius: 4px; padding: 2.5mm 3mm; font-size: 9.5pt; white-space: pre-wrap; word-break: break-all; }',
+    'code { font-family: Consolas, "Courier New", monospace; }',
+    '.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin: 0 0 3mm; page-break-inside: avoid; }',
+    '.pair .cell { border: 1px solid #ddd; border-radius: 4px; }',
+    '.pair .cell .t { font-size: 9pt; color: #666; padding: 1mm 2mm; border-bottom: 1px solid #eee; background: #fafafa; }',
+    '.pair .cell pre { border: 0; margin: 0; border-radius: 0; background: #fff; }',
+    'img { max-width: 100%; }',
+    'math { font-size: 12pt; }',
+    '.math-block { text-align: center; margin: 3mm 0; overflow-x: auto; }',
+    'table { border-collapse: collapse; }',
+    'td, th { border: 1px solid #ddd; padding: 1.5mm 2.5mm; }',
+    '.foot { margin-top: 6mm; font-size: 9pt; color: #888; border-top: 1px solid #eee; padding-top: 2mm; }'
+  ].join('\n');
+
+  function printProblem(p) {
+    if (!/^https?:/.test(location.href)) { toast('离线单文件版无法打印题面，请用 node server.js 启动后导出', 'err'); return; }
+    const w = window.open('', '_blank', 'width=920,height=1000');
+    if (!w) { toast('浏览器拦截了打印窗口，请允许弹窗后重试', 'err'); return; }
+    const samples = (Array.isArray(p.samples) ? p.samples : []).map(function (s, i) {
+      return '<div class="pair"><div class="cell"><div class="t">样例 ' + (i + 1) + ' 输入</div><pre>' + esc(s.input) + '</pre></div>' +
+        '<div class="cell"><div class="t">样例 ' + (i + 1) + ' 输出</div><pre>' + esc(s.output) + '</pre></div></div>';
+    }).join('');
+    const stmt = '<h1>' + esc(p.id + ' · ' + p.title) + '</h1>' +
+      '<div class="meta">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · 评测 ' +
+      (p.judgeType === 'special' ? '特殊评判' : (p.strictOutput ? '严格比对' : '忽略行末空格')) +
+      (p.source ? ' · 来源 ' + esc(p.source) : '') +
+      (Array.isArray(p.tags) && p.tags.length ? ' · ' + esc(p.tags.join('/')) : '') + '</div>' +
+      md(p.description) +
+      (p.inputFormat ? '<h3>输入格式</h3>' + md(p.inputFormat) : '') +
+      (p.outputFormat ? '<h3>输出格式</h3>' + md(p.outputFormat) : '') +
+      (samples ? '<h3>样例</h3>' + samples : '') +
+      (p.hint ? '<h3>提示</h3>' + md(p.hint) : '') +
+      '<div class="foot">由 OJqACM 导出 · ' + new Date().toLocaleString('zh-CN') + '</div>';
+    w.document.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
+      '<base href="' + location.origin + '/">' +
+      '<title>' + esc(p.id + ' ' + p.title) + '</title><style>' + PRINT_CSS + '</style></head>' +
+      '<body>' + stmt + '</body></html>');
+    w.document.close();
+    const go = function () {
+      try { w.focus(); w.print(); } catch (e) { /* 用户可手动 Ctrl+P */ }
+    };
+    if (w.document.readyState === 'complete') setTimeout(go, 350);
+    else w.addEventListener('load', function () { setTimeout(go, 350); });
+  }
+  App.printProblem = printProblem;
+
+  /* ---------------- 题面图片上传 ---------------- */
+  function shrinkImage(file, maxW, maxH, quality) {
+    maxW = maxW || 1400;
+    maxH = maxH || 1400;
+    quality = quality || 0.86;
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onerror = function () { reject(new Error('读取图片失败')); };
+      reader.onload = function () {
+        const img = new Image();
+        img.onerror = function () { reject(new Error('图片解码失败')); };
+        img.onload = function () {
+          const scale = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
+          if (scale >= 1 && file.size <= 900 * 1024) { resolve(reader.result); return; }
+          const w = Math.max(1, Math.round(img.naturalWidth * scale));
+          const h = Math.max(1, Math.round(img.naturalHeight * scale));
+          const cv = document.createElement('canvas');
+          cv.width = w;
+          cv.height = h;
+          const ctx = cv.getContext('2d');
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(cv.toDataURL('image/jpeg', quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  App.shrinkImage = shrinkImage;
+
+  async function uploadImage(dataUrl) {
+    return api('/api/uploads', { method: 'POST', body: { data: dataUrl } });
+  }
+  App.uploadImage = uploadImage;
+
+  function samplesHTML(samples) {
+    if (!samples || !samples.length) return '';
+    return '<div class="samples"><h3>样例</h3>' + samples.map(function (s, i) {
+      return '<div class="sample"><div class="sample-head"><span>样例 ' + (i + 1) + ' · 输入</span>' +
+        '<button class="btn small" data-copy="' + esc(s.input) + '">复制输入</button></div>' +
+        '<pre>' + esc(s.input || '(空)') + '</pre>' +
+        '<div class="sample-head"><span>样例 ' + (i + 1) + ' · 输出</span>' +
+        '<button class="btn small" data-copy="' + esc(s.output) + '">复制输出</button></div>' +
+        '<pre>' + esc(s.output || '(空)') + '</pre></div>';
+    }).join('') + '</div>';
+  }
+  App.samplesHTML = samplesHTML;
+
+  function diffHTML(idx, diff) {
+    if (!diff) return '';
+    function rows(list) {
+      return (list || []).map(function (r) {
+        const text = r.missing ? '<span class="dtext missing">(缺少此行)</span>' : '<span class="dtext">' + (r.text === '' ? '&nbsp;' : esc(r.text)) + '</span>';
+        return '<div class="diff-row' + (r.no === diff.line ? ' hl' : '') + '"><span class="lineno">' + r.no + '</span>' + text + '</div>';
+      }).join('');
+    }
+    return '<div class="diff"><div class="diff-head">测试点 #' + idx + ' · 首个差异在第 ' + diff.line + ' 行</div>' +
+      '<div class="diff-cols"><div class="diff-col"><h4>期望输出</h4><div>' + rows(diff.expectedCtx) + '</div></div>' +
+      '<div class="diff-col"><h4>实际输出</h4><div>' + rows(diff.actualCtx) + '</div></div></div></div>';
+  }
+
+  function resultHTML(sub) {
+    if (!sub) return '';
+    if (sub.phase && sub.phase !== 'done') {
+      return '<div class="result-card"><div class="verdict"><span class="spin"></span> ' + (App.phaseText(sub.phase) || '判题中') + '…</div>' +
+        '<div class="result-meta"><span>提交号 <b class="mono">' + esc(sub.sid) + '</b></span></div></div>';
+    }
+    const st = sub.status || 'se';
+    const info = STATUS_INFO[st] || { label: String(st).toUpperCase(), desc: '未知状态' };
+    let html = '<div class="result-card"><div class="verdict ' + st + '">' + info.label + ' <span class="verdict-sub">' + info.desc + '</span>' +
+      '<span class="verdict-sub">用时 ' + fmtTime(sub.timeMs) + ' · 内存 ' + fmtMem(sub.memoryKB) +
+      (typeof sub.score === 'number' ? ' · 得分 ' + sub.score : '') + '</span></div>';
+    html += '<div class="result-meta"><span>提交号 <b class="mono">' + esc(sub.sid) + '</b></span>' +
+      '<span>用户 ' + esc(sub.user || '') + '</span>' +
+      '<span>' + esc(App.langName(sub.lang)) + (sub.std ? ' · ' + esc(sub.std) : '') + '</span>' +
+      '<span>' + fmtDate(sub.createdAt) + '</span></div>';
+    if (st === 'ce') {
+      html += '<div class="compile-error">' + esc(sub.compileError || sub.msg || '编译失败') + '</div></div>';
+      return html;
+    }
+    const cases = sub.cases || [];
+    const passed = cases.filter(function (c) { return c.status === 'ac'; }).length;
+    html += '<div class="case-line"><span class="idx">测试点</span><span class="st st-ac">通过 ' + passed + '</span><span class="info">共 ' + cases.length + ' 个</span></div>';
+    html += cases.map(function (c) {
+      return '<div class="case-line"><span class="idx">#' + c.idx + '</span><span class="st st-' + (c.status || 'se') + '">' + App.stLabel(c.status) + '</span>' +
+        '<span class="info">' + fmtTime(c.timeMs) + ' · ' + fmtMem(c.memoryKB) + (typeof c.points === 'number' ? ' · ' + c.points + ' 分' : '') + '</span>' +
+        '<span class="msg">' + esc(c.msg || '') + '</span></div>';
+    }).join('');
+    let shown = 0;
+    for (const c of cases) {
+      if (c.status !== 'ac' && shown < 3) {
+        shown++;
+        if (c.diff) html += diffHTML(c.idx, c.diff);
+        if (c.actualText != null && c.actualText !== '') {
+          html += '<details class="actual-output"><summary>实际输出（测试点 #' + c.idx + '）</summary><pre>' + esc(c.actualText) + '</pre></details>';
+        }
+      }
+    }
+    return html + '</div>';
+  }
+  App.resultHTML = resultHTML;
+
+  function runResultHTML(res, hasCustomInput) {
+    if (!res || res.ok === false) {
+      return '<div class="result-card"><div class="verdict ce">编译错误 <span class="verdict-sub">自测运行</span></div>' +
+        '<div class="compile-error">' + esc((res && (res.compileError || res.msg)) || '编译失败') + '</div></div>';
+    }
+    const cases = res.cases || [];
+    if (hasCustomInput && cases.length === 1) {
+      const c = cases[0];
+      const st = c.status === 'ok' ? 'ac' : c.status;
+      let html = '<div class="result-card"><div class="verdict ' + st + '">' + (c.status === 'ok' ? '运行完成' : App.stLabel(c.status)) +
+        ' <span class="verdict-sub">用时 ' + fmtTime(c.timeMs) + ' · 内存 ' + fmtMem(c.memoryKB) + ' · 自测不生成提交记录</span></div>';
+      if (c.status !== 'ok' && c.msg) html += '<div class="result-meta"><span>' + esc(c.msg) + '</span></div>';
+      if (c.stderrText) html += '<div class="result-meta"><span>标准错误</span></div><pre class="output-pre">' + esc(c.stderrText) + '</pre>';
+      html += '<div class="result-meta"><span>标准输出</span></div><pre class="output-pre">' + esc(c.outputText != null ? c.outputText : (c.actualText || '')) + '</pre></div>';
+      return html;
+    }
+    const st = res.status || (cases.length && cases.every(function (c) { return c.status === 'ac'; }) ? 'ac' : ((cases[0] || {}).status || 'se'));
+    let html = '<div class="result-card"><div class="verdict ' + st + '">' + App.stLabel(st) +
+      ' <span class="verdict-sub">样例自测 · 不生成提交记录</span></div>';
+    html += '<div class="case-line"><span class="idx">通过</span><span class="st st-ac">' + cases.filter(function (c) { return c.status === 'ac'; }).length + '</span><span class="info">/ ' + cases.length + '</span></div>';
+    html += cases.map(function (c) {
+      return '<div class="case-line"><span class="idx">#' + c.idx + '</span><span class="st st-' + (c.status || 'se') + '">' + App.stLabel(c.status) + '</span>' +
+        '<span class="info">' + fmtTime(c.timeMs) + ' · ' + fmtMem(c.memoryKB) + '</span><span class="msg">' + esc(c.msg || '') + '</span></div>';
+    }).join('');
+    let shown = 0;
+    for (const c of cases) {
+      if (c.status !== 'ac' && shown < 3) {
+        shown++;
+        if (c.diff) html += diffHTML(c.idx, c.diff);
+        if (c.actualText != null && c.actualText !== '') {
+          html += '<details class="actual-output"><summary>实际输出（测试点 #' + c.idx + '）</summary><pre>' + esc(c.actualText) + '</pre></details>';
+        }
+      }
+    }
+    return html + '</div>';
+  }
+  App.runResultHTML = runResultHTML;
+
+  function confetti() {
+    const canvas = document.getElementById('confetti-canvas');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const colors = ['#3fb950', '#3794ff', '#d29922', '#f85149', '#bc8cff', '#4ec9b0', '#ff7b72', '#7ee787'];
+    const parts = [];
+    for (let i = 0; i < 180; i++) {
+      parts.push({
+        x: window.innerWidth / 2 + (Math.random() - 0.5) * 460,
+        y: window.innerHeight * 0.3 + (Math.random() - 0.5) * 90,
+        vx: (Math.random() - 0.5) * 9,
+        vy: Math.random() * -9 - 3,
+        w: 5 + Math.random() * 7,
+        h: 3 + Math.random() * 9,
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 0.25,
+        color: colors[i % colors.length],
+        life: 90 + Math.random() * 70
+      });
+    }
+    canvas.style.display = 'block';
+    let frame = 0;
+    function anim() {
+      frame++;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      let alive = 0;
+      for (const p of parts) {
+        p.vy += 0.22; p.vx *= 0.995; p.x += p.vx; p.y += p.vy; p.rot += p.vr; p.life--;
+        if (p.life > 0 && p.y < window.innerHeight + 40) {
+          alive++;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.globalAlpha = Math.min(1, p.life / 60);
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        }
+      }
+      if (alive && frame < 260) requestAnimationFrame(anim);
+      else { ctx.clearRect(0, 0, window.innerWidth, window.innerHeight); canvas.style.display = 'none'; }
+    }
+    requestAnimationFrame(anim);
+  }
+  App.confetti = confetti;
+
+  async function api(path, opts) {
+    const o = Object.assign({ headers: { 'Content-Type': 'application/json' } }, opts || {});
+    const r = await fetch(path, o);
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* non-JSON */ }
+    if (!r.ok) {
+      const msg = data && data.error ? data.error : 'HTTP ' + r.status;
+      const err = new Error(msg);
+      err.status = r.status;
+      throw err;
+    }
+    return data;
+  }
+  App.api = api;
+
+  const LocalDB = {
+    read: function (key, def) {
+      try {
+        const v = localStorage.getItem('ojq.local.' + key);
+        return v == null ? def : JSON.parse(v);
+      } catch (e) { return def; }
+    },
+    write: function (key, val) {
+      try { localStorage.setItem('ojq.local.' + key, JSON.stringify(val)); }
+      catch (e) { toast('本地存储写入失败：' + e.message, 'err'); }
+    }
+  };
+  App.LocalDB = LocalDB;
+
+  const FALLBACK_TEMPLATES = {
+    c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
+    cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n',
+    python: 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    \n\nif __name__ == "__main__":\n    main()\n',
+    java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        \n    }\n}\n'
+  };
+  App.FALLBACK_TEMPLATES = FALLBACK_TEMPLATES;
+
+  const FALLBACK_PROBLEMS = [{
+    id: 'L0001', title: 'A + B', source: '本地题库', difficulty: '入门',
+    tags: ['基础'], knowledge: ['输入输出'],
+    description: '输入两个整数，输出它们的和。',
+    inputFormat: '一行两个整数 a 和 b。',
+    outputFormat: '一个整数，表示 a + b。',
+    hint: '',
+    samples: [{ input: '1 2\n', output: '3\n' }],
+    tests: [{ input: '1 2\n', output: '3\n', points: 100 }],
+    timeLimit: 1000, memoryLimit: 256, strictOutput: false,
+    origin: 'local', createdAt: '2026-01-01T00:00:00.000Z'
+  }];
+
+  function offlineEnv() {
+    function mk(standards) {
+      return { ok: false, path: '离线单文件版（仅编辑）', version: '需启动 node server.js 判题',
+        standards: standards.map(function (id) { return { id: id, label: id, ok: true }; }) };
+    }
+    return {
+      offline: true, platform: navigator.platform || 'browser', arch: '',
+      compilers: {
+        c: mk(STD_FALLBACK.c), cpp: mk(STD_FALLBACK.cpp), python: mk(STD_FALLBACK.python), java: mk(STD_FALLBACK.java),
+        gdb: { ok: false, path: '', version: '' }
+      }
+    };
+  }
+  App.offlineEnv = offlineEnv;
+
+  function defaultTemplates() {
+    return window.OJ_SEED_TEMPLATES || FALLBACK_TEMPLATES;
+  }
+
+  function loadLocalData() {
+    let problems = LocalDB.read('problems', null);
+    if (!Array.isArray(problems) || !problems.length) {
+      const seed = window.OJ_SEED_PROBLEMS;
+      problems = (seed && seed.length) ? JSON.parse(JSON.stringify(seed)) : JSON.parse(JSON.stringify(FALLBACK_PROBLEMS));
+      LocalDB.write('problems', problems);
+    }
+    S.problems = problems;
+    S.lists = LocalDB.read('lists', []);
+    S.submissions = LocalDB.read('submissions', []);
+    const t = LocalDB.read('templates', null);
+    S.templates = t || defaultTemplates();
+    if (!t) LocalDB.write('templates', S.templates);
+    if (!S.env) S.env = offlineEnv();
+  }
+
+  function nextLocalProblemId() {
+    let max = 0;
+    for (const p of S.problems) {
+      const m = /^L(\d+)$/.exec(p.id || '');
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    }
+    return 'L' + String(max + 1).padStart(4, '0');
+  }
+  function nextLocalListId() {
+    let max = 0;
+    for (const l of S.lists) {
+      const m = /^S(\d+)$/.exec(l.id || '');
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    }
+    return 'S' + String(max + 1).padStart(4, '0');
+  }
+
+  async function ensureData(force) {
+    if (!S.online) { loadLocalData(); return; }
+    const res = await Promise.all([
+      api('/api/problems'),
+      api('/api/submissions?limit=5000'),
+      api('/api/lists'),
+      api('/api/templates')
+    ]);
+    S.problems = Array.isArray(res[0]) ? res[0] : [];
+    S.submissions = Array.isArray(res[1]) ? res[1] : [];
+    S.lists = Array.isArray(res[2]) ? res[2] : [];
+    S.templates = res[3] || {};
+    try { S.env = await api('/api/env'); } catch (e) { if (!S.env) S.env = offlineEnv(); }
+  }
+  App.ensureData = ensureData;
+
+  async function refreshSubmissions() {
+    if (!S.online) return;
+    try { S.submissions = await api('/api/submissions?limit=5000'); } catch (e) { /* ignore */ }
+  }
+  App.refreshSubmissions = refreshSubmissions;
+
+  /* 清空做题记录：服务端校验确认词，成功后重取全部数据（题库 AC 状态随之刷新） */
+  async function clearSubmissions(payload) {
+    const r = await api('/api/submissions/clear', { method: 'POST', body: JSON.stringify(payload || {}) });
+    await ensureData(true);
+    return r;
+  }
+  App.clearSubmissions = clearSubmissions;
+
+  async function refreshProblems() {
+    if (!S.online) return;
+    try { S.problems = await api('/api/problems'); } catch (e) { /* ignore */ }
+  }
+  App.refreshProblems = refreshProblems;
+
+  function mergeProblem(p) {
+    const idx = S.problems.findIndex(function (x) { return x.id === p.id; });
+    if (idx >= 0) S.problems[idx] = p;
+    else S.problems.push(p);
+  }
+
+  async function saveProblem(payload, id) {
+    if (S.online) {
+      const r = id
+        ? await api('/api/problems/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) })
+        : await api('/api/problems', { method: 'POST', body: JSON.stringify(payload) });
+      const p = r.problem || r;
+      mergeProblem(p);
+      return p;
+    }
+    let saved;
+    if (id) {
+      const idx = S.problems.findIndex(function (x) { return x.id === id; });
+      const cur = S.problems[idx] || {};
+      saved = Object.assign({}, cur, payload, {
+        id: id,
+        createdAt: cur.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      S.problems[idx] = saved;
+    } else {
+      saved = Object.assign({}, payload, {
+        id: nextLocalProblemId(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      S.problems.push(saved);
+    }
+    LocalDB.write('problems', S.problems);
+    return saved;
+  }
+  App.saveProblem = saveProblem;
+
+  async function deleteProblem(id) {
+    if (S.online) {
+      await api('/api/problems/' + encodeURIComponent(id), { method: 'DELETE' });
+    }
+    S.problems = S.problems.filter(function (p) { return p.id !== id; });
+    if (!S.online) LocalDB.write('problems', S.problems);
+  }
+  App.deleteProblem = deleteProblem;
+
+  async function saveList(payload, id) {
+    if (S.online) {
+      const r = id
+        ? await api('/api/lists/' + encodeURIComponent(id), { method: 'PUT', body: JSON.stringify(payload) })
+        : await api('/api/lists', { method: 'POST', body: JSON.stringify(payload) });
+      const l = r.list || r;
+      const idx = S.lists.findIndex(function (x) { return x.id === l.id; });
+      if (idx >= 0) S.lists[idx] = l; else S.lists.push(l);
+      return l;
+    }
+    let saved;
+    if (id) {
+      const idx = S.lists.findIndex(function (x) { return x.id === id; });
+      const cur = S.lists[idx] || {};
+      saved = Object.assign({}, cur, payload, {
+        id: id,
+        createdAt: cur.createdAt || new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      S.lists[idx] = saved;
+    } else {
+      saved = Object.assign({}, payload, {
+        id: nextLocalListId(),
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+      S.lists.push(saved);
+    }
+    LocalDB.write('lists', S.lists);
+    return saved;
+  }
+  App.saveList = saveList;
+
+  async function deleteList(id) {
+    if (S.online) await api('/api/lists/' + encodeURIComponent(id), { method: 'DELETE' });
+    S.lists = S.lists.filter(function (l) { return l.id !== id; });
+    if (!S.online) LocalDB.write('lists', S.lists);
+  }
+  App.deleteList = deleteList;
+
+  async function submitCode(payload) {
+    if (!S.online) throw new Error('离线单文件版无法判题，请运行 node server.js 后访问 http://localhost:28500');
+    return api('/api/submit', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  App.submitCode = submitCode;
+
+  async function runCode(payload) {
+    if (!S.online) throw new Error('离线单文件版无法运行代码，请运行 node server.js');
+    return api('/api/run', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  App.runCode = runCode;
+
+  async function getSubmission(sid) {
+    if (S.online) return api('/api/submissions/' + encodeURIComponent(sid));
+    const s = S.submissions.find(function (x) { return x.sid === sid; });
+    if (!s) throw new Error('提交不存在');
+    return s;
+  }
+  App.getSubmission = getSubmission;
+
+  async function loadDraft(problemId, lang) {
+    const key = S.user + '|' + problemId + '|' + lang;
+    if (S.online) {
+      try {
+        const d = await api('/api/drafts?user=' + encodeURIComponent(S.user) +
+          '&problemId=' + encodeURIComponent(problemId) + '&lang=' + encodeURIComponent(lang));
+        return d && d.code != null ? d : null;
+      } catch (e) { return null; }
+    }
+    const all = LocalDB.read('drafts', {});
+    return all[key] || null;
+  }
+  App.loadDraft = loadDraft;
+
+  async function saveDraft(problemId, lang, code) {
+    const key = S.user + '|' + problemId + '|' + lang;
+    if (S.online) {
+      return api('/api/drafts', { method: 'PUT', body: JSON.stringify({ user: S.user, problemId: problemId, lang: lang, code: code }) });
+    }
+    const all = LocalDB.read('drafts', {});
+    all[key] = { code: code, updatedAt: new Date().toISOString() };
+    LocalDB.write('drafts', all);
+    return { ok: true };
+  }
+  App.saveDraft = saveDraft;
+
+  async function saveTemplates(t) {
+    if (S.online) {
+      await api('/api/templates', { method: 'PUT', body: JSON.stringify(t) });
+    }
+    S.templates = t;
+    if (!S.online) LocalDB.write('templates', t);
+  }
+  App.saveTemplates = saveTemplates;
+
+  async function fetchExternal(site, query) {
+    if (!S.online) throw new Error('离线版无法拉取站外题目');
+    return api('/api/external/fetch', { method: 'POST', body: JSON.stringify({ site: site, query: query }) });
+  }
+  App.fetchExternal = fetchExternal;
+
+  async function loadCookies() {
+    if (!S.online) { S.cookies = {}; return {}; }
+    try { S.cookies = await api('/api/cookies'); } catch (e) { S.cookies = {}; }
+    return S.cookies;
+  }
+  App.loadCookies = loadCookies;
+
+  async function saveCookie(site, cookie) {
+    await api('/api/cookies', { method: 'PUT', body: JSON.stringify({ site: site, cookie: cookie }) });
+    await loadCookies();
+  }
+  App.saveCookie = saveCookie;
+
+  async function autoCookie(site) {
+    const r = await api('/api/cookies/auto', { method: 'POST', body: JSON.stringify({ site: site }) });
+    await loadCookies();
+    return r;
+  }
+  App.autoCookie = autoCookie;
+
+  
+
+  
+
+  async function saveConfig(paths) {
+    const r = await api('/api/config', { method: 'PUT', body: JSON.stringify(paths) });
+    try { S.env = await api('/api/env'); } catch (e) { if (r && r.env) S.env = r.env; }
+    return r;
+  }
+  App.saveConfig = saveConfig;
+
+  async function loadSandbox(force) {
+    if (!S.online) { S.sandbox = null; return null; }
+    try { S.sandbox = await api('/api/sandbox' + (force ? '?refresh=1' : '')); } catch (e) { S.sandbox = null; }
+    return S.sandbox;
+  }
+  App.loadSandbox = loadSandbox;
+
+  async function setSandboxMode(mode) {
+    S.sandbox = await api('/api/sandbox', { method: 'PUT', body: JSON.stringify({ mode: mode }) });
+    return S.sandbox;
+  }
+  App.setSandboxMode = setSandboxMode;
+
+  function standardsFor(lang) {
+    const c = S.env && S.env.compilers && S.env.compilers[lang];
+    let list = c && Array.isArray(c.standards) ? c.standards : null;
+    if (!list || !list.length) list = (STD_FALLBACK[lang] || []).map(function (id) { return { id: id, label: id, ok: true }; });
+    return list;
+  }
+  App.standardsFor = standardsFor;
+
+  function computeProblemMeta(subs) {
+    const map = {};
+    for (const s of subs) {
+      if (!s || !s.problemId) continue;
+      let p = map[s.problemId];
+      if (!p) p = map[s.problemId] = { langs: {}, latest: null };
+      const t = Date.parse(s.createdAt || 0) || 0;
+      if (!p.latest || t >= (Date.parse(p.latest.createdAt || 0) || 0)) p.latest = s;
+      if (!s.lang) continue;
+      let l = p.langs[s.lang];
+      if (!l) l = p.langs[s.lang] = { last: '', ac: false, sid: '' };
+      if (s.phase !== 'done') l.last = '';
+      else if (s.status) l.last = s.status;
+      if (s.status === 'ac') l.ac = true;
+      l.sid = s.sid;
+    }
+    return map;
+  }
+  App.computeProblemMeta = computeProblemMeta;
+
+  function problemsTableHTML(problems, meta) {
+    if (!problems.length) return '<div class="empty-state">没有符合条件的题目</div>';
+    meta = meta || {};
+    const head = '<div class="table-wrap"><table class="tbl compact"><thead><tr><th>题目</th>' +
+      App.LANG_ORDER.map(function (l) { return '<th class="lang-th">' + LANGS[l].name + '</th>'; }).join('') +
+      '<th class="right">运行时间</th><th class="right">内存</th><th class="right">最后提交时间</th><th class="right">提交代码</th></tr></thead><tbody>';
+    const rows = problems.map(function (p) {
+      const m = meta[p.id] || { langs: {}, latest: null };
+      const latest = m.latest;
+      const langCells = App.LANG_ORDER.map(function (l) {
+        const info = m.langs[l];
+        if (!info) return '<td class="lang-cell"><span class="st st-none">·</span></td>';
+        const st = info.ac ? 'ac' : (info.last || '');
+        const label = info.ac ? 'AC' : (info.last ? App.stLabel(info.last) : '…');
+        const tip = info.ac ? '已通过' : (info.last ? App.stLabel(info.last) : '判题中/未完成');
+        return '<td class="lang-cell"><span class="st st-' + (st || 'none') + '" title="' + tip + '">' + label + '</span></td>';
+      }).join('');
+      const tags = (p.tags || []).concat(p.knowledge || []).slice(0, 4).map(function (t) {
+        return '<span class="chip">' + esc(t) + '</span>';
+      }).join('');
+      const latestDone = latest && (!latest.phase || latest.phase === 'done');
+      return '<tr data-id="' + esc(p.id) + '">' +
+        '<td><div><a class="ptitle" href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a></div>' +
+        '<div class="ptags">' + tags + '<span class="src-sm">' + esc(p.source || '') + '</span></div></td>' +
+        langCells +
+        '<td class="right small">' + (latestDone ? fmtTime(latest.timeMs) : '—') + '</td>' +
+        '<td class="right small">' + (latestDone ? fmtMem(latest.memoryKB) : '—') + '</td>' +
+        '<td class="right small nowrap">' + (latest ? fmtDate(latest.createdAt) : '—') + '</td>' +
+        '<td class="right small mono">' + (latest ? '<a href="#/submission/' + esc(latest.sid) + '">' + esc(latest.sid) + '</a>' : '—') + '</td>' +
+        '</tr>';
+    }).join('');
+    return head + rows + '</tbody></table></div>';
+  }
+  App.problemsTableHTML = problemsTableHTML;
+
+  function bindProblemsTable(root, suffix) {
+    App.$$('tbody tr[data-id]', root).forEach(function (tr) {
+      tr.addEventListener('click', function (e) {
+        if (e.target.closest('a,button,input,select')) return;
+        location.hash = '#/problem/' + tr.getAttribute('data-id') + (suffix ? '?' + suffix : '');
+      });
+    });
+  }
+  App.bindProblemsTable = bindProblemsTable;
+
+  function startCountdown(el, targetMs, prefix) {
+    if (!el) return;
+    function tick() {
+      if (!el.isConnected) return;
+      const d = targetMs - Date.now();
+      if (d <= 0) { el.textContent = '已结束'; return; }
+      el.textContent = (prefix || '剩余 ') + fmtClock(Math.floor(d / 1000));
+    }
+    tick();
+    const t = setInterval(tick, 1000);
+    S.timers.push(function () { clearInterval(t); });
+  }
+  App.startCountdown = startCountdown;
+
+  function applyTheme() {
+    const t = S.theme === 'light' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = t;
+    const btn = document.getElementById('themeBtn');
+    if (btn) btn.textContent = t === 'dark' ? '浅色' : '深色';
+  }
+  App.applyTheme = applyTheme;
+
+  function updateUserChip() {
+    const chip = document.getElementById('userChip');
+    if (chip) chip.textContent = S.user;
+  }
+  App.updateUserChip = updateUserChip;
+
+  function setApp(html) {
+    document.getElementById('app').innerHTML = html;
+  }
+  App.setApp = setApp;
+
+  function parseHash() {
+    const raw = location.hash || '#/problems';
+    const qi = raw.indexOf('?');
+    const path = qi >= 0 ? raw.slice(0, qi) : raw;
+    const qs = qi >= 0 ? raw.slice(qi + 1) : '';
+    const parts = path.replace(/^#\/?/, '').split('/').filter(Boolean);
+    const query = {};
+    qs.split('&').forEach(function (kv) {
+      if (!kv) return;
+      const eq = kv.indexOf('=');
+      const k = eq >= 0 ? kv.slice(0, eq) : kv;
+      const v = eq >= 0 ? kv.slice(eq + 1) : '';
+      try { query[decodeURIComponent(k)] = decodeURIComponent(v); } catch (e) { /* ignore */ }
+    });
+    return { parts: parts, query: query };
+  }
+
+  function updateNav(parts) {
+    const map = {
+      problems: 'problems', problem: 'problems', 'new-problem': 'problems',
+      submissions: 'submissions', submission: 'submissions',
+      lists: 'lists', list: 'lists', stats: 'stats', settings: 'settings'
+    };
+    const active = map[parts[0] || 'problems'] || 'problems';
+    App.$$('#nav a[data-route]').forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('data-route') === active);
+    });
+  }
+
+  function closeModals() {
+    const root = document.getElementById('modal-root');
+    if (root) root.innerHTML = '';
+  }
+
+  async function onRoute() {
+    closeModals();
+    clearTimers();
+    S.activeExamListId = '';
+    const r = parseHash();
+    S.route = r;
+    updateNav(r.parts);
+    const name = r.parts[0] || 'problems';
+    const view = VIEWS[name] || VIEWS.problems;
+    try {
+      await view(r.parts, r.query);
+    } catch (e) {
+      console.error(e);
+      setApp('<div class="empty-state">页面加载失败：' + esc(e.message) + '</div>');
+    }
+    window.scrollTo(0, 0);
+  }
+  App.onRoute = onRoute;
+
+  App.route = function (name, fn) { VIEWS[name] = fn; };
+  App.navigate = function (hash) { location.hash = hash; };
+
+  function openUserModal() {
+    openModal({
+      title: '设置用户名',
+      body: '<div class="field"><label>用户名（用于区分提交记录与考试排行榜）</label>' +
+        '<input id="userNameInput" class="input" maxlength="32" value="' + esc(S.user) + '" placeholder="例如：player"></div>' +
+        '<div class="muted small">保存在本浏览器；组队/多用户时请各自设置不同名字。</div>',
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '保存', cls: 'primary', onClick: function (close) {
+            const v = (document.getElementById('userNameInput').value || '').trim();
+            if (!v) { toast('用户名不能为空', 'err'); return; }
+            S.user = v;
+            storageSet('ojq.user', v);
+            updateUserChip();
+            close();
+            toast('用户名已更新为 ' + v, 'ok');
+            const r = S.route.parts[0];
+            if (r !== 'problem' && r !== 'new-problem') onRoute();
+          }
+        }
+      ],
+      onMount: function (body) {
+        const input = body.querySelector('#userNameInput');
+        if (input) { input.focus(); input.select(); }
+      }
+    });
+  }
+  App.openUserModal = openUserModal;
+
+  function bindChrome() {
+    const themeBtn = document.getElementById('themeBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        S.theme = S.theme === 'dark' ? 'light' : 'dark';
+        storageSet('ojq.theme', S.theme);
+        applyTheme();
+      });
+    }
+    const chip = document.getElementById('userChip');
+    if (chip) chip.addEventListener('click', openUserModal);
+    document.addEventListener('click', async function (e) {
+      const btn = e.target.closest('[data-copy]');
+      if (!btn) return;
+      const text = btn.getAttribute('data-copy') || '';
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('已复制到剪贴板', 'ok');
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); toast('已复制到剪贴板', 'ok'); }
+        catch (e2) { toast('复制失败，请手动选择复制', 'err'); }
+        ta.remove();
+      }
+    });
+  }
+
+  function bindGlobalKeys() {
+    document.addEventListener('keydown', function (e) {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+      if (e.key === 'Enter') {
+        const b = document.querySelector('[data-submit-btn]');
+        if (b && !b.disabled) { e.preventDefault(); b.click(); }
+      } else if (e.key === 's' || e.key === 'S') {
+        const b = document.querySelector('[data-draft-btn]');
+        if (b) { e.preventDefault(); b.click(); }
+      }
+    });
+  }
+
+  /* ---------------- 通知中心 ---------------- */
+  const notifyState = { items: [], unread: 0, timer: null, open: false };
+
+  function renderNotifyBadge() {
+    const badge = document.getElementById('notifyBadge');
+    if (!badge) return;
+    const n = notifyState.unread;
+    badge.hidden = !n;
+    badge.textContent = n > 99 ? '99+' : String(n);
+  }
+
+  function renderNotifyPanel() {
+    const panel = document.getElementById('notifyPanel');
+    if (!panel) return;
+    const items = notifyState.items || [];
+    panel.innerHTML =
+      '<div class="notify-head"><b>通知</b><span class="spacer"></span>' +
+      '<button class="btn small ghost" id="notifyReadAll">全部已读</button></div>' +
+      (items.length ? items.map(function (it) {
+        return '<div class="notify-item' + (it.unread ? ' unread' : '') + '" data-link="' + esc(it.link || '') + '" data-id="' + esc(it.id) + '">' +
+          '<div class="t">' + (it.announcement ? '[公告] ' : '') + esc(it.title) + '</div>' +
+          (it.body ? '<div class="b">' + esc(it.body) + '</div>' : '') +
+          '<div class="d">' + App.fmtDate(it.createdAt) + '</div></div>';
+      }).join('') : '<div class="muted small" style="padding:8px;">暂无通知</div>');
+    panel.querySelectorAll('.notify-item').forEach(function (el) {
+      el.addEventListener('click', function () {
+        const id = el.getAttribute('data-id');
+        const link = el.getAttribute('data-link');
+        markNotifyRead([id]).then(function () {
+          if (link) { toggleNotifyPanel(false); location.hash = link; }
+        });
+      });
+    });
+    const all = panel.querySelector('#notifyReadAll');
+    if (all) all.addEventListener('click', async function () {
+      await markNotifyRead([]);
+      App.toast('已全部标记为已读', 'ok');
+    });
+  }
+
+  async function markNotifyRead(ids) {
+    if (!S.online) return;
+    try {
+      const r = await api('/api/notifications/read', { method: 'POST', body: JSON.stringify({ user: S.user, ids: ids }) });
+      notifyState.items = r.items || [];
+      notifyState.unread = r.unread || 0;
+      renderNotifyBadge();
+      if (notifyState.open) renderNotifyPanel();
+    } catch (e) { /* 通知失败不打断操作 */ }
+  }
+
+  async function loadNotifications() {
+    if (!S.online) { renderNotifyBadge(); return; }
+    try {
+      const r = await api('/api/notifications?user=' + encodeURIComponent(S.user) + '&limit=50');
+      notifyState.items = r.items || [];
+      notifyState.unread = r.unread || 0;
+      renderNotifyBadge();
+      if (notifyState.open) renderNotifyPanel();
+    } catch (e) { /* ignore */ }
+  }
+  App.loadNotifications = loadNotifications;
+
+  function toggleNotifyPanel(force) {
+    const panel = document.getElementById('notifyPanel');
+    if (!panel) return;
+    const open = typeof force === 'boolean' ? force : panel.hidden;
+    panel.hidden = !open;
+    notifyState.open = open;
+    if (open) { renderNotifyPanel(); loadNotifications(); }
+  }
+
+  function initNotifications() {
+    const btn = document.getElementById('notifyBtn');
+    if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); toggleNotifyPanel(); });
+    document.addEventListener('click', function (e) {
+      const wrap = document.querySelector('.notify-wrap');
+      if (wrap && !wrap.contains(e.target)) toggleNotifyPanel(false);
+    });
+    if (S.online) {
+      loadNotifications();
+      if (notifyState.timer) clearInterval(notifyState.timer);
+      notifyState.timer = setInterval(function () { loadNotifications(); }, 30000);
+    } else {
+      renderNotifyBadge();
+    }
+  }
+
+  /* ---------------- 导入导出与重判 ---------------- */
+  async function importPack(base64, opts) {
+    if (!S.online) throw new Error('离线单文件版不支持导入');
+    return api('/api/problems/import', {
+      method: 'POST',
+      body: JSON.stringify(Object.assign({ data: base64, user: S.user }, opts || {}))
+    });
+  }
+  App.importPack = importPack;
+
+  async function downloadExport(url, body, filename) {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    if (!r.ok) {
+      let msg = 'HTTP ' + r.status;
+      try { const j = await r.json(); if (j && j.error) msg = j.error; } catch (e) { /* ignore */ }
+      throw new Error(msg);
+    }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename || 'ojq-problems.zip';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  App.downloadExport = downloadExport;
+
+  async function rejudgeSubmission(sid) {
+    if (!S.online) throw new Error('离线单文件版不支持重判');
+    return api('/api/submissions/' + encodeURIComponent(sid) + '/rejudge', { method: 'POST', body: '{}' });
+  }
+  App.rejudgeSubmission = rejudgeSubmission;
+
+  async function rejudgeBatch(opts) {
+    if (!S.online) throw new Error('离线单文件版不支持重判');
+    return api('/api/rejudge', { method: 'POST', body: JSON.stringify(Object.assign({ user: S.user }, opts || {})) });
+  }
+  App.rejudgeBatch = rejudgeBatch;
+
+  /* ---------------- 实时推送（WebSocket） ---------------- */
+  let wsClient = null;
+  let wsHandlers = [];
+  let wsRetry = null;
+
+  function openWS() {
+    if (!S.online || !window.WebSocket) return;
+    const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    try {
+      wsClient = new WebSocket(proto + location.host);
+    } catch (e) {
+      wsClient = null;
+      return;
+    }
+    wsClient.onopen = function () {
+      wsHandlers.forEach(function (h) {
+        try { wsClient.send(JSON.stringify({ type: 'subscribe', listId: h.listId })); } catch (e) { /* ignore */ }
+      });
+    };
+    wsClient.onmessage = function (ev) {
+      let msg = null;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (!msg || msg.type !== 'update') return;
+      wsHandlers.forEach(function (h) {
+        if (msg.listId && h.listId && msg.listId !== h.listId) return;
+        try { h.handler(msg); } catch (e) { /* ignore */ }
+      });
+      if (msg.reason === 'judge' && App.refreshSubmissions) {
+        try { App.refreshSubmissions(); } catch (e) { /* ignore */ }
+      }
+    };
+    wsClient.onclose = function () {
+      wsClient = null;
+      if (wsHandlers.length) {
+        clearTimeout(wsRetry);
+        wsRetry = setTimeout(openWS, 3000);
+      }
+    };
+    wsClient.onerror = function () { try { wsClient.close(); } catch (e) { /* ignore */ } };
+  }
+
+  /** 订阅某个题单的实时更新；返回取消订阅函数。 */
+  function wsSubscribe(listId, handler) {
+    if (!S.online) return function () {};
+    if (!wsClient) openWS();
+    const item = { listId: listId, handler: handler };
+    wsHandlers.push(item);
+    if (wsClient && wsClient.readyState === 1) {
+      try { wsClient.send(JSON.stringify({ type: 'subscribe', listId: listId })); } catch (e) { /* ignore */ }
+    }
+    return function () {
+      wsHandlers = wsHandlers.filter(function (h) { return h !== item; });
+    };
+  }
+  App.wsSubscribe = wsSubscribe;
+
+  /* ---------------- 澄清 / 虚拟参赛 ---------------- */
+  async function getClarifications(listId) {
+    if (!S.online) return { items: [] };
+    return api('/api/lists/' + encodeURIComponent(listId) + '/clarifications?user=' + encodeURIComponent(S.user));
+  }
+  async function askClarification(listId, question) {
+    return api('/api/lists/' + encodeURIComponent(listId) + '/clarifications', {
+      method: 'POST', body: JSON.stringify({ user: S.user, question: question })
+    });
+  }
+  async function answerClarification(id, answer, isPublic) {
+    return api('/api/clarifications/answer', {
+      method: 'POST', body: JSON.stringify({ id: id, answer: answer, by: S.user, isPublic: !!isPublic })
+    });
+  }
+  async function announceList(listId, title, body) {
+    return api('/api/lists/' + encodeURIComponent(listId) + '/announce', {
+      method: 'POST', body: JSON.stringify({ title: title, body: body, by: S.user })
+    });
+  }
+  async function startVirtual(listId, minutes) {
+    return api('/api/lists/' + encodeURIComponent(listId) + '/virtual', {
+      method: 'POST', body: JSON.stringify({ user: S.user, minutes: minutes })
+    });
+  }
+  async function cancelVirtual(listId) {
+    return api('/api/lists/' + encodeURIComponent(listId) + '/virtual?user=' + encodeURIComponent(S.user), { method: 'DELETE' });
+  }
+  App.getClarifications = getClarifications;
+  App.askClarification = askClarification;
+  App.answerClarification = answerClarification;
+  App.announceList = announceList;
+  App.startVirtual = startVirtual;
+  App.cancelVirtual = cancelVirtual;
+
+  /** 把 File 转成 base64（分块，避免大包卡死）。 */
+  function fileToBase64(file) {
+    return file.arrayBuffer().then(function (buf) {
+      const bytes = new Uint8Array(buf);
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(binary);
+    });
+  }
+  App.fileToBase64 = fileToBase64;
+
+  async function boot() {
+    applyTheme();
+    updateUserChip();
+    bindChrome();
+    bindGlobalKeys();
+
+    if (S.offlineBuild) {
+      S.online = false;
+    } else {
+      try {
+        const p = await api('/api/ping');
+        S.online = !!(p && p.ok);
+      } catch (e) {
+        S.online = false;
+      }
+    }
+    const badge = document.getElementById('offlineBadge');
+    if (!S.online) {
+      if (badge) badge.hidden = false;
+      loadLocalData();
+      S.env = S.env || offlineEnv();
+    } else {
+      try { await ensureData(true); }
+      catch (e) {
+        console.error(e);
+        toast('加载服务器数据失败：' + e.message, 'err');
+        S.online = false;
+        if (badge) badge.hidden = false;
+        loadLocalData();
+        S.env = S.env || offlineEnv();
+      }
+    }
+    S.loaded = true;
+    initNotifications();
+    window.addEventListener('hashchange', onRoute);
+    if (!location.hash) location.hash = '#/problems';
+    else onRoute();
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
+})();

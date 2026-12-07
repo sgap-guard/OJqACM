@@ -1,0 +1,373 @@
+'use strict';
+(function () {
+  const App = window.App;
+  const S = App.S;
+  const esc = App.esc;
+
+  const listFilters = App.listFilters = { kw: '', source: '', tag: '', status: '' };
+
+  function examWindow(list) {
+    if (!list || list.mode !== 'exam') return false;
+    const now = Date.now();
+    const s = Date.parse(list.start || 0), e = Date.parse(list.end || 0);
+    return !!(s && e && now >= s && now <= e);
+  }
+  App.examWindow = examWindow;
+
+  App.watchSubmission = function (sid, host, opts) {
+    opts = opts || {};
+    let tries = 0;
+    function schedule(ms) {
+      const t = setTimeout(tick, ms);
+      App.addTimer(function () { clearTimeout(t); });
+    }
+    async function tick() {
+      if (!host.isConnected) return;
+      let sub;
+      try { sub = await App.getSubmission(sid); }
+      catch (e) {
+        if (tries++ < 3) { schedule(1200); return; }
+        host.innerHTML = '<div class="error-box">获取判题结果失败：' + esc(e.message) + '</div>';
+        return;
+      }
+      if (!host.isConnected) return;
+      try {
+        if (opts.fullRender) opts.fullRender(sub);
+        else host.innerHTML = App.resultHTML(sub);
+      } catch (e) { /* ignore render race */ }
+      if (sub.phase === 'done') {
+        if (sub.status === 'ac') {
+          if (opts.confetti !== false) App.confetti();
+          if (!opts.silent) App.toast('恭喜 AC！', 'ok');
+        } else if (!opts.silent) {
+          App.toast('判题完成：' + App.stLabel(sub.status), sub.status === 'ce' ? 'err' : '');
+        }
+        App.refreshSubmissions();
+        if (opts.onDone) opts.onDone(sub);
+        return;
+      }
+      schedule(600);
+    }
+    tick();
+  };
+
+  App.route('problems', async function () {
+    const meta = App.computeProblemMeta(S.submissions.filter(function (s) { return s.user === S.user; }));
+    const sources = Array.from(new Set(S.problems.map(function (p) { return p.source; }).filter(Boolean))).sort();
+    const tagSet = new Set();
+    S.problems.forEach(function (p) {
+      (p.tags || []).forEach(function (t) { tagSet.add(t); });
+      (p.knowledge || []).forEach(function (t) { tagSet.add(t); });
+    });
+    const tags = Array.from(tagSet).sort();
+    function statusOf(p) {
+      const m = meta[p.id];
+      if (!m) return 'todo';
+      const anyAC = Object.keys(m.langs).some(function (l) { return m.langs[l].ac; });
+      if (anyAC) return 'ac';
+      if (m.latest || Object.keys(m.langs).length) return 'tried';
+      return 'todo';
+    }
+    function filtered() {
+      const kw = listFilters.kw.trim().toLowerCase();
+      return S.problems.filter(function (p) {
+        if (kw) {
+          const hay = (p.id + ' ' + p.title + ' ' + (p.source || '') + ' ' + (p.tags || []).join(' ') + ' ' + (p.knowledge || []).join(' ')).toLowerCase();
+          if (hay.indexOf(kw) < 0) return false;
+        }
+        if (listFilters.source && p.source !== listFilters.source) return false;
+        if (listFilters.tag) {
+          const all = (p.tags || []).concat(p.knowledge || []);
+          if (all.indexOf(listFilters.tag) < 0) return false;
+        }
+        if (listFilters.status) {
+          const st = statusOf(p);
+          if (listFilters.status === 'todo' && st !== 'todo') return false;
+          if (listFilters.status === 'ac' && st !== 'ac') return false;
+          if (listFilters.status === 'tried' && st !== 'tried') return false;
+        }
+        return true;
+      });
+    }
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">题库</h1>' +
+      '<div class="page-sub">共 ' + S.problems.length + ' 题 · 行末空格默认忽略（可在题目中开启严格比对） · 每种语言单独记录 AC 状态</div></div>' +
+      '<span class="spacer"></span>' +
+      '<button class="btn" id="importBtn">导入题目包</button>' +
+      '<button class="btn ghost" id="exportAllBtn">导出全部</button>' +
+      '<button class="btn" id="fetchBtn">拉取站外题目</button>' +
+      '<a class="btn" href="#/new-problem">添加题目</a>' +
+      '<button class="btn ghost" id="reloadBtn">刷新</button></div>' +
+      '<div class="filters">' +
+      '<input id="fKw" class="input" placeholder="搜索题号 / 标题 / 标签 / 知识点" value="' + esc(listFilters.kw) + '">' +
+      '<select id="fSource" class="select"><option value="">全部来源</option>' +
+      sources.map(function (s) { return '<option value="' + esc(s) + '"' + (listFilters.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="fTag" class="select"><option value="">全部标签</option>' +
+      tags.map(function (t) { return '<option value="' + esc(t) + '"' + (listFilters.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="fStatus" class="select">' +
+      '<option value="">全部状态</option>' +
+      '<option value="todo"' + (listFilters.status === 'todo' ? ' selected' : '') + '>未尝试</option>' +
+      '<option value="tried"' + (listFilters.status === 'tried' ? ' selected' : '') + '>有提交未通过</option>' +
+      '<option value="ac"' + (listFilters.status === 'ac' ? ' selected' : '') + '>已通过</option>' +
+      '</select></div>' +
+      '<div id="problemTableBox"></div>' +
+      '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
+    );
+    const box = App.$('#problemTableBox');
+    const countInfo = App.$('#countInfo');
+    function render() {
+      const rows = filtered();
+      box.innerHTML = App.problemsTableHTML(rows, meta);
+      App.bindProblemsTable(box);
+      countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 状态按当前用户「' + S.user + '」统计';
+    }
+    render();
+    App.$('#fKw').addEventListener('input', App.debounce(function (e) {
+      listFilters.kw = e.target.value; render();
+    }, 120));
+    App.$('#fSource').addEventListener('change', function (e) { listFilters.source = e.target.value; render(); });
+    App.$('#fTag').addEventListener('change', function (e) { listFilters.tag = e.target.value; render(); });
+    App.$('#fStatus').addEventListener('change', function (e) { listFilters.status = e.target.value; render(); });
+    App.$('#fetchBtn').addEventListener('click', openFetchModal);
+
+    const importInput = document.createElement('input');
+    importInput.type = 'file';
+    importInput.accept = '.zip,application/zip';
+    importInput.style.display = 'none';
+    document.body.appendChild(importInput);
+    App.addTimer(function () { importInput.remove(); });
+    App.$('#importBtn').addEventListener('click', function () {
+      if (!S.online) { App.toast('离线单文件版不支持导入', 'err'); return; }
+      importInput.value = '';
+      importInput.click();
+    });
+    importInput.addEventListener('change', async function () {
+      const f = importInput.files && importInput.files[0];
+      if (!f) return;
+      if (f.size > 48 * 1024 * 1024) { App.toast('压缩包过大（上限 48 MB）', 'err'); return; }
+      App.toast('正在导入 ' + f.name + ' …');
+      try {
+        const b64 = await App.fileToBase64(f);
+        const r = await App.importPack(b64, { keepId: true, overwrite: false });
+        App.toast('导入完成：新增/更新 ' + r.created.length + ' 题，跳过 ' + r.skipped.length + ' 题', 'ok');
+        await App.ensureData(true);
+        await App.loadNotifications();
+        App.onRoute();
+      } catch (e) {
+        App.toast('导入失败：' + e.message, 'err');
+      }
+    });
+    App.$('#exportAllBtn').addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持导出', 'err'); return; }
+      this.disabled = true;
+      try {
+        await App.downloadExport('/api/problems/export', {}, 'ojq-problems-' + S.problems.length + '.zip');
+        App.toast('已开始下载题目包', 'ok');
+      } catch (e) { App.toast('导出失败：' + e.message, 'err'); }
+      finally { this.disabled = false; }
+    });
+    App.$('#reloadBtn').addEventListener('click', async function () {
+      this.disabled = true;
+      try {
+        await App.ensureData(true);
+        App.toast('已刷新', 'ok');
+        App.onRoute();
+      } catch (e) {
+        App.toast('刷新失败：' + e.message, 'err');
+      } finally { this.disabled = false; }
+    });
+  });
+
+  function openFetchModal() {
+    if (!S.online) { App.toast('离线单文件版无法拉取站外题目', 'err'); return; }
+    const sites = [
+      { id: 'luogu', name: '洛谷 Luogu' },
+      { id: 'nowcoder', name: '牛客 Nowcoder' },
+      { id: 'jisuanke', name: '计蒜客 Jisuanke' },
+      { id: 'vjudge', name: 'Vjudge' }
+    ];
+    const m = App.modal({
+      title: '拉取站外题目（实验性 / 大概率失败）',
+      body:
+        '<div class="notice-box">该功能标记为 BUG 状态：各站页面结构与反爬策略经常变化，拉取通常会失败，且题面/样例可能不完整。' +
+        '系统会尝试自动读取本机 Chrome / Edge 的登录 Cookie；若失败，可在「设置」中手动粘贴 Cookie。请遵守各站点服务条款，仅用于个人学习。</div>' +
+        '<div class="form-row"><label>站点</label><div><select id="fx_site" class="select">' +
+        sites.map(function (s) { return '<option value="' + s.id + '">' + s.name + '</option>'; }).join('') +
+        '</select></div></div>' +
+        '<div class="field"><label>题号或题目 URL</label>' +
+        '<input id="fx_query" class="input" placeholder="例如 P1001 或 https://www.luogu.com.cn/problem/P1001"></div>' +
+        '<div class="muted small">拉取成功后进入「添加题目」页面，请核对题面、样例与限制后再保存。</div>',
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '开始拉取', cls: 'primary', onClick: async function (close) {
+            const site = App.$('#fx_site').value;
+            const query = App.$('#fx_query').value.trim();
+            if (!query) { App.toast('请输入题号或 URL', 'err'); return; }
+            App.toast('正在拉取，请稍候…');
+            try {
+              const r = await App.fetchExternal(site, query);
+              if (!r || !r.problem) throw new Error('返回数据为空');
+              S.fetchedDraft = r.problem;
+              close();
+              App.toast('拉取成功' + (r.usedCookie ? '（已使用保存的 Cookie）' : '（未使用 Cookie）'), 'ok');
+              location.hash = '#/new-problem';
+            } catch (e) {
+              App.toast('拉取失败：' + e.message, 'err');
+            }
+          }
+        }
+      ]
+    });
+    return m;
+  }
+  App.openFetchModal = openFetchModal;
+
+  App.route('submissions', async function () {
+    const users = Array.from(new Set(S.submissions.map(function (s) { return s.user; }).filter(Boolean))).sort();
+    const problems = {};
+    S.problems.forEach(function (p) { problems[p.id] = p; });
+    const state = { user: 'all', status: 'all', kw: '' };
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">提交记录</h1>' +
+      '<div class="page-sub">共 ' + S.submissions.length + ' 条 · 按提交时间倒序</div></div>' +
+      '<span class="spacer"></span><button class="btn small" id="batchRejudgeBtn">批量重判</button><button class="btn ghost" id="subReload">刷新</button></div>' +
+      '<div class="filters">' +
+      '<select id="sfUser" class="select"><option value="all">全部用户</option>' +
+      users.map(function (u) { return '<option value="' + esc(u) + '"' + (u === S.user ? ' data-me="1"' : '') + '>' + esc(u) + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="sfStatus" class="select"><option value="all">全部状态</option>' +
+      ['ac', 'wa', 'pe', 'ce', 're', 'tle', 'mle', 'se'].map(function (st) {
+        return '<option value="' + st + '">' + App.stLabel(st) + ' · ' + (App.STATUS_INFO[st] || {}).desc + '</option>';
+      }).join('') +
+      '</select>' +
+      '<input id="sfKw" class="input" placeholder="搜索提交号 / 题目 / 用户">' +
+      '</div>' +
+      '<div id="subsBox"></div>'
+    );
+    const box = App.$('#subsBox');
+    function render() {
+      const kw = state.kw.trim().toLowerCase();
+      let rows = S.submissions.filter(function (s) {
+        if (state.user !== 'all' && s.user !== state.user) return false;
+        if (state.status !== 'all' && (s.phase !== 'done' || s.status !== state.status)) return false;
+        if (kw) {
+          const p = problems[s.problemId] || {};
+          const hay = (s.sid + ' ' + s.problemId + ' ' + (p.title || '') + ' ' + s.user).toLowerCase();
+          if (hay.indexOf(kw) < 0) return false;
+        }
+        return true;
+      });
+      const total = rows.length;
+      rows = rows.slice(0, 400);
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty"><div class="big">暂无提交</div><div>去题库里写第一份代码吧</div></div>';
+        return;
+      }
+      box.innerHTML = '<div class="table-wrap"><table class="tbl compact"><thead><tr>' +
+        '<th>编号</th><th>用户</th><th>题目</th><th>语言</th><th>标准</th><th>状态</th>' +
+        '<th class="right">用时</th><th class="right">内存</th><th class="right">得分</th><th class="right">提交时间</th>' +
+        '</tr></thead><tbody>' + rows.map(function (s) {
+          const p = problems[s.problemId];
+          const st = s.phase !== 'done'
+            ? '<span class="st st-running">' + (App.phaseText(s.phase) || '判题中') + '</span>'
+            : '<span class="st st-' + (s.status || 'se') + '">' + App.stLabel(s.status) + '</span>';
+          const score = s.maxScore ? s.score + '/' + s.maxScore : '—';
+          return '<tr><td class="mono"><a href="#/submission/' + esc(s.sid) + '">' + esc(s.sid) + '</a></td>' +
+            '<td>' + esc(s.user) + '</td>' +
+            '<td>' + (p ? '<a href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a>' : esc(s.problemId)) + '</td>' +
+            '<td>' + esc(App.langName(s.lang)) + '</td><td class="mono small">' + esc(s.std || '') + '</td>' +
+            '<td>' + st + '</td>' +
+            '<td class="right small">' + (s.phase === 'done' ? App.fmtTime(s.timeMs) : '—') + '</td>' +
+            '<td class="right small">' + (s.phase === 'done' ? App.fmtMem(s.memoryKB) : '—') + '</td>' +
+            '<td class="right small">' + score + '</td>' +
+            '<td class="right small nowrap">' + App.fmtDate(s.createdAt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' +
+        (total > rows.length ? '<div class="muted small" style="margin-top:8px;">仅显示最近 ' + rows.length + ' 条，共 ' + total + ' 条符合条件</div>' : '');
+    }
+    App.$('#sfUser').addEventListener('change', function (e) { state.user = e.target.value; render(); });
+    App.$('#sfStatus').addEventListener('change', function (e) { state.status = e.target.value; render(); });
+    App.$('#sfKw').addEventListener('input', App.debounce(function (e) { state.kw = e.target.value; render(); }, 120));
+    App.$('#batchRejudgeBtn').addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持重判', 'err'); return; }
+      const kw0 = state.kw.trim().toLowerCase();
+      const rows0 = S.submissions.filter(function (s) {
+        if (state.user !== 'all' && s.user !== state.user) return false;
+        if (state.status !== 'all' && (s.phase !== 'done' || s.status !== state.status)) return false;
+        if (kw0) {
+          const p = problems[s.problemId] || {};
+          const hay = (s.sid + ' ' + s.problemId + ' ' + (p.title || '') + ' ' + s.user).toLowerCase();
+          if (hay.indexOf(kw0) < 0) return false;
+        }
+        return true;
+      });
+      if (!rows0.length) { App.toast('当前筛选没有提交记录', 'err'); return; }
+      const n = Math.min(200, rows0.length);
+      if (!window.confirm('将对当前筛选的最近 ' + n + ' 条提交重新判题，继续？')) return;
+      this.disabled = true;
+      try {
+        const sids = rows0.slice(0, n).map(function (s) { return s.sid; });
+        const r = await App.rejudgeBatch({ sids: sids });
+        App.toast('已提交 ' + r.count + ' 条重判', 'ok');
+        await App.refreshSubmissions();
+        render();
+      } catch (e) { App.toast('重判失败：' + e.message, 'err'); }
+      finally { this.disabled = false; }
+    });
+
+    App.$('#subReload').addEventListener('click', async function () {
+      this.disabled = true;
+      try { await App.refreshSubmissions(); render(); App.toast('已刷新', 'ok'); }
+      finally { this.disabled = false; }
+    });
+    const meOpt = App.$('#sfUser option[data-me="1"]');
+    if (meOpt) { meOpt.selected = true; state.user = S.user; }
+    render();
+  });
+
+  App.route('submission', async function (parts) {
+    const sid = parts[1];
+    App.setApp('<div class="loading"><span class="spin"></span> 正在加载提交 ' + esc(sid || '') + '…</div>');
+    let sub;
+    try { sub = await App.getSubmission(sid); }
+    catch (e) {
+      App.setApp('<div class="page-head"><h1 class="page-title">提交详情</h1></div><div class="empty"><div class="big">找不到提交</div><div>' + esc(e.message) + '</div></div>');
+      return;
+    }
+    const p = S.problems.find(function (x) { return x.id === sub.problemId; });
+    App.setApp(
+      '<div class="page-head"><div><a class="page-sub" href="#/submissions">← 返回提交记录</a>' +
+      '<h1 class="page-title">提交 <span class="mono">' + esc(sub.sid) + '</span></h1>' +
+      '<div class="page-sub">' + (p ? '<a href="#/problem/' + esc(p.id) + '">' + esc(p.id) + ' · ' + esc(p.title) + '</a>' : esc(sub.problemId)) +
+      ' · ' + esc(sub.user) + ' · ' + esc(App.langName(sub.lang)) + (sub.std ? ' · ' + esc(sub.std) : '') +
+      ' · ' + App.fmtDate(sub.createdAt) + (sub.listId ? ' · 题单 ' + esc(sub.listId) : '') + '</div></div>' +
+      '<span class="spacer"></span><button class="btn small" id="rejudgeBtn">重判</button>' +
+      '<button class="btn small" id="copyCodeBtn">复制代码</button></div>' +
+      '<div class="result-host" id="subResultHost" style="padding:0;">' + App.resultHTML(sub) + '</div>' +
+      '<div class="settings-card" style="margin-top:14px;"><div class="settings-title">提交代码</div>' +
+      '<pre class="code-view"><code>' + (sub.code ? window.OJEditor.highlight(sub.code, sub.lang) : '') + '</code></pre></div>'
+    );
+    const rejudgeBtn = App.$('#rejudgeBtn');
+    if (rejudgeBtn) rejudgeBtn.addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持重判', 'err'); return; }
+      if (!window.confirm('按当前题目配置重新评测这条提交？')) return;
+      this.disabled = true;
+      try {
+        await App.rejudgeSubmission(sid);
+        App.toast('已进入重判队列', 'ok');
+        App.onRoute();
+      } catch (e) { App.toast('重判失败：' + e.message, 'err'); this.disabled = false; }
+    });
+
+    const copyBtn = App.$('#copyCodeBtn');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      navigator.clipboard.writeText(sub.code || '').then(function () { App.toast('代码已复制', 'ok'); },
+        function () { App.toast('复制失败', 'err'); });
+    });
+    if (sub.phase !== 'done') {
+      App.watchSubmission(sid, App.$('#subResultHost'), { silent: true, confetti: false });
+    }
+  });
+})();
