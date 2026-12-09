@@ -95,6 +95,8 @@
       '<span class="spacer"></span>' +
       '<button class="btn" id="importBtn">导入题目包</button>' +
       '<button class="btn ghost" id="exportAllBtn">导出全部</button>' +
+      '<button class="btn ghost" id="exportStatementsBtn">导出题面 zip</button>' +
+      '<button class="btn ghost" id="statementsPdfBtn">导出题面 PDF</button>' +
       '<button class="btn" id="fetchBtn">拉取站外题目</button>' +
       '<a class="btn" href="#/new-problem">添加题目</a>' +
       '<button class="btn ghost" id="reloadBtn">刷新</button></div>' +
@@ -167,6 +169,22 @@
         App.toast('已开始下载题目包', 'ok');
       } catch (e) { App.toast('导出失败：' + e.message, 'err'); }
       finally { this.disabled = false; }
+    });
+    App.$('#exportStatementsBtn').addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持导出', 'err'); return; }
+      const ids = filtered().map(function (p) { return p.id; });
+      if (!ids.length) { App.toast('当前筛选没有题目', 'err'); return; }
+      this.disabled = true;
+      try {
+        await App.downloadStatements(ids, 'ojq-statements-' + ids.length + '.zip');
+        App.toast('已开始下载题面包（含样例与测试点）', 'ok');
+      } catch (e) { App.toast('导出失败：' + e.message, 'err'); }
+      finally { this.disabled = false; }
+    });
+    App.$('#statementsPdfBtn').addEventListener('click', function () {
+      const rows = filtered();
+      if (!rows.length) { App.toast('当前筛选没有题目', 'err'); return; }
+      App.printProblems(rows, { title: '题库题面 · ' + rows.length + ' 题' });
     });
     App.$('#reloadBtn').addEventListener('click', async function () {
       this.disabled = true;

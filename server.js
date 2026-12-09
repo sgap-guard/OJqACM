@@ -9,9 +9,11 @@ const judge = require('./lib/judge');
 const external = require('./lib/external');
 const spjLib = require('./lib/spj');
 const transfer = require('./lib/transfer');
+const statements = require('./lib/statements');
 const notify = require('./lib/notify');
 const ws = require('./lib/ws');
 const clarify = require('./lib/clarify');
+const users = require('./lib/users');
 const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '28503', 10);
@@ -43,13 +45,15 @@ process.on('exit', removePidFile);
 process.on('SIGINT', function () { removePidFile(); process.exit(0); });
 process.on('SIGTERM', function () { removePidFile(); process.exit(0); });
 
-function json(res, obj, status) {
+function json(res, obj, status, headers) {
   const body = JSON.stringify(obj);
-  res.writeHead(status || 200, {
+  const head = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
     'Content-Length': Buffer.byteLength(body)
-  });
+  };
+  if (headers) Object.assign(head, headers);
+  res.writeHead(status || 200, head);
   res.end(body);
 }
 
@@ -216,9 +220,56 @@ function summaryOf(sub) {
 
 async function handleApi(req, res, url) {
   const p = url.pathname;
+  const cookies = users.parseCookies(req);
+  const sessionToken = cookies[users.SESSION_COOKIE] || '';
+  const me = users.userByToken(sessionToken);
+  const isPublic = p === '/api/ping' || p === '/api/auth/login' ||
+    p === '/api/auth/logout' || p === '/api/auth/me' || p === '/api/auth/register';
+  if (!me && !isPublic) {
+    return json(res, { error: '请先登录（账号数据仅对登录用户开放）' }, 401);
+  }
+  const userName = me ? me.name : '';
+
+  if (p === '/api/auth/me' && req.method === 'GET') {
+    return json(res, { user: me, accounts: me ? users.listAccounts() : [] });
+  }
+
+  if (p === '/api/auth/login' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const r = users.login(body.name, body.password);
+    if (!r.ok) return json(res, { error: r.error }, 401);
+    return json(res, { ok: true, user: r.user, accounts: users.listAccounts() }, 200, {
+      'Set-Cookie': users.cookieHeader(r.token, r.expiresAt - Date.now())
+    });
+  }
+
+  if (p === '/api/auth/register' && req.method === 'POST') {
+    const body = await readJSON(req);
+    // 基础多用户：首个账号由服务端自动创建（user / user，管理员）；
+    // 其余账号可自助注册，角色固定为普通用户。
+    const r = users.createUser(body.name, body.password, 'user');
+    if (!r.ok) return json(res, { error: r.error }, 409);
+    return json(res, { ok: true, user: r.user }, 201);
+  }
+
+  if (p === '/api/auth/logout' && req.method === 'POST') {
+    users.logout(sessionToken);
+    return json(res, { ok: true }, 200, { 'Set-Cookie': users.clearCookieHeader() });
+  }
+
+  if (p === '/api/auth/password' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const r = users.changePassword(userName, body.oldPassword, body.newPassword, sessionToken);
+    if (!r.ok) return json(res, { error: r.error }, 400);
+    return json(res, { ok: true });
+  }
+
+  if (p === '/api/users' && req.method === 'GET') {
+    return json(res, { accounts: users.listAccounts(), me: me });
+  }
 
   if (p === '/api/ping' && req.method === 'GET') {
-    return json(res, { ok: true, name: 'OJqACM', version: '1.0.0', port: PORT });
+    return json(res, { ok: true, name: 'OJqACM', version: '1.1.0', port: PORT });
   }
 
   if (p === '/api/env' && req.method === 'GET') {
@@ -285,6 +336,23 @@ async function handleApi(req, res, url) {
     return res.end(buf);
   }
 
+  if (p === '/api/problems/statements' && req.method === 'POST') {
+    const body = await readJSON(req);
+    const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+    const problems = ids.length
+      ? ids.map((id) => store.getProblem(id)).filter(Boolean)
+      : store.state.problems.slice();
+    if (!problems.length) bad(400, '没有可导出的题目');
+    const buf = statements.exportStatements(problems);
+    const filename = 'ojq-statements-' + problems.length + '-' + Date.now() + '.zip';
+    res.writeHead(200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': 'attachment; filename="' + filename + '"',
+      'Content-Length': buf.length
+    });
+    return res.end(buf);
+  }
+
   if (p === '/api/problems/import' && req.method === 'POST') {
     const body = await readJSON(req, 120 * 1024 * 1024);
     const raw = typeof body.data === 'string' ? body.data : '';
@@ -296,7 +364,7 @@ async function handleApi(req, res, url) {
     try { parsed = transfer.parsePack(buf); } catch (e) { bad(400, e.message || '题目包解析失败'); }
     const keepId = !!body.keepId;
     const overwrite = !!body.overwrite;
-    const user = safeString(body.user, 32).trim() || 'player';
+    const user = userName;
     const created = [];
     const skipped = [];
     const now = new Date().toISOString();
@@ -378,7 +446,7 @@ async function handleApi(req, res, url) {
     if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
     const code = safeString(body.code, 600000);
     if (!code.trim()) bad(400, '代码不能为空');
-    const user = (safeString(body.user, 32).trim() || 'player');
+    const user = userName;
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再提交');
     let listId = safeString(body.listId, 20);
     if (listId) {
@@ -462,8 +530,8 @@ async function handleApi(req, res, url) {
     if (confirm !== CLEAR_CONFIRM_WORD) bad(400, '确认词不正确，未执行清空');
     if (judge.queueLength() > 0) bad(409, '还有提交在判题队列中，请等判题结束后再清空');
     const scope = body.scope === 'user' ? 'user' : 'all';
-    const targetUser = safeString(body.user, 32).trim();
-    if (scope === 'user' && !targetUser) bad(400, '缺少用户名');
+    if (scope === 'all' && me.role !== 'admin') bad(403, '仅管理员可以清空全部用户的做题记录');
+    const targetUser = userName;
     const before = store.state.submissions.length;
     if (scope === 'all') store.state.submissions = [];
     else store.state.submissions = store.state.submissions.filter((s) => s.user !== targetUser);
@@ -516,7 +584,7 @@ async function handleApi(req, res, url) {
       judge.rejudge(s);
       done.push(s.sid);
     }
-    const user = safeString(body.user, 32).trim() || 'player';
+    const user = userName;
     if (done.length) {
       notify.push(user, {
         type: 'rejudge',
@@ -603,13 +671,13 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/notifications' && req.method === 'GET') {
-    const user = url.searchParams.get('user') || 'player';
+    const user = userName;
     const limit = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
     return json(res, notify.list(user, limit));
   }
   if (p === '/api/notifications/read' && req.method === 'POST') {
     const body = await readJSON(req);
-    const user = safeString(body.user, 32).trim() || 'player';
+    const user = userName;
     const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
     const changed = notify.markRead(user, ids);
     return json(res, { ok: true, changed, ...notify.list(user, 50) });
@@ -659,12 +727,11 @@ async function handleApi(req, res, url) {
   m = /^\/api\/lists\/([A-Za-z0-9_-]+)\/clarifications$/.exec(p);
   if (m) {
     if (req.method === 'GET') {
-      const user = url.searchParams.get('user') || 'player';
-      return json(res, { items: clarify.list(m[1], user) });
+      return json(res, { items: clarify.list(m[1], userName) });
     }
     if (req.method === 'POST') {
       const body = await readJSON(req);
-      const item = clarify.ask(m[1], safeString(body.user, 32).trim() || 'player', safeString(body.question, 2000));
+      const item = clarify.ask(m[1], userName, safeString(body.question, 2000));
       ws.broadcast(m[1], { reason: 'clarify' });
       return json(res, { item }, 201);
     }
@@ -673,7 +740,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/clarifications/answer' && req.method === 'POST') {
     const body = await readJSON(req);
     const item = clarify.answer(safeString(body.id, 40), safeString(body.answer, 4000),
-      safeString(body.by, 32), !!body.isPublic);
+      userName, !!body.isPublic);
     ws.broadcast(item.listId, { reason: 'clarify' });
     return json(res, { item });
   }
@@ -681,7 +748,7 @@ async function handleApi(req, res, url) {
   m = /^\/api\/lists\/([A-Za-z0-9_-]+)\/announce$/.exec(p);
   if (m && req.method === 'POST') {
     const body = await readJSON(req);
-    const item = clarify.announce(m[1], safeString(body.title, 200), safeString(body.body, 2000), safeString(body.by, 32));
+    const item = clarify.announce(m[1], safeString(body.title, 200), safeString(body.body, 2000), userName);
     ws.broadcast(m[1], { reason: 'clarify' });
     return json(res, { item }, 201);
   }
@@ -692,7 +759,7 @@ async function handleApi(req, res, url) {
     if (!list) bad(404, '题单不存在');
     if (req.method === 'POST') {
       const body = await readJSON(req);
-      const user = safeString(body.user, 32).trim() || 'player';
+      const user = userName;
       const minutes = Math.max(0, Math.min(24 * 60, parseInt(body.minutes, 10) || 0));
       if (!minutes) bad(400, '虚拟参赛时长无效');
       const start = Date.now();
@@ -711,8 +778,7 @@ async function handleApi(req, res, url) {
       return json(res, { virtual: list.virtuals.find((v) => v.user === user) });
     }
     if (req.method === 'DELETE') {
-      const user = url.searchParams.get('user') || '';
-      if (!user) bad(400, '缺少用户');
+      const user = userName;
       list.virtuals = (list.virtuals || []).filter((v) => v.user !== user);
       store.save('lists');
       ws.broadcast(m[1], { reason: 'virtual' });
@@ -736,7 +802,7 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/drafts') {
     if (req.method === 'GET') {
-      const user = url.searchParams.get('user') || 'player';
+      const user = userName;
       const problemId = url.searchParams.get('problemId') || '';
       const lang = url.searchParams.get('lang') || '';
       if (!problemId || !lang) bad(400, '缺少参数');
@@ -745,7 +811,7 @@ async function handleApi(req, res, url) {
     }
     if (req.method === 'PUT') {
       const body = await readJSON(req);
-      const user = safeString(body.user, 32).trim() || 'player';
+      const user = userName;
       const problemId = safeString(body.problemId, 20);
       const lang = safeString(body.lang, 10);
       if (!problemId || !judge.LANGS[lang]) bad(400, '参数错误');
@@ -890,6 +956,7 @@ function sandboxLine() {
 
 function main() {
   store.init();
+  users.ensureSeed();
   ENV = detectEnv();
   judge.init(ENV);
   ws.startHeartbeat();

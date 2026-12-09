@@ -149,7 +149,12 @@
     html += '<div class="env-item"><div class="name">isolate</div><div class="ver">' +
       (iso.available ? '<b>可用</b>' + (iso.version ? ' · 版本 ' + esc(iso.version) : '') + (iso.cgMode ? ' · cgroup 内存限额' : ' · rlimit 限额') : '<b>不可用</b>') +
       (iso.cgMode ? ' · cg-keeper ' + esc(iso.cgKeeper || '未知') : '') + '</div></div>';
-    if (!iso.available && iso.reason) html += '<div class="notice-box">' + esc(iso.reason) + '</div>';
+    if (!iso.available && iso.reason) {
+      html += '<div class="notice-box">' + esc(iso.reason) + '</div>';
+      html += '<div class="muted small" style="margin-top:6px;">一键修复（在项目目录执行，需要管理员权限）：' +
+        '<span class="mono">sudo bash tools/isolate-setup.sh</span>；它会把当前用户加入 <span class="mono">isolate</span> 组并设置 ACL，无需重新登录。</div>' +
+        '<div class="actions-row"><button class="btn small" id="copyIsoFixBtn">复制修复命令</button></div>';
+    }
     const modes = [
       ['auto', '自动：有 isolate 就用沙箱，否则本机进程'],
       ['isolate', '仅 isolate：不可用时回退本机进程'],
@@ -163,6 +168,27 @@
       '<span class="small muted">Linux 一键安装：<span class="mono">sudo bash tools/isolate-setup.sh</span></span></div>' +
       '</div>';
     return html;
+  }
+
+  /* 账户卡片：当前账号、角色与切换/改密/退出入口 */
+  function accountCardHTML() {
+    if (!S.online) {
+      return '<div class="settings-card"><div class="settings-title">账户</div>' +
+        '<div class="notice-box">离线单文件版不校验账号，所有操作都在本机浏览器中进行（用户名固定为 ' + esc(S.user) + '）。' +
+        '运行 <span class="mono">node server.js</span> 后使用完整的多用户登录。</div></div>';
+    }
+    const u = S.auth.user || { name: S.user, role: 'user' };
+    const roleText = u.role === 'admin' ? '管理员（可清空全部做题记录）' : '普通用户';
+    return '<div class="settings-card"><div class="settings-title">账户</div>' +
+      '<div class="account-line"><b class="mono">' + esc(u.name) + '</b>' +
+      (u.role === 'admin' ? '<span class="badge exam">管理员</span>' : '<span class="badge free">普通用户</span>') +
+      '<span class="muted small">' + esc(roleText) + '</span></div>' +
+      '<div class="muted small" style="margin-top:6px;">账号由用户名与密码登录；每个账号的提交、草稿、通知与考试成绩彼此独立，题库、题单与代码模板全站共享。' +
+      '初始账号 <span class="mono">user</span> / 密码 <span class="mono">user</span>，建议登录后立即修改。</div>' +
+      '<div class="actions-row" style="margin-top:10px;">' +
+      '<button class="btn small primary" id="accSwitchBtn">切换账户</button>' +
+      '<button class="btn small" id="accPassBtn">修改密码</button>' +
+      '<button class="btn small danger" id="accLogoutBtn">退出登录</button></div></div>';
   }
 
   /* 数据维护卡片：清空做题记录（两步确认，题库不动） */
@@ -197,14 +223,13 @@
     App.setApp(
       '<div class="page-head"><div><h1 class="page-title">设置</h1>' +
       '<div class="page-sub">个人偏好、编译器路径、站外 Cookie 与每语言代码模板</div></div></div>' +
-      '<div class="settings-card"><div class="settings-title">个人设置</div>' +
-      '<div class="form-grid">' +
-      '<div class="field"><label>用户名</label><div style="display:flex;gap:8px;"><input id="setUser" class="input" maxlength="32" value="' + esc(S.user) + '">' +
-      '<button class="btn small" id="saveUserBtn">保存</button></div></div>' +
-      '<div class="field"><label>主题</label><select id="setTheme" class="select">' +
+      accountCardHTML() +
+
+      '<div class="settings-card"><div class="settings-title">外观</div>' +
+      '<div class="form-grid"><div class="field"><label>主题</label><select id="setTheme" class="select">' +
       '<option value="dark"' + (S.theme !== 'light' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
-      '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div>' +
-      '</div><div class="muted small">用户名用于区分提交记录、考试排行榜；同一台电脑多人使用时请各自设置。</div></div>' +
+      '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div></div>' +
+      '<div class="muted small">跟随全站主题切换，代码编辑器高亮同步变化。</div></div>' +
 
       '<div class="settings-card"><div class="settings-title">编译器环境</div>' +
       (S.online ? '' : '<div class="notice-box">当前为离线单文件版，只能编辑代码，不能编译 / 判题。运行 <span class="mono">node server.js</span> 后访问 http://localhost:28500 使用完整功能。</div>') +
@@ -263,15 +288,14 @@
       });
     });
 
-    App.$('#saveUserBtn').addEventListener('click', function () {
-      const v = App.$('#setUser').value.trim();
-      if (!v) { App.toast('用户名不能为空', 'err'); return; }
-      S.user = v;
-      try { localStorage.setItem('ojq.user', v); } catch (e) { /* ignore */ }
-      App.updateUserChip();
-      App.toast('用户名已更新', 'ok');
-    });
-    App.$('#setTheme').addEventListener('change', function () {
+    const accSwitch = App.$('#accSwitchBtn');
+    if (accSwitch) accSwitch.addEventListener('click', function () { App.openSwitchModal(); });
+    const accPass = App.$('#accPassBtn');
+    if (accPass) accPass.addEventListener('click', function () { App.openChangePasswordModal(); });
+    const accLogout = App.$('#accLogoutBtn');
+    if (accLogout) accLogout.addEventListener('click', function () { App.doLogout(); });
+    const themeSel = App.$('#setTheme');
+    if (themeSel) themeSel.addEventListener('change', function () {
       S.theme = this.value;
       try { localStorage.setItem('ojq.theme', S.theme); } catch (e) { /* ignore */ }
       App.applyTheme();
@@ -331,6 +355,22 @@
       });
     }
 
+    const copyIso = App.$('#copyIsoFixBtn');
+    if (copyIso) {
+      copyIso.addEventListener('click', function () {
+        const cmd = 'sudo bash tools/isolate-setup.sh';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cmd).then(function () {
+            App.toast('已复制：' + cmd, 'ok');
+          }).catch(function () {
+            App.toast('请手动执行：' + cmd);
+          });
+        } else {
+          App.toast('请手动执行：' + cmd);
+        }
+      });
+    }
+
     const clearBtn = App.$('#clearRecordsBtn');
     if (clearBtn) {
       clearBtn.addEventListener('click', function () { openClearStep1(); });
@@ -339,6 +379,7 @@
     function openClearStep1() {
       const all = (S.submissions || []).length;
       const mine = (S.submissions || []).filter(function (x) { return x.user === S.user; }).length;
+      const isAdmin = !!(S.auth.user && S.auth.user.role === 'admin');
       App.modal({
         title: '清空做题记录（第 1 步 / 共 2 步）',
         body: '<div class="notice-box">接下来会删除做题记录本身及由它派生的成绩，<b>题面与题库不受影响</b>。</div>' +
@@ -349,8 +390,10 @@
           '<li>不可撤销；需要留档请先备份 <span class="mono">data/submissions.json</span></li>' +
           '</ul></div>' +
           '<div class="form-grid"><div class="field"><label>清空范围</label>' +
-          '<label class="small"><input type="radio" name="clearScope" value="all" checked> 全部记录（' + all + ' 条）</label>' +
-          '<label class="small" style="margin-left:14px;"><input type="radio" name="clearScope" value="user"' + (mine > 0 ? '' : ' disabled') + '> 仅我的记录（' + mine + ' 条）</label>' +
+          '<label class="small"' + (isAdmin ? '' : ' title="仅管理员可以清空全部用户的记录"') + '><input type="radio" name="clearScope" value="all"' +
+          (isAdmin ? ' checked' : ' disabled') + '> 全部记录（' + all + ' 条）' + (isAdmin ? '' : ' · 仅管理员') + '</label>' +
+          '<label class="small" style="margin-left:14px;"><input type="radio" name="clearScope" value="user"' +
+          ((mine > 0 && !isAdmin) ? ' checked' : (mine > 0 ? '' : ' disabled')) + '> 仅我的记录（' + mine + ' 条）</label>' +
           '</div></div>',
         footer: [
           { text: '取消', cls: 'ghost', onClick: function (close) { close(); } },

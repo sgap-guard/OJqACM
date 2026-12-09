@@ -1,7 +1,7 @@
 # OJqACM · 本地 Online Judge
 
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
-支持 C / C++ / Python / Java，在线判题、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
+支持 C / C++ / Python / Java，在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
 - 在线版：`start-local.bat`（Windows）/ `./start-local.sh`（Linux / macOS / Git Bash），或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
@@ -23,18 +23,19 @@
 - **多组样例与测试点**：本地题目可维护多组样例（展示用）与测试点（判题用），每个测试点可设分值。
 - **特殊评判（Special Judge）**：题目可切换为特殊评判——按浮点误差比较，或运行自定义校验器（C / C++ / Python），用于多解题、构造题与实数答案题，详见 5.4。
 - **题目包导入导出**：单题或整库导出为 zip（题面、样例、测试点、特殊评判配置），可从 zip 导入，支持批量，详见 6.4。
+- **题面分发导出**：整套题单/题库可导出为 **完整 A4 PDF**（浏览器打印另存），或导出 **题面包 zip**（Markdown 题面 + 样例 + 测试点文件），详见 6.4 与 6.8。
 - **重判（Rejudge）**：单条或按当前筛选批量重判，复用当前题目的测试点、分值与特殊评判配置，详见 6.5。
 - **通知中心**：判题完成、重判、导入结果等事件进入站内通知，含未读计数、一键已读与公告，详见 6.6。
 - **判题执行**：**Linux 上默认启用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows 固定本机进程判题**，不启用 isolate。isolate 不可用时自动回退本机进程，设置页可切换 auto / isolate / local，详见 5.3 与第 12 节。
 - **比赛增强**：WebSocket 实时榜单（提交后排行榜无需手动刷新）、澄清（提问 / 回答 / 公告）、虚拟参赛（从当前时刻重新计时并标注「虚拟」）、气球统计（ACM 首次 AC 每题的彩色气球），详见 6.7。
-- **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（浏览器打印生成 A4 题面），详见 6.8。
+- **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（单题或整套题单，浏览器打印生成 A4 题面），详见 6.8。
 - **题单 / 考试**：自由练习或模拟考试；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON。
 - **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、简洁补全提示（关键字、变量、函数）、括号自动闭合、KR / Allman 格式化、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
 - **站外拉题（实验性）**：尝试从 洛谷 / 牛客 / 计蒜客 / VJudge 拉取题目与样例，支持手动 Cookie 和自动读取浏览器 Cookie。**该功能经常失效**，界面上已明确标注“实验性”。
 - **离线单文件版**：把 CSS、编辑器、全部前端逻辑和 5 道示例题内联为一个 HTML；离线可浏览、编辑题目、管理题单和统计，但不可判题。
-- **多用户（轻量）**：右上角可切换用户名，不同用户名的提交、模板、草稿、题单成绩彼此独立。没有密码与权限控制。
+- **多用户账号**：默认账号 `user` / `user`，用户名 + 密码登录；右上角可切换账户、修改密码、退出登录。提交、草稿、通知与考试成绩按账号隔离（提交记录页可切换查看其他账号），题库 / 题单 / 代码模板全站共享；管理员可清空全部做题记录。详见第 8 章。
 
 ---
 
@@ -69,12 +70,14 @@ D:\OJqACM
 │  ├─ isolate.js           # isolate 沙箱执行层（仅 Linux：探测、box 池、沙箱内编译运行、meta 解析）
 │  ├─ spj.js               # 特殊评判（浮点误差比较 / 自定义校验器）
 │  ├─ zip.js               # 极简 ZIP 读写（零依赖，基于 Node 内置 zlib）
-│  ├─ transfer.js          # 题目包导入导出（题面 + 样例 + 测试点）
+│  ├─ transfer.js          # 题目包导入导出（结构化 JSON，可回导）
+│  ├─ statements.js        # 题面包导出（Markdown 题面 + 样例 / 测试点文件）
+│  ├─ users.js             # 账号与会话（scrypt 密码哈希、HttpOnly Cookie）
 │  ├─ notify.js            # 站内通知（事件通知与公告）
 │  ├─ external.js          # 站外题目抓取（实验性）
 │  ├─ seed.js              # 示例题目与默认模板
 │  └─ store.js             # JSON 持久化
-├─ data/                   # 运行时数据（首次启动自动创建）
+├─ data/                   # 运行时数据（首次启动自动创建；含 users.json 账号）
 └─ dist/OJqACM-offline.html
 ```
 
@@ -93,7 +96,7 @@ D:\OJqACM
 - 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
-  - **Linux**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端，一条命令即可完成安装（`sudo bash tools/isolate-setup.sh`，见 12.3）。装好后判题自动进沙箱；未安装或探测失败时自动回退本机进程，功能不受影响。
+  - **Linux**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 jammy / noble 两套源，用 `bash tools/isolate-setup.sh`（普通用户运行会自动 sudo 提权）一键完成安装、权限授权与验签；也可以按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。装好后判题自动进沙箱；未安装或探测失败时自动回退本机进程，功能不受影响。
 
 
 ### 3.2 启动服务
@@ -178,7 +181,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - 服务固定绑定 `127.0.0.1:28500`，只接受本机发起的连接；即使机器有公网 IP、开启了 VPN / 虚拟网卡，或路由器配置了端口映射，其他设备也连不上这个端口。
 - 因此无需配置 Windows 防火墙放行规则，也不建议为本项目添加任何入站放行规则。
 - 启动日志只显示 `http://localhost:28500`，不再枚举网卡 IP。
-- 服务本身仍**没有账号密码**，接口也不校验 `Host` 头。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
+- 服务有用户名 + 密码登录（默认账号 `user` / `user`），但**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
 
 ---
 
@@ -189,11 +192,12 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 | C | `gnu23` / `gnu17` / `gnu11` | 使用 gcc 实际测试可用性后展示 |
 | C++ | `gnu++26` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 实际测试 |
 | Python | 当前解释器版本，如 `3.15` | 直接调用检测到的 `python.exe` |
-| Java | `Java 17` / `Java 21` | 通过 `javac --release 17/21` 编译 |
+| Java | `Java 17` / `Java 21` / `Java 27` | 通过 `javac --release 17/21/27` 编译 |
 
 - 时间限制：C / C++ 为 1×，Python 为 3×，Java 为 2×（题目设置的时间限制会自动换算）。
 - 内存限制：Python 额外放宽 96 MB；Java 使用 `-Xmx` 限制堆内存并设置 `-Xss64m`；C/C++ 在 MinGW 下链接 64 MB 线程栈。
-- Java 提交要求 **`public class Main`**，文件名固定为 `Main.java`，不要写包名；本机 JDK 27 也能通过 `--release` 编译到 17/21 语义。
+- Java 提交要求 **`public class Main`**，文件名固定为 `Main.java`，不要写包名。
+- Java 标准按 17 / 21 / 27 三档提供，启动时用 `javac --release 17/21/27` 实测：只有本机 JDK 支持的目标才会标记「可用」，设置页会标出不可用项（如 JDK 21 无法编译 `--release 27`）。
 - 每个测试点独立进程运行，输出大小有上限；超时、超内存、异常退出会被强制结束进程树。
 
 ---
@@ -350,6 +354,16 @@ int main(int argc, char** argv) {
 - **导入**：题库页「导入题目包」选择一个 zip。默认沿用包内题号，题号已存在则跳过；也可以改为「新建题号」导入（同一份包可重复导入为新题）。
 - **安全与限制**：仅接受 `.zip`；包内路径不允许绝对路径与 `..`；单文件 ≤16 MB、整包 ≤64 MB；解析完成后仍走与手工建题完全一致的字段白名单校验，不会绕过限制。
 - **往返范围**：标题、来源、难度、标签、知识点、题面、输入/输出格式、提示、时间与内存限制、严格比对、特殊评判（模式 / 误差 / 校验器代码）、样例、测试点（含分值）都会保留。
+- **题面包（分发用）**：题库页「导出题面 zip」按当前筛选导出，题单页「导出题面包」导出该题单；与题目包不同，题面包是给人阅读/存档的 Markdown + 数据文件，不能导回系统：
+
+  ```
+  README.md                          目录索引（题号、标题、限制、样例数）
+  problems/<题号>-<标题>/problem.md   完整题面（描述、输入输出、样例、提示、测试点清单）
+  problems/<题号>-<标题>/samples/1.in 展示样例输入（.out 为对应输出）
+  problems/<题号>-<标题>/tests/1.in   判题测试点（.out 为对应输出）
+  ```
+
+- **整套 PDF**：题库页「导出题面 PDF」按当前筛选、题单页「导出题面 PDF」按整个题单，生成 A4 打印视图（封面 + 每题一页，含样例与公式），在打印对话框中选「另存为 PDF」即得到完整 PDF；服务端不生成 PDF 文件，中文与公式沿用本机浏览器渲染。
 
 ### 6.5 重判（Rejudge）
 
@@ -376,7 +390,7 @@ int main(int argc, char** argv) {
 
 - **LaTeX 公式**：题面、输入 / 输出格式、提示均支持 `$...$` 行内与 `$$...$$` 块级公式（也支持 `\(...\)`、`\[...\]`）。渲染为 MathML，由浏览器原生显示，不依赖外网 CDN；支持分数、根号、上下标、求和 / 积分、希腊字母、矩阵、`cases`、`\text{}` 等常用结构，不支持 TikZ 等排版宏包。语法异常时回退为红色错误片段，不影响其余内容。
 - **图片上传**：题目编辑页「插入图片」选择本地图片（≤8 MB），浏览器端等比压缩到 1400 px 内后上传到 `data/uploads/`，并在光标处插入 `![](/uploads/xxx.png)`。服务端校验文件头（PNG / JPEG / GIF / WebP），文件名由内容哈希生成；`/uploads/` 只提供上述扩展名并拒绝路径穿越。
-- **PDF 导出**：题目页「导出 PDF」打开专用 A4 打印视图（题面、限制、样例、公式与图片），在浏览器打印对话框中选择「另存为 PDF」即可。中文与公式由本机浏览器渲染，不需要服务端 PDF 引擎；离线单文件版不支持该功能。
+- **PDF 导出**：题目页「导出 PDF」导出单题；题库页「导出题面 PDF」导出当前筛选的题目；题单页「导出题面 PDF」导出整个题单。都会打开专用 A4 打印视图（封面、题面、限制、样例、公式与图片），在浏览器打印对话框中选择「另存为 PDF」即可得到完整 PDF。中文与公式由本机浏览器渲染，不需要服务端 PDF 引擎；离线单文件版不支持该功能。
 
 ---
 
@@ -399,10 +413,15 @@ int main(int argc, char** argv) {
 
 ---
 
-## 8. 设置、统计与模板
+## 8. 账户、设置、统计与模板
 
+- **账户（右上角用户名）**：
+  - 默认账号 `user` / `user`（首个账号为管理员）；登录需要用户名与密码，密码用 scrypt 加盐哈希保存在 `data/users.json`。
+  - 点击右上角用户名打开账户菜单：查看当前账号与角色、**切换账户**（输入另一个账号的用户名 / 密码，或点「本机已有账号」快速预填）、**修改密码**、**退出登录**。
+  - 登录页可自助注册新账号（普通用户）；账号之间提交归属、草稿、通知、考试成绩互相独立，题库、题单与代码模板全站共享。提交记录页默认只看当前账号，也可切换「全部用户」查看（排行榜需要）。管理员的「清空做题记录」可以选择全部用户。
+  - 会话保存在服务内存中，服务重启后需要重新登录；Cookie 为 `HttpOnly` + `SameSite=Strict`，7 天有效。
 - **设置**：
-  - 用户名、浅色/深色主题；
+  - 账户信息与修改密码 / 切换 / 退出、浅色/深色主题；
   - 编译器检测结果与 5 个路径覆盖输入框（gcc / g++ / python / javac / java）；
   - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），可切换 auto / isolate / local，并有「重新检测 isolate」按钮；
   - 站外 Cookie 管理（手动粘贴或自动读取）；
@@ -412,7 +431,7 @@ int main(int argc, char** argv) {
   - 个人已解决题目数、总题数、AC 率、连续解题天数；
   - 近 30 天每日提交/通过柱状图；
   - 按知识点与标签统计个人 AC 率。
-- 模板、草稿、提交与用户均保存在服务端 `data/`；用户名、主题、语言选择保存在浏览器 `localStorage`。
+- 账号、模板、草稿、提交与通知保存在服务端 `data/`；主题与语言选择保存在浏览器 `localStorage`。
 
 ---
 
@@ -437,7 +456,7 @@ int main(int argc, char** argv) {
 node build-offline.js
 ```
 
-输出：`dist/OJqACM-offline.html`（约 254 KB）。直接双击用浏览器打开。
+输出：`dist/OJqACM-offline.html`（约 300 KB，随功能变化）。直接双击用浏览器打开。
 
 特点：
 
@@ -467,6 +486,7 @@ data/
 ├─ config.json        # 编译器路径覆盖等配置
 ├─ notifications.json # 站内通知（个人通知与公告）
 ├─ clarifications.json # 比赛澄清（提问 / 回答 / 公告）
+├─ users.json         # 账号（用户名、scrypt 盐与哈希、角色；不含明文密码）
 ├─ uploads/           # 题面上传的图片（按内容哈希命名）
 └─ runs/              # 判题临时目录
 ```
@@ -474,7 +494,8 @@ data/
 - 所有 JSON 写入采用“临时文件 + rename”的原子替换。
 - **备份**：先运行 `stop.bat` / `./stop.sh` 结束全部服务，再复制整个 `data/` 目录即可。
 - **恢复**：停止服务，用备份替换 `data/`，再启动。
-- **重置**：停止服务，删除 `data/` 后启动，会重新生成 5 道示例题与默认模板；此操作会清空所有提交、题单、草稿和 Cookie，请务必先备份。
+- **重置**：停止服务，删除 `data/` 后启动，会重新生成 5 道示例题、默认模板与默认账号 `user` / `user`；此操作会清空所有提交、题单、草稿、账号与 Cookie，请务必先备份。
+- **账号**：`users.json` 只保存 scrypt 盐与哈希，丢失密码时可用脚本删除该文件后重启（会重建 `user` / `user`，同时删除所有账号）；会话只存在内存中，重启服务即全部失效。
 
 - **清空做题记录（不删题面）**：设置页 →「数据维护 → 清空做题记录…」，两步确认：
   1. 第 1 步说明影响范围并选择「全部记录 / 仅我的记录」；
@@ -504,32 +525,89 @@ data/
 
 ### 12.2 使用建议
 
-- Windows 与未装 isolate 的 Linux 上，只运行你信任的代码，不要当作多用户或公开环境；
+- Windows 与未装 isolate 的 Linux 上，只运行你信任的代码；账号密码只用于区分本机使用者，**不构成对外多用户隔离**，不要把它当公开环境；
 - 服务固定只监听 `127.0.0.1`，请勿改动该限制或将端口映射到公网（isolate 不改变这一点）；
 - 定期备份 `data/`，Cookie 文件按密码级敏感信息对待。
 
 ### 12.3 安装 isolate（Linux）
 
+isolate 官方 Debian 仓库（<http://www.ucw.cz/isolate/debian/>）提供 Ubuntu 22.04（jammy）与 24.04（noble）两套源，安装后由 apt 管理升级。以下四步以 Ubuntu 22.04 为例；24.04 把 `jammy` 换成 `noble`。
+
 ```bash
-cd /path/to/OJqACM
-sudo bash tools/isolate-setup.sh
+# 1. 装依赖（先装 ca-certificates，HTTPS 下载签名 key 需要它；acl 用于第 5 步授权）
+sudo apt update
+sudo apt install -y ca-certificates
+sudo apt install -y curl acl
+
+# 2. 导入签名 key
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://www.ucw.cz/isolate/debian/signing-key.asc | sudo tee /etc/apt/keyrings/isolate.asc >/dev/null
+sudo chmod a+r /etc/apt/keyrings/isolate.asc
+
+# 3. 添加源（Ubuntu 22.04 用 jammy-isolate；24.04 用 noble-isolate）
+echo "Types: deb
+URIs: http://www.ucw.cz/isolate/debian/
+Suites: jammy-isolate
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/isolate.asc" | sudo tee /etc/apt/sources.list.d/isolate.sources
+
+# 4. 安装
+sudo apt update
+sudo apt install isolate
+
+# 5. 授权运行 OJ 的普通用户执行 isolate（关键，否则会报“权限不够”）
+#    Debian 包把 isolate 装成 4754 root:isolate（setuid root）：
+#    普通用户默认既不在 isolate 组、也没有 ACL，直接执行会被拒绝。
+#    5a 立即生效（无需重新登录，推荐）：
+sudo setfacl -m "u:$USER:r-x" /usr/bin/isolate
+#    5b 长期有效（随 apt 升级保留；需要重新登录或新终端才生效）：
+sudo usermod -aG isolate "$USER"
 ```
 
-脚本按「先复用、再补权限、最后才编译」的顺序处理：
+- **为什么需要第 5 步**：isolate 必须以 **setuid root** 运行（包内权限 `4754 root:isolate`，即 `-rwsr-xr--`）。root 能执行是因为 root 本身；普通用户要么属于 `isolate` 组，要么对该文件有 ACL。只装包不授权时，`isolate --version` 会报“权限不够”。ACL 立即生效，适合已经在运行 OJ 服务的窗口；加入 `isolate` 组随包升级保留，但要重新登录（或 `newgrp isolate`）才进当前会话。
+- 上面的第 5 步在**普通用户 shell** 里执行时 `$USER` 就是你的用户名；如果已经 `sudo su` 进 root shell，请把 `$USER` 换成实际用户名（例如 `liujialin`）。
+- **验证**：普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`；`ls -l /usr/bin/isolate` 应看到 `-rwsr-xr--` 与 `root isolate`。
 
-1. **已装 isolate**（如 Deepin / Debian 的 `isolate` 包）：直接复用，不重新编译。
-2. **补执行权限**，依次尝试：
-   - 当前用户已能执行 → 不动；
-   - `setfacl -m u:<用户>:r-x <isolate>`（立即生效、可撤销，不改包）；
-   - 原文件可写时 `chgrp isolate` + `chmod 4750`，并把用户加入 `isolate` 组（需重新登录才生效）；
-   - **`/usr` 为只读（不可变系统、overlay）时**，按上游 `make install` 的做法安装一份 `4755 root:root` 的 `/usr/local/bin/isolate`，沿用原配置 `/etc/isolate`。发行版包常把权限收紧成 `4750 root:isolate`，这一步就是为它准备的。
-3. **确保 cgroup keeper 在跑**：系统包叫 `isolate.service`，源码安装叫 `isolate-cg-keeper.service`，脚本两者都试，都没有则退回 rlimit 模式。
-4. **以该普通用户身份验签**：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
-5. 若系统没装 isolate，才走源码路线：装编译依赖 → 下载 isolate（默认 v2.7）→ `make install`（setuid root）→ 建 `isolate` 用户与 `subuid/subgid` → 起 keeper。
+也可以让脚本完成同样的五步（自动识别 jammy / noble、自动 sudo 提权）：
 
-- 脚本可重复执行，只做缺失的动作；`FORCE=1` 强制重编，`OJ_USER=<用户名>` 指定授权对象（默认取 `sudo` 调用者）。
-- 安装后重启服务（`./start-local.sh`），启动横幅显示 `判题隔离 : isolate 沙箱已启用 · isolate 2.7（cgroup 限额）`；服务一直在运行时点设置页「重新检测 isolate」即可，无需重启。
-- 撤销授权：`setfacl -x u:<用户> /usr/bin/isolate`（ACL）或 `gpasswd -d <用户> isolate`（组）；彻底卸载：`sudo rm -f /usr/local/bin/isolate`（仅副本）或 `sudo apt purge isolate`，服务会自动回退本机进程。
+```bash
+cd /path/to/OJqACM
+bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部会 sudo 重新执行自己
+# 或者：sudo bash tools/isolate-setup.sh
+```
+
+- 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。
+- 没有 sudo 权限的账户请让管理员用 root 执行；脚本会用 `SUDO_USER` / `logname` 判断要授权的用户，也可以用 `OJ_USER=<用户名>` 指定。
+
+脚本做的事：
+
+0. 非 root 时通过 `sudo` 重新执行自身（显式传递 `OJ_USER` / `ISOLATE_SUITE`）；
+1. **先安装 `ca-certificates`**，再安装 `curl` / `acl`，导入签名 key 到 `/etc/apt/keyrings/isolate.asc`；
+2. 按 `/etc/os-release` 的代号选择源套件：`jammy` → `jammy-isolate`，`noble` → `noble-isolate`；其他代号默认按 `jammy-isolate` 尝试，可用 `ISOLATE_SUITE=noble-isolate` 手动指定；
+3. 写入 `/etc/apt/sources.list.d/isolate.sources` 并执行 `apt update && apt install isolate`；
+4. **授权普通用户**：检查并恢复 `4754 root:isolate`（setuid root）；`usermod -aG isolate` 长期授权 + `setfacl -m u:<用户>:r-x` 立即授权；检测文件系统是否 `nosuid`；
+5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧源码安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
+6. 以运行 OJ 服务的普通用户身份验签：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
+
+- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认取 `sudo` 调用者）。
+- 官方仓库以 amd64 为主；其他架构若 `apt install` 找不到包，请改用本机进程判题或自行编译 isolate。
+
+安装后重启服务（`./start-local.sh`），启动横幅显示 `判题隔离 : isolate 沙箱已启用 · isolate 2.7（cgroup 限额）`；服务一直在运行时点设置页「重新检测 isolate」即可，无需重启。
+
+- **权限问题（最常见）**：普通用户执行 `isolate --version` 报“权限不够”，说明只装了包没授权。任选一种方式修复：
+
+  ```bash
+  # 立即生效，不影响已打开的终端 / 已运行的 OJ 服务
+  sudo setfacl -m "u:$USER:r-x" /usr/bin/isolate
+  # 长期有效，随 apt 升级保留（需重新登录或 newgrp isolate）
+  sudo usermod -aG isolate "$USER"
+  # 或者直接重跑安装脚本，自动完成权限修复与验签
+  sudo bash tools/isolate-setup.sh
+  ```
+
+  然后用 `ls -l /usr/bin/isolate` 确认是 `-rwsr-xr-- 1 root isolate`（4754）。若 `s` 位丢失（显示 `-rwxr-xr--`），执行 `sudo chown root:isolate /usr/bin/isolate && sudo chmod 4754 /usr/bin/isolate`。`/usr` 若以 `nosuid` 挂载，setuid 会失效，需要调整挂载选项或改用本机进程判题。
+- **卸载**：`sudo apt purge isolate`，并删除 `/etc/apt/sources.list.d/isolate.sources` 与 `/etc/apt/keyrings/isolate.asc`；服务会自动回退本机进程。
 - **Windows 不启用 isolate**：需要 Windows 原生隔离请自行使用虚拟机或容器方案，本项目不做跨平台封装。
 
 ---
@@ -546,13 +624,19 @@ A：Windows 双击 `stop.bat`，Linux / macOS / Git Bash 运行 `./stop.sh`。�
 A：确认安装路径；在该页填写完整可执行文件路径（如 `D:\mingw64\bin\g++.exe`）并保存，或点“仅重新检测”。Java 需同时能运行 `javac` 与 `java`。
 
 **Q：Java 一直 CE？**
-A：类名必须是 `Main` 且为 `public class Main`；不要使用包名；文件名由系统固定生成。
+A：类名必须是 `Main` 且为 `public class Main`；不要使用包名；文件名由系统固定生成。若选的是 `Java 27`，而本机 JDK 版本低于 27，`javac --release 27` 会失败——在设置页看该标准是否标了「✗」，换成 17 / 21 即可。
+
+**Q：初始账号是什么？忘记密码怎么办？**
+A：首次启动会自动创建 `user` / `user`（管理员），登录后请立即在右上角账户菜单修改密码。忘记密码时停止服务，删除 `data/users.json` 再启动，会重新生成默认账号（同时删除其他账号与登录状态，提交与题目不受影响）。
+
+**Q：多个用户如何各自使用？**
+A：在登录页注册新账号，或点右上角用户名 →「切换账户」输入另一账号的用户名 / 密码。提交、草稿、通知与考试成绩按账号归属，提交记录页默认只看当前账号（可切「全部用户」）；题库、题单与代码模板是共享的。
 
 **Q：为什么很快的程序内存显示“—”或 0？**
 A：本机进程后端通过轮询采样内存（Windows 用 `tasklist`，Linux 读 `/proc/<pid>/status`），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 `max-rss`，即使程序极短也有值。
 
 **Q：设置页显示「isolate 不可用」怎么办？**
-A：Linux 上运行 `sudo bash tools/isolate-setup.sh` 安装；已装过则先确认 `isolate --version`、`isolate --print-cg-root`、`systemctl is-active isolate-cg-keeper` 是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用属正常。未装 isolate 时判题仍可用，只是回退本机进程。
+A：Linux 上按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则先确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「权限问题」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用属正常。未装 isolate 时判题仍可用，只是回退本机进程。
 
 **Q：isolate 下提示「编译器不在沙箱可见路径内」？**
 A：沙箱只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，如果在设置里把 gcc / python 指到了家目录或 `/opt` 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 `/usr/bin/g++`、`/usr/bin/python3`）后点「重新检测」，或把后端切回 `local`。
@@ -578,7 +662,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 1. **子任务与依赖计分**：测试点分组、子任务依赖、预测试点（Pretest）。
 2. **多文件提交**：C/C++ 多源文件与头文件、Java 多类/包名支持。
 3. **更强隔离**：系统调用过滤（seccomp 白名单）、CPU 配额与绑核细化、多并发判题下的 box 池扩容。
-4. **账号与权限**：登录、管理员/学生角色、考试防作弊日志、IP 限制。
+4. **账号与权限增强**：更细的角色（出题人 / 管理员 / 学生）、考试防作弊日志、登录失败限速、IP 限制。
 5. **学习功能**：题解/编辑、讨论区、代码历史与 diff、收藏与笔记。
 6. **数据与运维**：定时备份、全量导入导出、迁移 SQLite、日志查看器。
 7. **体验优化**：PWA 离线安装、国际化、跟随系统主题、移动端布局细化。
@@ -600,6 +684,8 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 - 实时推送：`lib/ws.js` 实现 RFC 6455 子集（握手、掩码帧解析、文本 / ping 帧、按 listId 广播、30 秒心跳），挂在同一 HTTP 服务的 `upgrade` 事件上；只广播「数据已变化」信号，榜单仍由前端 `computeStandings` 计算，避免两套算法。
 - 公式：`public/latex.js` 把 LaTeX 子集解析为 MathML，无第三方库、无 CDN，由浏览器原生渲染；`App.md` 在转义前先提取公式，避免下划线等被当作 Markdown 语法。
 - 题面附件与 PDF：上传图片按内容哈希命名落到 `data/uploads/`，服务端校验文件头；PDF 由浏览器打印引擎生成，服务端不引入 PDF 库。
+- 账号与会话：`lib/users.js` 用 Node 内置 `crypto.scrypt` 加盐哈希密码，会话只存内存，`HttpOnly` + `SameSite=Strict` Cookie 携带 7 天有效的 token；除登录相关接口外，所有 `/api/*` 都要求有效会话，用户身份由服务端会话决定，客户端传入的 `user` 字段不再被信任。首个账号（`user` / `user`，管理员）在空库时自动创建。
+- 题面包：`lib/statements.js` 把题目渲染为 Markdown 题面并附 `samples/`、`tests/` 文件，复用 `lib/zip.js` 打包；整套 PDF 仍由前端 A4 打印视图生成（`App.printProblems`）。
 - 持久化：`data/*.json` 原子写入。
 - 建议浏览器：Chrome / Edge / Firefox 最新版。
 
@@ -625,7 +711,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 | 组件 | 作用 | 许可证 | 是否随本项目分发 |
 | --- | --- | --- | --- |
 | Node.js ≥ 18（实测 22.22） | 运行服务与判题调度 | MIT | 否，系统安装 |
-| isolate 2.x（实测 2.7） | Linux 判题沙箱，独立进程调用 | GPL-2.0-or-later | 否，系统包或 `tools/isolate-setup.sh` 安装 |
+| isolate 2.x（实测 2.7） | Linux 判题沙箱，独立进程调用 | GPL-2.0-or-later | 否，官方 apt 源安装（见 12.3） |
 | GCC / G++（实测 12.3） | 编译 C / C++ 提交 | GPL-3.0-or-later + GCC Runtime Exception | 否，系统安装 |
 | Python 3（实测 3.13） | 解释执行 Python 提交 | PSF-2.0 | 否，系统安装 |
 | OpenJDK（实测 17） | 编译并运行 Java 提交 | GPL-2.0-or-later + Classpath Exception | 否，系统安装 |

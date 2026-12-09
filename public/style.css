@@ -830,3 +830,22 @@ tr:hover .ptitle { color: var(--accent); }
 .custom-input textarea { width: 100%; min-height: 90px; font-family: var(--mono); font-size: 12px; margin: 2px 0 8px; }
 .list-card .actions-row { margin-top: auto; }
 .diff-col > div { padding: 4px 0; }
+
+/* ---------- 登录 / 账户 ---------- */
+.auth-gate { display: flex; justify-content: center; align-items: flex-start; padding: 8vh 16px 40px; }
+.auth-card {
+  width: 100%; max-width: 420px; background: var(--bg-elev);
+  border: 1px solid var(--border-strong); border-radius: 14px;
+  padding: 26px 24px; box-shadow: var(--shadow);
+}
+.auth-brand { font-size: 26px; font-weight: 700; letter-spacing: .5px; color: var(--text-strong); }
+.auth-brand span { color: var(--accent); }
+.auth-sub { font-size: 12.5px; color: var(--text-muted); margin: 4px 0 18px; }
+.auth-card .field { margin-bottom: 12px; }
+.auth-card .field label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 5px; }
+.auth-card .input { width: 100%; }
+.auth-err { color: var(--bad); font-size: 12.5px; margin-top: 4px; }
+.auth-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.auth-reg { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-strong); }
+.account-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; color: var(--text-strong); }
+.account-line .badge { font-size: 11px; }

@@ -16,7 +16,7 @@
 | **Python 3** | 解释执行 Python 提交，`py_compile` 做语法检查 | 本机实测 3.13.13 | PSF-2.0 | © Python Software Foundation | <https://www.python.org> |
 | **OpenJDK（javac / java）** | 编译并运行 Java 提交 | 本机实测 17.0.12 | GPL-2.0-or-later（含 Classpath Exception） | © Oracle 及 OpenJDK 贡献者 | <https://openjdk.org> |
 | **systemd** | 仅 Linux：`isolate.service`（cg-keeper）提供 cgroup 委托，实现内存与进程数限额 | 本机实测 255 | LGPL-2.1-or-later | © systemd 贡献者 | <https://systemd.io> |
-| **系统工具**：bash、coreutils、curl、tar、make、apt/dpkg | `tools/isolate-setup.sh` 安装 isolate 时调用（探测、下载、编译、装包） | 随发行版 | 各自许可证（GPL 系列等） | 各自作者 | 发行版软件源 |
+| **系统工具**：bash、coreutils、curl、gpg、apt/dpkg、systemd | `tools/isolate-setup.sh` 安装 isolate 时调用（导入签名 key、写入 apt 源、装包、启停服务） | 随发行版 | 各自许可证（GPL 系列等） | 各自作者 | 发行版软件源 |
 | **浏览器** | 运行前端页面（MathML 原生渲染公式、Canvas 绘制彩带） | Chrome / Edge / Firefox 最新版 | 各自许可证 | 各自作者 | 浏览器厂商 |
 
 > 上表的版本是本项目验证时的实测值，不是硬性绑定；更高版本一般同样可用（`isolate` 需 2.x）。

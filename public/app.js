@@ -21,6 +21,8 @@
     env: null,
     cookies: null,
     user: storageGet('ojq.user', 'player') || 'player',
+    auth: { user: null, accounts: [] },
+    authGate: false,
     theme: storageGet('ojq.theme', 'dark'),
     editorLang: storageGet('ojq.lang', 'cpp'),
     codeCache: {},
@@ -52,7 +54,7 @@
     c: ['gnu23', 'gnu17', 'gnu11'],
     cpp: ['gnu++26', 'gnu++17', 'gnu++14', 'gnu++11'],
     python: ['3.15'],
-    java: ['17', '21']
+    java: ['17', '21', '27']
   };
 
   function esc(v) {
@@ -294,18 +296,21 @@
     '.math-block { text-align: center; margin: 3mm 0; overflow-x: auto; }',
     'table { border-collapse: collapse; }',
     'td, th { border: 1px solid #ddd; padding: 1.5mm 2.5mm; }',
-    '.foot { margin-top: 6mm; font-size: 9pt; color: #888; border-top: 1px solid #eee; padding-top: 2mm; }'
+    '.foot { margin-top: 6mm; font-size: 9pt; color: #888; border-top: 1px solid #eee; padding-top: 2mm; }',
+    '.cover { page-break-after: always; padding-top: 30mm; }',
+    '.cover h1 { font-size: 24pt; margin: 0 0 6mm; }',
+    '.cover .meta { font-size: 10.5pt; color: #555; border: 0; padding: 0; }',
+    '.problem { page-break-after: always; }',
+    '.problem:last-child { page-break-after: auto; }'
   ].join('\n');
 
-  function printProblem(p) {
-    if (!/^https?:/.test(location.href)) { toast('离线单文件版无法打印题面，请用 node server.js 启动后导出', 'err'); return; }
-    const w = window.open('', '_blank', 'width=920,height=1000');
-    if (!w) { toast('浏览器拦截了打印窗口，请允许弹窗后重试', 'err'); return; }
+  /** 单题的 A4 题面片段（题号、限制、描述、样例），供单题与整套打印共用。 */
+  function problemStatementHTML(p) {
     const samples = (Array.isArray(p.samples) ? p.samples : []).map(function (s, i) {
       return '<div class="pair"><div class="cell"><div class="t">样例 ' + (i + 1) + ' 输入</div><pre>' + esc(s.input) + '</pre></div>' +
         '<div class="cell"><div class="t">样例 ' + (i + 1) + ' 输出</div><pre>' + esc(s.output) + '</pre></div></div>';
     }).join('');
-    const stmt = '<h1>' + esc(p.id + ' · ' + p.title) + '</h1>' +
+    return '<h1>' + esc(p.id + ' · ' + p.title) + '</h1>' +
       '<div class="meta">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · 评测 ' +
       (p.judgeType === 'special' ? '特殊评判' : (p.strictOutput ? '严格比对' : '忽略行末空格')) +
       (p.source ? ' · 来源 ' + esc(p.source) : '') +
@@ -314,12 +319,31 @@
       (p.inputFormat ? '<h3>输入格式</h3>' + md(p.inputFormat) : '') +
       (p.outputFormat ? '<h3>输出格式</h3>' + md(p.outputFormat) : '') +
       (samples ? '<h3>样例</h3>' + samples : '') +
-      (p.hint ? '<h3>提示</h3>' + md(p.hint) : '') +
-      '<div class="foot">由 OJqACM 导出 · ' + new Date().toLocaleString('zh-CN') + '</div>';
+      (p.hint ? '<h3>提示</h3>' + md(p.hint) : '');
+  }
+
+  /**
+   * 打开 A4 打印视图并自动唤起打印对话框（选择「另存为 PDF」即得到完整 PDF）。
+   * opts.title 为封面标题；opts.cover === false 时不加封面（单题导出）。
+   */
+  function printProblems(problems, opts) {
+    opts = opts || {};
+    if (!/^https?:/.test(location.href)) { toast('离线单文件版无法打印题面，请用 node server.js 启动后导出', 'err'); return; }
+    const list = (Array.isArray(problems) ? problems : []).filter(Boolean);
+    if (!list.length) { toast('没有可导出的题目', 'err'); return; }
+    const w = window.open('', '_blank', 'width=920,height=1000');
+    if (!w) { toast('浏览器拦截了打印窗口，请允许弹窗后重试', 'err'); return; }
+    const title = opts.title || (list.length === 1 ? (list[0].id + ' ' + list[0].title) : '题面合集');
+    const cover = opts.cover === false ? '' : '<div class="cover"><h1>' + esc(title) + '</h1>' +
+      '<div class="meta">共 ' + list.length + ' 题 · 导出时间 ' + new Date().toLocaleString('zh-CN') + '</div></div>';
+    const body = cover + list.map(function (p) {
+      return '<div class="problem">' + problemStatementHTML(p) + '</div>';
+    }).join('') +
+      '<div class="foot">由 OJqACM 导出 · ' + new Date().toLocaleString('zh-CN') + ' · 共 ' + list.length + ' 题</div>';
     w.document.write('<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
       '<base href="' + location.origin + '/">' +
-      '<title>' + esc(p.id + ' ' + p.title) + '</title><style>' + PRINT_CSS + '</style></head>' +
-      '<body>' + stmt + '</body></html>');
+      '<title>' + esc(title) + '</title><style>' + PRINT_CSS + '</style></head>' +
+      '<body>' + body + '</body></html>');
     w.document.close();
     const go = function () {
       try { w.focus(); w.print(); } catch (e) { /* 用户可手动 Ctrl+P */ }
@@ -327,7 +351,10 @@
     if (w.document.readyState === 'complete') setTimeout(go, 350);
     else w.addEventListener('load', function () { setTimeout(go, 350); });
   }
-  App.printProblem = printProblem;
+  App.printProblems = printProblems;
+  App.printProblem = function (p) {
+    printProblems([p], { title: p.id + ' ' + p.title, cover: false });
+  };
 
   /* ---------------- 题面图片上传 ---------------- */
   function shrinkImage(file, maxW, maxH, quality) {
@@ -530,6 +557,9 @@
       const msg = data && data.error ? data.error : 'HTTP ' + r.status;
       const err = new Error(msg);
       err.status = r.status;
+      if (r.status === 401 && String(path).indexOf('/api/auth/') !== 0 && App.onAuthLost) {
+        App.onAuthLost(msg);
+      }
       throw err;
     }
     return data;
@@ -1013,35 +1043,225 @@
   App.route = function (name, fn) { VIEWS[name] = fn; };
   App.navigate = function (hash) { location.hash = hash; };
 
-  function openUserModal() {
-    openModal({
-      title: '设置用户名',
-      body: '<div class="field"><label>用户名（用于区分提交记录与考试排行榜）</label>' +
-        '<input id="userNameInput" class="input" maxlength="32" value="' + esc(S.user) + '" placeholder="例如：player"></div>' +
-        '<div class="muted small">保存在本浏览器；组队/多用户时请各自设置不同名字。</div>',
-      footer: [
-        { text: '取消', onClick: function (close) { close(); } },
-        {
-          text: '保存', cls: 'primary', onClick: function (close) {
-            const v = (document.getElementById('userNameInput').value || '').trim();
-            if (!v) { toast('用户名不能为空', 'err'); return; }
-            S.user = v;
-            storageSet('ojq.user', v);
-            updateUserChip();
-            close();
-            toast('用户名已更新为 ' + v, 'ok');
-            const r = S.route.parts[0];
-            if (r !== 'problem' && r !== 'new-problem') onRoute();
-          }
-        }
-      ],
-      onMount: function (body) {
-        const input = body.querySelector('#userNameInput');
-        if (input) { input.focus(); input.select(); }
+  /* ---------------- 账户：登录 / 切换 / 修改密码 ---------------- */
+  function setGate(on) {
+    S.authGate = !!on;
+    const nav = document.getElementById('nav');
+    const notify = document.querySelector('.notify-wrap');
+    const chip = document.getElementById('userChip');
+    if (nav) nav.style.display = on ? 'none' : '';
+    if (notify) notify.style.display = on ? 'none' : '';
+    if (chip) chip.style.display = on ? 'none' : '';
+  }
+
+  function applySession(user, accounts) {
+    S.auth = { user: user || null, accounts: accounts || S.auth.accounts || [] };
+    if (user) {
+      S.user = user.name;
+      storageSet('ojq.user', user.name);
+    }
+    updateUserChip();
+  }
+  App.applySession = applySession;
+
+  function authErrorMessage(e) {
+    return (e && e.message) || '操作失败';
+  }
+
+  /** 未登录或会话失效时的整页登录界面（离线单文件版不会进入这里）。 */
+  function showLogin(notice) {
+    setGate(true);
+    clearTimers();
+    if (notifyState.timer) { clearInterval(notifyState.timer); notifyState.timer = null; }
+    notifyState.items = [];
+    notifyState.unread = 0;
+    const accounts = (S.auth.accounts || []).map(function (a) { return a.name; });
+    setApp(
+      '<div class="auth-gate"><div class="auth-card">' +
+      '<div class="auth-brand">OJ<span>q</span>ACM</div>' +
+      '<div class="auth-sub">本地 Online Judge · 请登录后使用</div>' +
+      (notice ? '<div class="notice-box">' + esc(notice) + '</div>' : '') +
+      '<div class="field"><label>用户名</label><input id="loginName" class="input" maxlength="32" autocomplete="username" ' +
+      (accounts.length ? 'list="loginAccounts"' : '') + ' placeholder="user"></div>' +
+      (accounts.length ? '<datalist id="loginAccounts">' + accounts.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>' : '') +
+      '<div class="field"><label>密码</label><input id="loginPass" class="input" type="password" maxlength="64" autocomplete="current-password" placeholder="密码"></div>' +
+      '<div id="loginErr" class="auth-err" hidden></div>' +
+      '<div class="actions-row" style="margin-top:14px;"><button class="btn primary" id="loginBtn" style="flex:1 1 auto;">登录</button></div>' +
+      '<div class="auth-foot"><span class="muted small">初始账号 <span class="mono">user</span>，密码 <span class="mono">user</span></span>' +
+      '<button class="btn small ghost" id="regToggle">注册新账号</button></div>' +
+      '<div id="regBox" class="auth-reg" hidden>' +
+      '<div class="field"><label>新用户名</label><input id="regName" class="input" maxlength="32" autocomplete="off" placeholder="1~32 位字母、数字、汉字"></div>' +
+      '<div class="field"><label>新密码</label><input id="regPass" class="input" type="password" maxlength="64" autocomplete="new-password"></div>' +
+      '<div class="actions-row"><button class="btn small primary" id="regBtn">创建并登录</button></div>' +
+      '<div class="muted small">自助注册的账号为普通用户；管理员可清空全部做题记录。</div>' +
+      '</div></div></div>'
+    );
+    const nameEl = App.$('#loginName');
+    const passEl = App.$('#loginPass');
+    const errEl = App.$('#loginErr');
+    function showErr(msg) {
+      if (!errEl) return;
+      errEl.textContent = msg;
+      errEl.hidden = false;
+    }
+    async function submitLogin() {
+      const name = (nameEl.value || '').trim();
+      const pass = passEl.value || '';
+      if (!name || !pass) { showErr('请输入用户名和密码'); return; }
+      const btn = App.$('#loginBtn');
+      btn.disabled = true;
+      try {
+        const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ name: name, password: pass }) });
+        applySession(r.user, r.accounts || []);
+        if (await loadServerData()) finishBoot();
+      } catch (e) {
+        showErr(authErrorMessage(e));
+        btn.disabled = false;
+      }
+    }
+    if (nameEl) nameEl.focus();
+    App.$('#loginBtn').addEventListener('click', submitLogin);
+    [nameEl, passEl].forEach(function (el) {
+      el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submitLogin(); } });
+    });
+    App.$('#regToggle').addEventListener('click', function () {
+      const box = App.$('#regBox');
+      box.hidden = !box.hidden;
+      this.textContent = box.hidden ? '注册新账号' : '收起注册';
+      if (!box.hidden) App.$('#regName').focus();
+    });
+    App.$('#regBtn').addEventListener('click', async function () {
+      const name = (App.$('#regName').value || '').trim();
+      const pass = App.$('#regPass').value || '';
+      if (!name || !pass) { showErr('请输入新用户名和新密码'); return; }
+      this.disabled = true;
+      try {
+        await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name: name, password: pass }) });
+        const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ name: name, password: pass }) });
+        applySession(r.user, r.accounts || []);
+        if (await loadServerData()) finishBoot();
+      } catch (e) {
+        showErr(authErrorMessage(e));
+        this.disabled = false;
       }
     });
   }
-  App.openUserModal = openUserModal;
+  App.showLogin = showLogin;
+
+  /** 会话在操作途中失效：回到登录页并说明原因（只触发一次）。 */
+  App.onAuthLost = function (msg) {
+    if (!S.online || S.authGate) return;
+    S.auth = { user: null, accounts: S.auth.accounts || [] };
+    showLogin(msg || '登录状态已失效，请重新登录');
+  };
+
+  function doLogout() {
+    api('/api/auth/logout', { method: 'POST', body: '{}' }).catch(function () { /* 即使失败也回到登录页 */ });
+    S.auth = { user: null, accounts: [] };
+    S.user = 'player';
+    S.submissions = [];
+    S.templates = {};
+    setGate(true);
+    showLogin('已退出登录');
+  }
+
+  function openChangePasswordModal() {
+    openModal({
+      title: '修改密码',
+      body: '<div class="field"><label>原密码</label><input id="pwOld" class="input" type="password" maxlength="64" autocomplete="current-password"></div>' +
+        '<div class="field"><label>新密码</label><input id="pwNew" class="input" type="password" maxlength="64" autocomplete="new-password"></div>' +
+        '<div class="field"><label>确认新密码</label><input id="pwNew2" class="input" type="password" maxlength="64" autocomplete="new-password"></div>' +
+        '<div class="muted small">修改后其他浏览器/设备上的旧会话会失效，当前会话保持登录。</div>',
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '保存', cls: 'primary', onClick: async function (close) {
+            const oldP = App.$('#pwOld').value;
+            const newP = App.$('#pwNew').value;
+            const again = App.$('#pwNew2').value;
+            if (!oldP) { toast('请输入原密码', 'err'); return; }
+            if (!newP) { toast('请输入新密码', 'err'); return; }
+            if (newP !== again) { toast('两次输入的新密码不一致', 'err'); return; }
+            try {
+              await api('/api/auth/password', { method: 'POST', body: JSON.stringify({ oldPassword: oldP, newPassword: newP }) });
+              close();
+              toast('密码已修改', 'ok');
+            } catch (e) {
+              toast('修改失败：' + authErrorMessage(e), 'err');
+            }
+          }
+        }
+      ],
+      onMount: function () { const el = App.$('#pwOld'); if (el) el.focus(); }
+    });
+  }
+
+  /** 切换账户：用另一个账号的用户名/密码登录，成功后整页重载以清空旧状态。 */
+  function openSwitchModal(presetName) {
+    const accounts = (S.auth.accounts || []).map(function (a) { return a.name; });
+    openModal({
+      title: '切换账户',
+      body: '<div class="field"><label>用户名</label><input id="swName" class="input" maxlength="32" autocomplete="username" value="' + esc(presetName || '') + '" ' +
+        (accounts.length ? 'list="swAccounts"' : '') + '></div>' +
+        (accounts.length ? '<datalist id="swAccounts">' + accounts.map(function (n) { return '<option value="' + esc(n) + '"></option>'; }).join('') + '</datalist>' : '') +
+        '<div class="field"><label>密码</label><input id="swPass" class="input" type="password" maxlength="64" autocomplete="current-password"></div>' +
+        '<div class="muted small">切换后原账号保持登录状态（Cookie 会被新账号覆盖），需要时可直接再切回。</div>',
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '登录', cls: 'primary', onClick: async function (close) {
+            const name = (App.$('#swName').value || '').trim();
+            const pass = App.$('#swPass').value || '';
+            if (!name || !pass) { toast('请输入用户名和密码', 'err'); return; }
+            try {
+              const r = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ name: name, password: pass }) });
+              close();
+              applySession(r.user, r.accounts || []);
+              location.reload();
+            } catch (e) {
+              toast('切换失败：' + authErrorMessage(e), 'err');
+            }
+          }
+        }
+      ],
+      onMount: function () {
+        const el = App.$('#swName');
+        if (el) { el.focus(); el.select(); }
+      }
+    });
+  }
+
+  function openAccountModal() {
+    if (!S.online) { toast('离线单文件版没有账号系统，所有编辑都在本机浏览器中进行', 'err'); return; }
+    if (!S.auth.user) { showLogin(); return; }
+    const u = S.auth.user;
+    const accounts = (S.auth.accounts || []).map(function (a) { return a.name; }).filter(function (n) { return n !== u.name; });
+    openModal({
+      title: '账户',
+      body: '<div class="account-line"><b class="mono">' + esc(u.name) + '</b>' +
+        (u.role === 'admin' ? '<span class="badge exam">管理员</span>' : '<span class="badge free">普通用户</span>') + '</div>' +
+        '<div class="muted small" style="margin-top:4px;">提交、草稿、通知与考试成绩按账号归属（提交记录页可切换查看其他账号）；题库、题单与代码模板全站共享。</div>' +
+        (accounts.length ? '<div class="field" style="margin-top:12px;"><label>本机已有账号</label><div class="actions-row">' +
+          accounts.map(function (n) { return '<button class="btn small" data-switch="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div></div>' : '') +
+        '<div class="actions-row" style="margin-top:14px;">' +
+        '<button class="btn primary" id="switchAccountBtn">切换账户</button>' +
+        '<button class="btn" id="changePassBtn">修改密码</button>' +
+        '<button class="btn danger" id="logoutBtn">退出登录</button></div>',
+      footer: [{ text: '关闭', onClick: function (close) { close(); } }],
+      onMount: function (body) {
+        App.$('#switchAccountBtn').addEventListener('click', function () { openSwitchModal(); });
+        App.$('#changePassBtn').addEventListener('click', function () { openChangePasswordModal(); });
+        App.$('#logoutBtn').addEventListener('click', function () { doLogout(); });
+        App.$$('[data-switch]', body).forEach(function (btn) {
+          btn.addEventListener('click', function () { openSwitchModal(btn.getAttribute('data-switch')); });
+        });
+      }
+    });
+  }
+  App.openAccountModal = openAccountModal;
+  App.openSwitchModal = openSwitchModal;
+  App.openChangePasswordModal = openChangePasswordModal;
+  App.doLogout = doLogout;
 
   function bindChrome() {
     const themeBtn = document.getElementById('themeBtn');
@@ -1053,7 +1273,7 @@
       });
     }
     const chip = document.getElementById('userChip');
-    if (chip) chip.addEventListener('click', openUserModal);
+    if (chip) chip.addEventListener('click', openAccountModal);
     document.addEventListener('click', async function (e) {
       const btn = e.target.closest('[data-copy]');
       if (!btn) return;
@@ -1159,13 +1379,17 @@
     if (open) { renderNotifyPanel(); loadNotifications(); }
   }
 
+  let notifyBound = false;
   function initNotifications() {
     const btn = document.getElementById('notifyBtn');
-    if (btn) btn.addEventListener('click', function (e) { e.stopPropagation(); toggleNotifyPanel(); });
-    document.addEventListener('click', function (e) {
-      const wrap = document.querySelector('.notify-wrap');
-      if (wrap && !wrap.contains(e.target)) toggleNotifyPanel(false);
-    });
+    if (btn && !notifyBound) {
+      btn.addEventListener('click', function (e) { e.stopPropagation(); toggleNotifyPanel(); });
+      document.addEventListener('click', function (e) {
+        const wrap = document.querySelector('.notify-wrap');
+        if (wrap && !wrap.contains(e.target)) toggleNotifyPanel(false);
+      });
+      notifyBound = true;
+    }
     if (S.online) {
       loadNotifications();
       if (notifyState.timer) clearInterval(notifyState.timer);
@@ -1205,6 +1429,13 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
   App.downloadExport = downloadExport;
+
+  /** 题面包（Markdown 题面 + 样例/测试点文件）导出；ids 为空表示整库。 */
+  async function downloadStatements(ids, filename) {
+    if (!S.online) throw new Error('离线单文件版不支持导出');
+    return downloadExport('/api/problems/statements', { ids: ids || [] }, filename || 'ojq-statements.zip');
+  }
+  App.downloadStatements = downloadStatements;
 
   async function rejudgeSubmission(sid) {
     if (!S.online) throw new Error('离线单文件版不支持重判');
@@ -1323,6 +1554,34 @@
   }
   App.fileToBase64 = fileToBase64;
 
+  let routeBound = false;
+
+  /** 登录成功后拉取服务端数据；会话失效时回到登录页。返回是否成功。 */
+  async function loadServerData() {
+    try {
+      await ensureData(true);
+      return true;
+    } catch (e) {
+      if (e && e.status === 401) { showLogin('登录已过期，请重新登录'); return false; }
+      console.error(e);
+      toast('加载服务器数据失败：' + e.message, 'err');
+      return false;
+    }
+  }
+
+  /** 数据就绪后绑定路由并进入首屏；重复登录/切换账户时复用。 */
+  function finishBoot() {
+    setGate(false);
+    S.loaded = true;
+    initNotifications();
+    if (!routeBound) {
+      window.addEventListener('hashchange', onRoute);
+      routeBound = true;
+    }
+    if (!location.hash || location.hash === '#/') location.hash = '#/problems';
+    else onRoute();
+  }
+
   async function boot() {
     applyTheme();
     updateUserChip();
@@ -1344,22 +1603,17 @@
       if (badge) badge.hidden = false;
       loadLocalData();
       S.env = S.env || offlineEnv();
-    } else {
-      try { await ensureData(true); }
-      catch (e) {
-        console.error(e);
-        toast('加载服务器数据失败：' + e.message, 'err');
-        S.online = false;
-        if (badge) badge.hidden = false;
-        loadLocalData();
-        S.env = S.env || offlineEnv();
-      }
+      finishBoot();
+      return;
     }
-    S.loaded = true;
-    initNotifications();
-    window.addEventListener('hashchange', onRoute);
-    if (!location.hash) location.hash = '#/problems';
-    else onRoute();
+    let me = null;
+    try { me = await api('/api/auth/me'); } catch (e) { me = null; }
+    if (!me || !me.user) {
+      showLogin();
+      return;
+    }
+    applySession(me.user, me.accounts || []);
+    if (await loadServerData()) finishBoot();
   }
 
   document.addEventListener('DOMContentLoaded', boot);

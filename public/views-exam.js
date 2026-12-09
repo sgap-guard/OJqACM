@@ -397,6 +397,8 @@
       '<span class="spacer"></span>' +
       (isExam ? '<button class="btn" id="virtualBtn">虚拟参赛</button>' : '') +
       (isExam ? '<button class="btn" id="exportExamBtn">导出答卷 JSON</button>' : '') +
+      '<button class="btn ghost" id="listPdfBtn">导出题面 PDF</button>' +
+      '<button class="btn ghost" id="listStatementsBtn">导出题面包</button>' +
       '<button class="btn" id="editListBtn">编辑题单</button>' +
       '<button class="btn danger" id="delListBtn">删除</button></div>' +
       banner +
@@ -433,6 +435,22 @@
     } else {
       App.bindProblemsTable(App.$('#tabProblems'));
     }
+
+    App.$('#listPdfBtn').addEventListener('click', function () {
+      if (!problems.length) { App.toast('题单里还没有题目', 'err'); return; }
+      App.printProblems(problems, { title: '题单 · ' + list.name });
+    });
+    App.$('#listStatementsBtn').addEventListener('click', async function () {
+      if (!S.online) { App.toast('离线单文件版不支持导出', 'err'); return; }
+      if (!problems.length) { App.toast('题单里还没有题目', 'err'); return; }
+      this.disabled = true;
+      try {
+        await App.downloadStatements(problems.map(function (p) { return p.id; }),
+          'ojq-statements-' + list.id + '.zip');
+        App.toast('已开始下载题面包（含样例与测试点）', 'ok');
+      } catch (e) { App.toast('导出失败：' + e.message, 'err'); }
+      finally { this.disabled = false; }
+    });
 
     App.$$('.tabbar .tab').forEach(function (tab) {
       tab.addEventListener('click', function () {
