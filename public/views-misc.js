@@ -131,18 +131,19 @@
     sb = sb || {};
     if (!S.online) {
       return '<div class="settings-card"><div class="settings-title">判题执行方式</div>' +
-        '<div class="notice-box">离线单文件版不能编译 / 判题。完整版在 Windows 上固定本机进程判题，Linux 上安装 isolate 后启用沙箱。</div></div>';
+        '<div class="notice-box">离线单文件版不能编译 / 判题。完整版在 Windows 上固定本机进程判题；Debian / Ubuntu 安装 isolate 后启用沙箱，其他 Linux 发行版使用本机进程。</div></div>';
     }
     const iso = sb.isolate || {};
     const isWin = sb.platform === 'win32';
     const isIso = sb.backend === 'isolate';
+    const canInstall = !isWin && iso.debianFamily !== false;
     const desc = isIso
       ? '编译与运行都在 isolate 沙箱内：无网络、只读系统目录、看不到本机文件与 data 目录，超时 / 内存 / 进程数由沙箱强制限制'
       : '在服务所在机器上直接编译并运行，无文件系统 / 网络隔离，只受超时、内存与输出上限约束';
     let html = '<div class="settings-card"><div class="settings-title">判题执行方式</div>' +
       '<div class="env-item"><div class="name">当前后端</div><div class="ver"><b>' + esc(isIso ? 'isolate 沙箱' : '本机进程') + '</b>（' + esc(desc) + '）</div></div>';
     if (isWin) {
-      html += '<div class="muted small" style="margin-top:8px;">Windows 上不启用 isolate，判题固定使用本机进程；Linux 端安装 isolate 后会自动启用沙箱。</div>';
+      html += '<div class="muted small" style="margin-top:8px;">Windows 上不启用 isolate，判题固定使用本机进程；Debian / Ubuntu 安装 isolate 后会自动启用沙箱，其他 Linux 发行版使用本机进程。</div>';
       html += '</div>';
       return html;
     }
@@ -151,9 +152,13 @@
       (iso.cgMode ? ' · cg-keeper ' + esc(iso.cgKeeper || '未知') : '') + '</div></div>';
     if (!iso.available && iso.reason) {
       html += '<div class="notice-box">' + esc(iso.reason) + '</div>';
-      html += '<div class="muted small" style="margin-top:6px;">一键修复（在项目目录执行，需要管理员权限）：' +
-        '<span class="mono">sudo bash tools/isolate-setup.sh</span>；它会把当前用户加入 <span class="mono">isolate</span> 组并设置 ACL，无需重新登录。</div>' +
-        '<div class="actions-row"><button class="btn small" id="copyIsoFixBtn">复制修复命令</button></div>';
+      if (canInstall) {
+        html += '<div class="muted small" style="margin-top:6px;">一键修复（在项目目录执行，需要管理员权限）：' +
+          '<span class="mono">sudo bash tools/isolate-setup.sh</span>；它会把当前用户加入 <span class="mono">isolate</span> 组并设置 ACL，无需重新登录。</div>' +
+          '<div class="actions-row"><button class="btn small" id="copyIsoFixBtn">复制修复命令</button></div>';
+      } else {
+        html += '<div class="muted small" style="margin-top:6px;">本项目 Linux 沙箱仅支持 Debian / Ubuntu 系；当前发行版请直接使用本机进程判题，无需安装 isolate。</div>';
+      }
     }
     const modes = [
       ['auto', '自动：有 isolate 就用沙箱，否则本机进程'],
@@ -165,7 +170,9 @@
         return '<option value="' + m[0] + '"' + ((sb.mode || 'auto') === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>';
       }).join('') + '</select></div></div>' +
       '<div class="actions-row"><button class="btn small" id="sandboxRefreshBtn"' + (S.online ? '' : ' disabled') + '>重新检测 isolate</button>' +
-      '<span class="small muted">Linux 一键安装：<span class="mono">sudo bash tools/isolate-setup.sh</span></span></div>' +
+      '<span class="small muted">' + (canInstall
+        ? 'Debian / Ubuntu 一键安装：<span class="mono">sudo bash tools/isolate-setup.sh</span>'
+        : 'Linux 沙箱仅支持 Debian / Ubuntu') + '</span></div>' +
       '</div>';
     return html;
   }

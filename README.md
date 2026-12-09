@@ -12,6 +12,26 @@
 
 ---
 
+## 名字的含义
+
+**OJqACM** 可以拆成 `OJ` + `q` + `ACM`：
+
+- **OJ**：Online Judge，在线判题系统；
+- **ACM**：ACM 程序设计竞赛（现 ICPC 的旧称 / 俗称），项目里的 ACM 罚时、首次 AC 气球和彩带都来自这套赛制；
+- **q**：刷题卡住时下意识敲出来的那个字符，也代表 **quick**（快速验证想法）、**quest**（把题当成一次探索）、**question**（不断追问为什么）、**quiet**（安静地坐下来把题做完）。
+
+`q` 放在正中间，是因为它属于每一个做题的人：**题单得自己加入**。项目只提供题库、题单、判题与统计这些工具，不会替你决定练什么；把题目加进题单，`q` 才会从“卡住”变成“敲下去”。
+
+---
+
+## 项目性质与维护说明（AI 生成）
+
+本项目由 AI 生成：代码、文档、题面模板、测试脚本与界面文案均在 AI 辅助下完成。维护者的工作是提供测试环境与测试反馈，并帮助确定 AI 的开发方向，而不是逐行手写全部实现。
+
+因此，除本 README 已说明的功能、限制、许可与实测结果外，本项目不构成任何其他问题、承诺或保证。判题会编译并执行提交的代码，使用前请按第 12 章的安全说明自行审查、测试并承担相应风险。
+
+---
+
 ## 1. 功能一览
 
 - **题库**：紧凑表格展示 题目 / C / C++ / Python / Java / 运行时间 / 内存 / 最后一次提交时间 / 提交代码；按来源、标签/知识点、完成状态、关键词筛选。
@@ -26,7 +46,7 @@
 - **题面分发导出**：整套题单/题库可导出为 **完整 A4 PDF**（浏览器打印另存），或导出 **题面包 zip**（Markdown 题面 + 样例 + 测试点文件），详见 6.4 与 6.8。
 - **重判（Rejudge）**：单条或按当前筛选批量重判，复用当前题目的测试点、分值与特殊评判配置，详见 6.5。
 - **通知中心**：判题完成、重判、导入结果等事件进入站内通知，含未读计数、一键已读与公告，详见 6.6。
-- **判题执行**：**Linux 上默认启用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows 固定本机进程判题**，不启用 isolate。isolate 不可用时自动回退本机进程，设置页可切换 auto / isolate / local，详见 5.3 与第 12 节。
+- **判题执行**：**Debian / Ubuntu 上默认启用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows 与其他 Linux 发行版固定本机进程判题**，不启用 isolate。isolate 不可用时自动回退本机进程，设置页可切换 auto / isolate / local，详见 5.3 与第 12 节。
 - **比赛增强**：WebSocket 实时榜单（提交后排行榜无需手动刷新）、澄清（提问 / 回答 / 公告）、虚拟参赛（从当前时刻重新计时并标注「虚拟」）、气球统计（ACM 首次 AC 每题的彩色气球），详见 6.7。
 - **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（单题或整套题单，浏览器打印生成 A4 题面），详见 6.8。
 - **题单 / 考试**：自由练习或模拟考试；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON。
@@ -53,7 +73,7 @@ D:\OJqACM
 ├─ LICENSE                 # GNU GPL v3 全文（本项目许可证，未改写条款）
 ├─ third-party.md          # 第三方组件与版权清单（运行时依赖 / 未使用的库 / 版权归属）
 ├─ tools/
-│  └─ isolate-setup.sh     # Linux 一次性安装 isolate 沙箱（需 root，见 12.3）
+│  └─ isolate-setup.sh     # Debian / Ubuntu 一次性安装 isolate 沙箱（需 root，见 12.3）
 ├─ public/
 │  ├─ index.html
 │  ├─ style.css
@@ -96,7 +116,7 @@ D:\OJqACM
 - 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
-  - **Linux**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 jammy / noble 两套源，用 `bash tools/isolate-setup.sh`（普通用户运行会自动 sudo 提权）一键完成安装、权限授权与验签；也可以按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。装好后判题自动进沙箱；未安装或探测失败时自动回退本机进程，功能不受影响。
+  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题自动进沙箱，未安装或探测失败时也回退本机进程。
 
 
 ### 3.2 启动服务
@@ -236,7 +256,7 @@ YY DDD L NNNNNN
 
 判题有两种执行后端，隔离强度不同；实际使用哪个可在「设置 → 判题执行方式」查看与切换。
 
-#### A. isolate 沙箱（Linux 默认，推荐）
+#### A. isolate 沙箱（Debian / Ubuntu 默认，推荐）
 
 - **编译与运行都在沙箱内**：每次判题开两个 box（一个编译、一个运行），先 `isolate --init` 建 box，再把源码 / 输入写进 box，用 `isolate --run` 执行，最后清理 box。
 - **隔离效果**：独立 mount / PID / IPC / network namespace；根目录是临时 tmpfs，只读挂载 `/usr`、`/bin`、`/lib`、`/lib64`，`/tmp` 与 `/box` 可写；因此**看不到**本机的 `data/`、代码目录与家目录，**无法联网**，以映射的普通 UID（非 root）运行。
@@ -245,7 +265,7 @@ YY DDD L NNNNNN
 - **计时口径**：用时取沙箱报告的 CPU 时间（`time`），与题目时限同口径；不再需要 Windows 那种「首次执行预热」补偿。
 - 依赖 `isolate-cg-keeper` 提供可写的 cgroup 树；它未运行时自动退回 rlimit 模式（内存用 `--mem` 限制、判定额外汇总 `max-rss`），隔离效果不变，只是内存限额精度略低。
 
-#### B. 本机进程（Windows 固定；Linux 作为回退）
+#### B. 本机进程（Windows 固定；其他 Linux 与未装 isolate 的 Debian / Ubuntu 回退）
 
 - 每个测试点独立子进程运行，题目时间限制按语言倍率换算（C/C++ 1×、Python 3×、Java 2×）；到硬上限即终止进程树并判 TLE。
 - 内存：C/C++/Python 通过轮询采样 RSS 监控，超过题目限制（Python 放宽 96 MB）即判 MLE；Java 用 `-Xmx` 限制堆并设置 `-Xss64m`。
@@ -511,8 +531,9 @@ data/
 
 | 平台 | 判题后端 | 隔离效果 |
 | --- | --- | --- |
-| Linux（已装 isolate） | isolate 沙箱 | 无网络、只读系统目录、看不到本机文件、非 root 运行、CPU / 内存 / 进程数硬限制 |
-| Linux（未装 isolate） | 本机进程 | 只有超时、内存、输出大小与进程树终止限制，**无**文件系统 / 网络隔离 |
+| Linux（Debian / Ubuntu，已装 isolate） | isolate 沙箱 | 无网络、只读系统目录、看不到本机文件、非 root 运行、CPU / 内存 / 进程数硬限制 |
+| Linux（Debian / Ubuntu，未装 isolate） | 本机进程 | 只有超时、内存、输出大小与进程树终止限制，**无**文件系统 / 网络隔离 |
+| 其他 Linux（Fedora / Arch / RHEL 等） | 本机进程（固定） | 同上；本项目不提供这些发行版的 isolate 安装路径 |
 | Windows | 本机进程（固定） | 同上，**不启用 isolate** |
 
 ### 12.1 isolate 启用后的隔离效果
@@ -529,9 +550,11 @@ data/
 - 服务固定只监听 `127.0.0.1`，请勿改动该限制或将端口映射到公网（isolate 不改变这一点）；
 - 定期备份 `data/`，Cookie 文件按密码级敏感信息对待。
 
-### 12.3 安装 isolate（Linux）
+### 12.3 安装 isolate（仅 Debian / Ubuntu）
 
-isolate 官方 Debian 仓库（<http://www.ucw.cz/isolate/debian/>）提供 Ubuntu 22.04（jammy）与 24.04（noble）两套源，安装后由 apt 管理升级。以下四步以 Ubuntu 22.04 为例；24.04 把 `jammy` 换成 `noble`。
+**支持范围**：本项目 Linux 沙箱只面向 Debian / Ubuntu 系（apt 与 Debian 包布局）。Fedora 的 dnf 源没有 IOI isolate——仓库里能搜到的 `isolate` / `rubygem-isolate` 是无关的 RubyGems 沙箱，所以不提供 Fedora、Arch、RHEL 等发行版的安装路径；这些系统请直接使用本机进程判题，判题不会中断，只是没有文件系统 / 网络隔离。下面的 apt 源安装只适用于 Debian / Ubuntu。
+
+isolate 官方 Debian 仓库（<http://www.ucw.cz/isolate/debian/>）提供 Ubuntu 22.04（jammy）、24.04（noble）、26.04（resolute）与 Debian 12（bookworm）、13（trixie）五套源，安装后由 apt 管理升级。脚本会在 Debian / Ubuntu 系内自动识别当前系统；手动安装时按下面的对照表把 `Suites` 换成对应套件（如 26.04 → `resolute-isolate`、Debian 12 → `bookworm-isolate`）。
 
 ```bash
 # 1. 装依赖（先装 ca-certificates，HTTPS 下载签名 key 需要它；acl 用于第 5 步授权）
@@ -544,7 +567,7 @@ sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://www.ucw.cz/isolate/debian/signing-key.asc | sudo tee /etc/apt/keyrings/isolate.asc >/dev/null
 sudo chmod a+r /etc/apt/keyrings/isolate.asc
 
-# 3. 添加源（Ubuntu 22.04 用 jammy-isolate；24.04 用 noble-isolate）
+# 3. 添加源（22.04 jammy / 24.04 noble / 26.04 resolute；Debian 12 bookworm / 13 trixie）
 echo "Types: deb
 URIs: http://www.ucw.cz/isolate/debian/
 Suites: jammy-isolate
@@ -569,7 +592,7 @@ sudo usermod -aG isolate "$USER"
 - 上面的第 5 步在**普通用户 shell** 里执行时 `$USER` 就是你的用户名；如果已经 `sudo su` 进 root shell，请把 `$USER` 换成实际用户名（例如 `liujialin`）。
 - **验证**：普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`；`ls -l /usr/bin/isolate` 应看到 `-rwsr-xr--` 与 `root isolate`。
 
-也可以让脚本完成同样的五步（自动识别 jammy / noble、自动 sudo 提权）：
+也可以让脚本完成同样的五步（仅在 Debian / Ubuntu 系内自动识别源套件、自动 sudo 提权）：
 
 ```bash
 cd /path/to/OJqACM
@@ -580,17 +603,63 @@ bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部�
 - 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。
 - 没有 sudo 权限的账户请让管理员用 root 执行；脚本会用 `SUDO_USER` / `logname` 判断要授权的用户，也可以用 `OJ_USER=<用户名>` 指定。
 
+先自测当前机器（不需要 root，也不改动系统）：
+
+```bash
+bash tools/isolate-setup.sh --detect
+```
+
+输出示例（Ubuntu 26.04）：
+
+```
+系统      : Ubuntu 26.04.1 LTS（id=ubuntu, version=26.04, codename=resolute）
+源套件    : resolute-isolate（发行版代号 resolute）
+仓库检查  : dists/resolute-isolate/Release 存在
+isolate   : /usr/bin/isolate（4754 root:isolate）
+普通用户  : 不可执行（需 setuid / isolate 组或 ACL；安装脚本会修复授权）
+```
+
+非 Debian / Ubuntu 系统会直接说明不在支持范围，不会尝试选套件或安装。例如 Fedora：
+
+```
+系统      : Fedora Linux 44（id=fedora, version=44, codename=?）
+支持范围  : 仅 Debian / Ubuntu 系（apt 源）
+当前系统  : Fedora Linux 44 不在支持范围，判题请用本机进程（无需 isolate）
+isolate   : 未安装
+```
+
+**发行版与源套件对照表**
+
+| 发行版 | 版本 / 代号 | 源套件 |
+| --- | --- | --- |
+| Ubuntu | 22.04 jammy | `jammy-isolate` |
+| Ubuntu | 24.04 noble | `noble-isolate` |
+| Ubuntu | 26.04 resolute | `resolute-isolate` |
+| Debian | 12 bookworm | `bookworm-isolate` |
+| Debian | 13 trixie | `trixie-isolate` |
+
+> Fedora / Arch / RHEL 等不在表内：它们没有本项目支持的 isolate 安装路径，判题使用本机进程。
+
+检测顺序：
+
+1. 先确认是 Debian / Ubuntu 系；Fedora / Arch / RHEL 等直接提示“不在支持范围”，不尝试选套件，也不会执行 `apt`；
+2. `/etc/os-release` 的 `UBUNTU_CODENAME` / `VERSION_CODENAME` 命中已知代号 → 直接映射；
+3. 未知代号 → 请求仓库 `dists/<代号>-isolate/Release`，存在就用；
+4. 再按 `ID` + `VERSION_ID` 精确匹配；
+5. 同一发行版家族没有专用套件 → 选不高于当前版本的最新 LTS（如 Ubuntu 25.10 → `noble-isolate`），并给出提示；
+6. 仍无法确定 → 中止并提示 `ISOLATE_SUITE=<套件>`，不会盲装 `jammy-isolate`。
+
 脚本做的事：
 
-0. 非 root 时通过 `sudo` 重新执行自身（显式传递 `OJ_USER` / `ISOLATE_SUITE`）；
+0. 先判断是否 Debian / Ubuntu 系：不是就在提权前停止并提示使用本机进程（不执行 `sudo`、不写 apt 源）；是则非 root 时通过 `sudo` 重新执行自身（显式传递 `OJ_USER` / `ISOLATE_SUITE`）；单独运行 `--detect` 时不提权、不安装，只输出检测结果；
 1. **先安装 `ca-certificates`**，再安装 `curl` / `acl`，导入签名 key 到 `/etc/apt/keyrings/isolate.asc`；
-2. 按 `/etc/os-release` 的代号选择源套件：`jammy` → `jammy-isolate`，`noble` → `noble-isolate`；其他代号默认按 `jammy-isolate` 尝试，可用 `ISOLATE_SUITE=noble-isolate` 手动指定；
+2. 读取 `/etc/os-release` 自动选择源套件：已知代号（jammy / noble / resolute / bookworm / trixie）直接映射；未知代号探测仓库同名套件；再按发行版与版本号精确匹配；同一家族没有专用套件时选不高于当前版本的最新 LTS；仍无法确定就停止并提示 `ISOLATE_SUITE`，不再盲装 `jammy-isolate`；
 3. 写入 `/etc/apt/sources.list.d/isolate.sources` 并执行 `apt update && apt install isolate`；
 4. **授权普通用户**：检查并恢复 `4754 root:isolate`（setuid root）；`usermod -aG isolate` 长期授权 + `setfacl -m u:<用户>:r-x` 立即授权；检测文件系统是否 `nosuid`；
 5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧源码安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
 6. 以运行 OJ 服务的普通用户身份验签：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
 
-- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认取 `sudo` 调用者）。
+- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认取 `sudo` 调用者）。想先确认系统识别与套件匹配，运行 `bash tools/isolate-setup.sh --detect`。
 - 官方仓库以 amd64 为主；其他架构若 `apt install` 找不到包，请改用本机进程判题或自行编译 isolate。
 
 安装后重启服务（`./start-local.sh`），启动横幅显示 `判题隔离 : isolate 沙箱已启用 · isolate 2.7（cgroup 限额）`；服务一直在运行时点设置页「重新检测 isolate」即可，无需重启。
@@ -609,6 +678,7 @@ bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部�
   然后用 `ls -l /usr/bin/isolate` 确认是 `-rwsr-xr-- 1 root isolate`（4754）。若 `s` 位丢失（显示 `-rwxr-xr--`），执行 `sudo chown root:isolate /usr/bin/isolate && sudo chmod 4754 /usr/bin/isolate`。`/usr` 若以 `nosuid` 挂载，setuid 会失效，需要调整挂载选项或改用本机进程判题。
 - **卸载**：`sudo apt purge isolate`，并删除 `/etc/apt/sources.list.d/isolate.sources` 与 `/etc/apt/keyrings/isolate.asc`；服务会自动回退本机进程。
 - **Windows 不启用 isolate**：需要 Windows 原生隔离请自行使用虚拟机或容器方案，本项目不做跨平台封装。
+- **其他 Linux 发行版不启用 isolate**：Fedora / Arch / RHEL 等没有支持路径，判题固定本机进程；不要套用上面的 Debian / Ubuntu apt 命令，脚本也会在提权前拒绝。
 
 ---
 
@@ -636,7 +706,10 @@ A：在登录页注册新账号，或点右上角用户名 →「切换账户」
 A：本机进程后端通过轮询采样内存（Windows 用 `tasklist`，Linux 读 `/proc/<pid>/status`），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 `max-rss`，即使程序极短也有值。
 
 **Q：设置页显示「isolate 不可用」怎么办？**
-A：Linux 上按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则先确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「权限问题」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用属正常。未装 isolate 时判题仍可用，只是回退本机进程。
+A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 `bash tools/isolate-setup.sh --detect` 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「权限问题」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用也属正常。未装 isolate 时判题仍可用，只是回退本机进程。
+
+**Q：Debian / Ubuntu 该用哪个 isolate 源套件？**
+A：运行 `bash tools/isolate-setup.sh --detect`，它会读取 `/etc/os-release`，按“已知代号 → 仓库同名套件 → 版本号 → 就近 LTS”的顺序给出建议，并检查仓库里是否存在该套件。正式安装时脚本走同一套检测逻辑；仍不确定可用 `ISOLATE_SUITE=<套件>` 覆盖（例如 `ISOLATE_SUITE=noble-isolate`）。非 Debian / Ubuntu 系统不需要选套件，判题直接使用本机进程。
 
 **Q：isolate 下提示「编译器不在沙箱可见路径内」？**
 A：沙箱只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，如果在设置里把 gcc / python 指到了家目录或 `/opt` 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 `/usr/bin/g++`、`/usr/bin/python3`）后点「重新检测」，或把后端切回 `local`。
@@ -711,12 +784,12 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 | 组件 | 作用 | 许可证 | 是否随本项目分发 |
 | --- | --- | --- | --- |
 | Node.js ≥ 18（实测 22.22） | 运行服务与判题调度 | MIT | 否，系统安装 |
-| isolate 2.x（实测 2.7） | Linux 判题沙箱，独立进程调用 | GPL-2.0-or-later | 否，官方 apt 源安装（见 12.3） |
+| isolate 2.x（实测 2.7） | Linux 判题沙箱，独立进程调用 | GPL-2.0-or-later | 否，官方 apt 源安装（仅 Debian / Ubuntu，见 12.3） |
 | GCC / G++（实测 12.3） | 编译 C / C++ 提交 | GPL-3.0-or-later + GCC Runtime Exception | 否，系统安装 |
 | Python 3（实测 3.13） | 解释执行 Python 提交 | PSF-2.0 | 否，系统安装 |
 | OpenJDK（实测 17） | 编译并运行 Java 提交 | GPL-2.0-or-later + Classpath Exception | 否，系统安装 |
 | systemd（实测 255） | 仅 Linux：cgroup 限额（isolate cg-keeper） | LGPL-2.1-or-later | 否，系统包 |
-| 系统工具（bash / coreutils / curl / tar / make / apt） | `tools/isolate-setup.sh` 安装沙箱时调用 | 各自许可证 | 否，系统 |
+| 系统工具（bash / coreutils / curl / tar / make / apt） | `tools/isolate-setup.sh` 在 Debian / Ubuntu 上安装沙箱时调用 | 各自许可证 | 否，系统 |
 
 说明：
 

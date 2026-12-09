@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
-# OJqACM · Linux 判题沙箱（isolate）安装脚本
+# OJqACM · Linux（Debian / Ubuntu）判题沙箱（isolate）安装脚本
+#
+# 支持范围：仅 Debian / Ubuntu 系（apt 与 Debian 包布局）。Fedora、Arch、RHEL 等
+# 其他发行版没有本项目支持的 isolate 安装路径，判题使用本机进程；脚本会明确拒绝。
 #
 # 用法：
 #   bash tools/isolate-setup.sh                    # 普通用户运行，脚本自动通过 sudo 提权
+#   bash tools/isolate-setup.sh --detect           # 只检测发行版 / 源套件 / isolate 状态，不安装
 #   sudo bash tools/isolate-setup.sh               # 已经是 root 也可以
 #   sudo OJ_USER=alice bash tools/isolate-setup.sh # 指定要验签的普通用户（默认取 sudo 调用者）
 #   sudo ISOLATE_SUITE=noble-isolate bash tools/isolate-setup.sh  # 手动指定 apt 源套件
@@ -12,8 +16,9 @@
 #   0. 非 root 时自动通过 sudo 重新执行（保留 OJ_USER / ISOLATE_SUITE）
 #   1. 先安装 ca-certificates，再安装 curl / acl
 #   2. 导入签名 key 到 /etc/apt/keyrings/isolate.asc
-#   3. 按发行版代号写入 /etc/apt/sources.list.d/isolate.sources
-#      Ubuntu 22.04 → jammy-isolate；Ubuntu 24.04 → noble-isolate
+#   3. 自动检测发行版（/etc/os-release）并写入 /etc/apt/sources.list.d/isolate.sources
+#      已知：Ubuntu 22.04 jammy / 24.04 noble / 26.04 resolute；
+#            Debian 12 bookworm / 13 trixie；其他代号探测仓库同名套件，缺失时按版本就近兜底
 #   4. apt update && apt install isolate
 #   5. 授权普通用户执行 isolate：加入 isolate 组（长期）+ setfacl（立即生效），
 #      并确保 isolate 保持包默认的 4754 root:isolate（setuid root）
@@ -34,6 +39,211 @@ log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m[提示] %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31m[失败] %s\033[0m\n' "$*" >&2; exit 1; }
 
+# ---------- 发行版自动检测 ----------
+# 官方仓库的套件按发行版代号命名（jammy-isolate / noble-isolate / ...）。
+# 先读 /etc/os-release，按已知代号映射；未知代号探测仓库是否存在同名套件；
+# 再按发行版版本号精确匹配；最后在同一发行版家族里选“不高于当前版本的最新 LTS”兜底。
+OS_RELEASE_FILE="${OJ_OS_RELEASE:-/etc/os-release}"
+OS_ID=""; OS_LIKE=""; OS_VERSION=""; OS_CODENAME=""; OS_PRETTY=""
+SUITE_KNOWN="jammy noble resolute bookworm trixie"
+SUITE_TABLE="ubuntu:22.04:jammy-isolate ubuntu:24.04:noble-isolate ubuntu:26.04:resolute-isolate debian:12:bookworm-isolate debian:13:trixie-isolate"
+
+read_os_release() {
+  OS_ID=""; OS_LIKE=""; OS_VERSION=""; OS_CODENAME=""; OS_PRETTY=""
+  [ -r "$OS_RELEASE_FILE" ] || return 0
+  local line key val ubuntu_cn=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      ''|'#'*) continue ;;
+      *=*) ;;
+      *) continue ;;
+    esac
+    key="${line%%=*}"
+    val="${line#*=}"
+    val="${val%\"}"; val="${val#\"}"
+    val="${val%\'}"; val="${val#\'}"
+    case "$key" in
+      ID) OS_ID="$val" ;;
+      ID_LIKE) OS_LIKE="$val" ;;
+      VERSION_ID) OS_VERSION="$val" ;;
+      VERSION_CODENAME) OS_CODENAME="$val" ;;
+      UBUNTU_CODENAME) ubuntu_cn="$val" ;;
+      PRETTY_NAME) OS_PRETTY="$val" ;;
+    esac
+  done < "$OS_RELEASE_FILE"
+  [ -n "$ubuntu_cn" ] && OS_CODENAME="$ubuntu_cn"
+  return 0
+}
+
+# 本项目 Linux 沙箱只面向 Debian / Ubuntu 系：isolate 官方只提供 Debian 包与 apt 仓库，
+# Debian 包的 4754 root:isolate、/etc/isolate 与 /etc/subuid 布局也都依赖 dpkg/apt。
+# Fedora 的 dnf 源没有 IOI isolate（只有无关的 rubygem-isolate），因此不做 Fedora 安装路径。
+is_debian_family() {
+  case "$OS_ID" in
+    debian|ubuntu) return 0 ;;
+  esac
+  case " $OS_LIKE " in
+    *" debian "*|*" ubuntu "*) return 0 ;;
+  esac
+  return 1
+}
+
+suite_known() {
+  case " $SUITE_KNOWN " in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
+
+suite_exists() {
+  local suite="$1"
+  command -v curl >/dev/null 2>&1 || return 2
+  if curl -fs --max-time 10 -o /dev/null "${REPO_URI}dists/${suite}/Release"; then
+    return 0
+  fi
+  return 1
+}
+
+pick_closest_suite() {
+  local base="$1" ver="$2" item b rest v s best="" best_ver=""
+  command -v dpkg >/dev/null 2>&1 || return 0
+  for item in $SUITE_TABLE; do
+    b="${item%%:*}"; rest="${item#*:}"; v="${rest%%:*}"; s="${rest##*:}"
+    [ "$b" = "$base" ] || continue
+    if dpkg --compare-versions "$v" le "$ver" 2>/dev/null; then
+      if [ -z "$best_ver" ] || dpkg --compare-versions "$v" gt "$best_ver" 2>/dev/null; then
+        best="$s"; best_ver="$v"
+      fi
+    fi
+  done
+  printf '%s' "$best"
+}
+
+detect_suite() {
+  SUITE=""; SUITE_REASON=""
+  if [ -n "${ISOLATE_SUITE:-}" ]; then
+    SUITE="$ISOLATE_SUITE"; SUITE_REASON="手动指定 ISOLATE_SUITE"; return 0
+  fi
+  local cn="$OS_CODENAME"
+  if [ -n "$cn" ]; then
+    if suite_known "$cn"; then
+      SUITE="${cn}-isolate"; SUITE_REASON="发行版代号 ${cn}"; return 0
+    fi
+    local rc
+    if suite_exists "${cn}-isolate"; then rc=0; else rc=$?; fi
+    if [ "$rc" -eq 0 ]; then
+      SUITE="${cn}-isolate"; SUITE_REASON="仓库中存在 ${cn}-isolate"; return 0
+    fi
+  fi
+  local base_id=""
+  case "$OS_ID" in ubuntu|debian) base_id="$OS_ID" ;; esac
+  if [ -z "$base_id" ]; then
+    case " $OS_LIKE " in
+      *" ubuntu "*) base_id="ubuntu" ;;
+      *" debian "*) base_id="debian" ;;
+    esac
+  fi
+  if [ -n "$base_id" ] && [ -n "$OS_VERSION" ]; then
+    local item b rest v s
+    for item in $SUITE_TABLE; do
+      b="${item%%:*}"; rest="${item#*:}"; v="${rest%%:*}"; s="${rest##*:}"
+      [ "$b" = "$base_id" ] || continue
+      case "$OS_VERSION" in
+        "$v"|"$v".*) SUITE="$s"; SUITE_REASON="按 ${base_id} ${OS_VERSION} 版本匹配"; return 0 ;;
+      esac
+    done
+    local near=""
+    near="$(pick_closest_suite "$base_id" "$OS_VERSION")"
+    if [ -n "$near" ]; then
+      SUITE="$near"; SUITE_REASON="无 ${OS_VERSION} 专用套件，按版本就近选择较低 LTS"; return 0
+    fi
+  fi
+  return 1
+}
+
+print_isolate_status() {
+  local bin=""
+  for p in /usr/bin/isolate /usr/local/bin/isolate /usr/local/sbin/isolate; do
+    if [ -e "$p" ]; then bin="$p"; break; fi
+  done
+  [ -n "$bin" ] || bin="$(command -v isolate 2>/dev/null || true)"
+  if [ -n "$bin" ]; then
+    printf 'isolate   : %s（%s）\n' "$bin" "$(stat -c '%a %U:%G' "$bin" 2>/dev/null || echo '权限未知')"
+    local vout=""
+    if vout="$("$bin" --version 2>&1)"; then
+      printf '普通用户  : 可执行（%s）\n' "${vout%%$'\n'*}"
+    else
+      printf '普通用户  : 不可执行（需 setuid / isolate 组或 ACL；安装脚本会修复授权）\n'
+    fi
+  else
+    printf 'isolate   : 未安装\n'
+  fi
+}
+
+print_detect() {
+  printf '系统      : %s\n' "${OS_PRETTY:-未知}（id=${OS_ID:-?}, version=${OS_VERSION:-?}, codename=${OS_CODENAME:-?}）"
+  if ! is_debian_family; then
+    printf '支持范围  : 仅 Debian / Ubuntu 系（apt 源）\n'
+    printf '当前系统  : %s 不在支持范围，判题请用本机进程（无需 isolate）\n' "${OS_PRETTY:-${OS_ID:-未知系统}}"
+    print_isolate_status
+    return 0
+  fi
+  if detect_suite; then
+    printf '源套件    : %s（%s）\n' "$SUITE" "$SUITE_REASON"
+    local rc=0
+    if suite_exists "$SUITE"; then rc=0; else rc=$?; fi
+    case "$rc" in
+      0) printf '仓库检查  : dists/%s/Release 存在\n' "$SUITE" ;;
+      1) printf '仓库检查  : dists/%s/Release 不存在（请确认套件名）\n' "$SUITE" ;;
+      *) printf '仓库检查  : 跳过（未安装 curl）\n' ;;
+    esac
+  else
+    printf '源套件    : 未匹配（已知：%s）\n' "$SUITE_KNOWN"
+    printf '处理建议  : ISOLATE_SUITE=<套件> 手动指定，例如 ISOLATE_SUITE=noble-isolate\n'
+  fi
+  print_isolate_status
+  printf '提示      : 正式安装 / 修复权限运行 bash tools/isolate-setup.sh\n'
+}
+
+usage() {
+  cat <<'EOF'
+用法: bash tools/isolate-setup.sh [--detect]
+
+  --detect       只检测系统、源套件与 isolate 状态，不安装、不需要 root
+  -h, --help     显示本帮助
+
+支持范围:
+  仅 Debian / Ubuntu 系（apt 源）。Fedora / Arch / RHEL 等其他发行版
+  没有本项目支持的 isolate 安装路径，请直接使用本机进程判题。
+
+环境变量:
+  OJ_USER=<用户>         要授权执行 isolate 的普通用户（默认取 sudo 调用者）
+  ISOLATE_SUITE=<套件>   手动指定 apt 源套件（如 noble-isolate）
+  OJ_OS_RELEASE=<文件>   测试用，替换 /etc/os-release
+EOF
+}
+
+MODE="install"
+for arg in "$@"; do
+  case "$arg" in
+    --detect|--check|detect) MODE="detect" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) warn "忽略未知参数：$arg" ;;
+  esac
+done
+
+read_os_release
+if [ "$MODE" = "detect" ]; then
+  print_detect
+  exit 0
+fi
+
+# 非 Debian / Ubuntu 系直接停止：本项目不提供 Fedora / Arch / RHEL 等发行版的
+# isolate 安装路径（Fedora 的 dnf 源没有 IOI isolate），避免误装或装到半套。
+if ! is_debian_family; then
+  die "本项目 Linux 沙箱仅支持 Debian / Ubuntu 系（apt 源）；当前系统：${OS_PRETTY:-${OS_ID:-未知系统}}。其他发行版请使用本机进程判题（无需 isolate），详见 README 12.3。"
+fi
+
 SCRIPT_PATH="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 
 # ---------- 0. 自动提权 ----------
@@ -42,7 +252,7 @@ SCRIPT_PATH="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 if [ "$(id -u)" -ne 0 ]; then
   log "当前不是 root，正在通过 sudo 重新执行（会提示输入密码）"
   command -v sudo >/dev/null 2>&1 || die "未找到 sudo：请改用 root 执行，或安装 sudo 后重试"
-  if ! sudo env OJ_USER="${OJ_USER:-}" ISOLATE_SUITE="${ISOLATE_SUITE:-}" bash "$SCRIPT_PATH" "$@"; then
+  if ! sudo env OJ_USER="${OJ_USER:-}" ISOLATE_SUITE="${ISOLATE_SUITE:-}" OJ_OS_RELEASE="${OJ_OS_RELEASE:-}" bash "$SCRIPT_PATH" "$@"; then
     die "提权失败：请确认当前用户有 sudo 权限，或直接执行 sudo bash tools/isolate-setup.sh"
   fi
   exit 0
@@ -71,27 +281,17 @@ apt-get install -y ca-certificates || die "ca-certificates 安装失败，请检
 log "安装 curl / acl"
 apt-get install -y curl acl || die "curl / acl 安装失败，请检查网络或软件源"
 
-# ---------- 2. 发行版与源套件 ----------
-CODENAME=""
-if [ -r /etc/os-release ]; then
-  # Ubuntu 用 UBUNTU_CODENAME，Debian 只有 VERSION_CODENAME
-  # shellcheck disable=SC1091
-  CODENAME="$(. /etc/os-release && printf '%s' "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}")"
-fi
+# ---------- 2. 发行版与源套件（自动检测） ----------
+read_os_release
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
 
-if [ -n "${ISOLATE_SUITE:-}" ]; then
-  SUITE="$ISOLATE_SUITE"
-  log "使用手动指定的源套件：$SUITE"
-else
-  case "$CODENAME" in
-    jammy)  SUITE="jammy-isolate";  log "检测到 Ubuntu 22.04（jammy），使用 jammy-isolate" ;;
-    noble)  SUITE="noble-isolate";  log "检测到 Ubuntu 24.04（noble），使用 noble-isolate" ;;
-    *)
-      SUITE="jammy-isolate"
-      warn "未识别发行版代号「${CODENAME:-未知}」。官方仓库当前提供 jammy / noble 两套，默认按 jammy-isolate 安装（优先保证 amd64 可用）；如不适用请用 ISOLATE_SUITE=... 手动指定。"
-      ;;
+if detect_suite; then
+  log "检测到 ${OS_PRETTY:-${OS_ID:-未知} ${OS_VERSION:-}}（id=${OS_ID:-?}, codename=${OS_CODENAME:-?}），源套件：$SUITE（$SUITE_REASON）"
+  case "$SUITE_REASON" in
+    *"就近"*) warn "官方仓库没有该系统版本的专用套件，已选择较低 LTS 套件 $SUITE；如遇依赖问题请用 ISOLATE_SUITE=<套件> 手动指定" ;;
   esac
+else
+  die "无法为「${OS_PRETTY:-${OS_ID:-未知系统}}」确定 isolate 源套件。已检测：id=${OS_ID:-?}, version=${OS_VERSION:-?}, codename=${OS_CODENAME:-?}；已知套件：$SUITE_KNOWN。请用 ISOLATE_SUITE=<套件> 手动指定（例如 ISOLATE_SUITE=noble-isolate）。"
 fi
 [ "$ARCH" = "amd64" ] || warn "官方仓库以 amd64 为主，当前架构是 $ARCH，若 apt 找不到包请改用本机进程判题或自行编译 isolate。"
 
