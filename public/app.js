@@ -86,8 +86,11 @@
   App.debounce = debounce;
 
   function pad2(n) { return String(n).padStart(2, '0'); }
-  function fmtTime(ms) {
-    if (ms == null || !isFinite(ms) || ms <= 0) return '—';
+function fmtTime(ms) {
+    // 只有真的没有数据才显示「—」：极短程序的耗时可能不足 1 ms，
+    // 不能因为值很小就被当成未知而留空。
+    if (ms == null || !isFinite(ms) || ms < 0) return '—';
+    if (ms < 1) return '<1 ms';
     return ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(2) + ' s';
   }
   function fmtMem(kb) {
