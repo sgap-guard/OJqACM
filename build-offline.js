@@ -31,6 +31,7 @@ for (const f of FILES) {
 const seedScript = '<script>\n' +
   'window.OJ_OFFLINE_BUILD = true;\n' +
   'window.OJ_SEED_PROBLEMS = ' + inlineSafe(JSON.stringify(seed.SEED_PROBLEMS, null, 2)) + ';\n' +
+  'window.OJ_SEED_LISTS = ' + inlineSafe(JSON.stringify(seed.SEED_LISTS, null, 2)) + ';\n' +
   'window.OJ_SEED_TEMPLATES = ' + inlineSafe(JSON.stringify(seed.DEFAULT_TEMPLATES, null, 2)) + ';\n' +
   '</script>';
 

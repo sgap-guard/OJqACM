@@ -64,7 +64,7 @@
 - **题面分发导出**：整套题单/题库可导出为 **完整 A4 PDF**（浏览器打印另存），或导出 **题面包 zip**（Markdown 题面 + 样例 + 测试点文件），详见 6.4 与 6.8。
 - **重判（Rejudge）**：单条或按当前筛选批量重判，复用当前题目的测试点、分值与特殊评判配置，详见 6.5。
 - **通知中心**：判题完成、重判、导入结果等事件进入站内通知，含未读计数、一键已读与公告，详见 6.6。
-- **判题执行**：**Debian / Ubuntu 上默认启用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows 与其他 Linux 发行版固定本机进程判题**，不启用 isolate。isolate 不可用时自动回退本机进程，设置页可切换 auto / isolate / local，详见 5.3 与第 12 节。
+- **判题执行**：**Debian / Ubuntu 上检测到 isolate 可用时固定使用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows、其他 Linux 发行版以及 isolate 未安装/不可用时才使用本机进程**。设置页只显示状态和「重新检测 isolate」，不提供 auto / local 切换，详见 5.3 与第 12 节。
 - **比赛增强**：WebSocket 实时榜单（提交后排行榜无需手动刷新）、澄清（提问 / 回答 / 公告）、虚拟参赛（从当前时刻重新计时并标注「虚拟」）、气球统计（ACM 首次 AC 每题的彩色气球），详见 6.7。
 - **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（单题或整套题单，浏览器打印生成 A4 题面），详见 6.8。
 - **难度指数**：每道题可设置 0–5 星难度，5 星为最难，0 星表示最简单/未设置；添加或编辑题目时为可选项目，题目列表与详情页显示星标。
@@ -73,8 +73,8 @@
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
 - **站外拉题（实验性）**：尝试从 洛谷 / 牛客 / 计蒜客 / VJudge 拉取题目与样例，支持手动 Cookie 和自动读取浏览器 Cookie。**该功能经常失效**，界面上已明确标注“实验性”。
-- **离线单文件版**：把 CSS、编辑器、全部前端逻辑和 5 道示例题内联为一个 HTML；离线可浏览、编辑题目、管理题单和统计，但不可判题。
-- **多用户账号**：默认账号 `user` / `user`，用户名 + 密码登录；右上角可切换账户、修改密码、退出登录。提交、草稿、通知与考试成绩按账号隔离（提交记录页可切换查看其他账号），题库 / 题单 / 代码模板全站共享；管理员可清空全部做题记录。详见第 8 章。
+- **离线单文件版**：把 CSS、编辑器、全部前端逻辑、22 道基础题和默认题单内联为一个 HTML；离线可浏览、编辑题目、管理题单和统计，但不可判题。
+- **多用户账号与游客只读**：默认账号 `user` / `user`；未登录访客可直接浏览题库与题面，提交、编辑、导入导出、提交记录、统计与设置需要登录。登录后右上角可切换账户、修改密码、退出登录；提交、草稿、通知与考试成绩按账号隔离，题库 / 题单 / 代码模板全站共享。详见第 8 章。
 
 ---
 
@@ -114,8 +114,10 @@ D:\OJqACM
 │  ├─ users.js             # 账号与会话（scrypt 密码哈希、HttpOnly Cookie）
 │  ├─ notify.js            # 站内通知（事件通知与公告）
 │  ├─ external.js          # 站外题目抓取（实验性）
-│  ├─ seed.js              # 示例题目与默认模板
-│  └─ store.js             # JSON 持久化
+│  ├─ seed.js              # 22 题种子、默认题单与模板
+│  ├─ seed-problems.json   # A0001–A0022 的题面、样例与测试点
+│  ├─ seed-lists.json      # 默认题单 S0001
+│  └─ store.js             # JSON 持久化（首次启动 / 旧种子迁移）
 ├─ data/                   # 运行时数据（首次启动自动创建；含 users.json 账号）
 └─ dist/OJqACM-offline.html
 ```
@@ -135,7 +137,7 @@ D:\OJqACM
 - 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
-  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题自动进沙箱，未安装或探测失败时也回退本机进程。
+  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题固定进沙箱；未安装、权限不足或探测失败时才回退本机进程。若 isolate 已可用但编译器不在沙箱可见路径内，本次提交会明确失败，不会改走本机。
 
 ### 3.1.1 安装 Node.js（Windows / Debian / Fedora）
 
@@ -357,7 +359,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - 服务默认绑定 `127.0.0.1:28500`，只接受本机发起的连接；即使机器有公网 IP、开启了 VPN / 虚拟网卡，或路由器配置了端口映射，其他设备默认也连不上这个端口。
 - 因此默认无需配置 Windows 防火墙放行规则，也不建议为本项目添加任何入站放行规则。若自行改为局域网监听，必须自行完成访问控制和网络隔离；禁止公网部署。
 - 启动日志只显示 `http://localhost:28500`，不再枚举网卡 IP。
-- 服务有用户名 + 密码登录（默认账号 `user` / `user`），但**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
+- 服务有用户名 + 密码登录（默认账号 `user` / `user`）；未登录访客只能只读浏览题库与题面（测试点不返回）。服务**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
 
 ---
 
@@ -412,9 +414,9 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 
 ### 5.3 资源与恶意代码防护
 
-判题有两种执行后端，隔离强度不同；实际使用哪个可在「设置 → 判题执行方式」查看与切换。
+判题有两种执行后端，隔离强度不同；策略固定为「isolate 可用就始终使用沙箱，只有 isolate 整体不可用时才用本机进程」，设置页只显示状态和「重新检测 isolate」，不提供 auto / local 切换。
 
-#### A. isolate 沙箱（Debian / Ubuntu 默认，推荐）
+#### A. isolate 沙箱（Debian / Ubuntu 已装且可用时固定）
 
 - **编译与运行都在沙箱内**：每次判题开两个 box（一个编译、一个运行），先 `isolate --init` 建 box，再把源码 / 输入写进 box，用 `isolate --run` 执行，最后清理 box。
 - **隔离效果**：独立 mount / PID / IPC / network namespace；根目录是临时 tmpfs，只读挂载 `/usr`、`/bin`、`/lib`、`/lib64`，`/tmp` 与 `/box` 可写；因此**看不到**本机的 `data/`、代码目录与家目录，**无法联网**，以映射的普通 UID（非 root）运行。
@@ -423,7 +425,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - **计时口径**：用时取沙箱报告的 CPU 时间（`time`），与题目时限同口径；不再需要 Windows 那种「首次执行预热」补偿。
 - 依赖 `isolate-cg-keeper` 提供可写的 cgroup 树；它未运行时自动退回 rlimit 模式（内存用 `--mem` 限制、判定额外汇总 `max-rss`），隔离效果不变，只是内存限额精度略低。
 
-#### B. 本机进程（Windows 固定；其他 Linux 与未装 isolate 的 Debian / Ubuntu 回退）
+#### B. 本机进程（仅 Windows、其他 Linux，或 isolate 未安装/不可用时）
 
 - 每个测试点独立子进程运行，题目时间限制按语言倍率换算（C/C++ 1×、Python 3×、Java 2×）；到硬上限即终止进程树并判 TLE。
 - 内存：C/C++/Python 通过轮询采样 RSS 监控，超过题目限制（Python 放宽 96 MB）即判 MLE；Java 用 `-Xmx` 限制堆并设置 `-Xss64m`。
@@ -433,7 +435,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - **计时口径**：正式计时前会先空跑一次程序（输出丢弃），把 Windows 首次执行新二进制的扫描/加载开销（实测约 0.6 s）排除在计时之外；判定容差为 Windows `+250 ms`、Linux `+50 ms`，用于覆盖进程启动的固有开销。因此显示的用时比在本机直接运行程序略大，属于正常现象。
 - **注意**：这一后端没有文件系统与网络隔离，提交的程序可访问当前用户有权访问的文件并发起网络请求，详见第 12 节。
 
-> 后端选择失败时的行为：选 `isolate` 但 isolate 不可用（未安装、探测失败、编译器不在沙箱可见路径内）时**自动回退本机进程**，提交照常判题，`judgedBy` 记为 `local`；设置页会显示回退原因。
+> 后端行为：isolate 可用时**不会回退本机进程**；编译器不在沙箱可见路径内、或沙箱创建失败时，本次提交标记为 SE 并显示原因。只有当 isolate 整体不可用（Windows、非 Debian / Ubuntu、未安装、探测失败或无权限）时，才使用本机进程，`judgedBy` 记为 `local`。
 
 ### 5.4 特殊评判（Special Judge）
 
@@ -601,10 +603,11 @@ int main(int argc, char** argv) {
   - 点击右上角用户名打开账户菜单：查看当前账号与角色、**切换账户**（输入另一个账号的用户名 / 密码，或点「本机已有账号」快速预填）、**修改密码**、**退出登录**。
   - 登录页可自助注册新账号（普通用户）；账号之间提交归属、草稿、通知、考试成绩互相独立，题库、题单与代码模板全站共享。提交记录页默认只看当前账号，也可切换「全部用户」查看（排行榜需要）。管理员的「清空做题记录」可以选择全部用户。
   - 会话保存在服务内存中，服务重启后需要重新登录；Cookie 为 `HttpOnly` + `SameSite=Strict`，7 天有效。
+  - 未登录可直接浏览题库与题面；提交、编辑、导入导出、提交记录、统计与设置需要登录。访客接口不返回测试点与特殊评判代码。
 - **设置**：
   - 账户信息与修改密码 / 切换 / 退出、浅色 / 深色 / 跟随系统主题；
   - 编译器检测结果与 5 个路径覆盖输入框（gcc / g++ / python / javac / java）；
-  - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），可切换 auto / isolate / local，并有「重新检测 isolate」按钮；
+  - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），固定策略为 isolate 可用时始终用沙箱，只有「重新检测 isolate」按钮；
   - 站外 Cookie 管理（手动粘贴或自动读取）；
   - 四种语言的代码模板编辑与保存；
   - 数据维护：清空做题记录（两步确认，见第 11 章）。
@@ -641,7 +644,7 @@ node build-offline.js
 
 特点：
 
-- CSS、编辑器内核、应用逻辑、路由、5 道示例题、默认模板全部内联；
+- CSS、编辑器内核、应用逻辑、路由、22 道基础题、默认题单与模板全部内联；
 - 使用浏览器 `localStorage` 持久化题库、题单、草稿等本地编辑；
 - 可浏览题目、编辑 Markdown、维护样例/测试点、创建题单、查看统计、生成考试答卷 JSON；
 - **不能编译/运行/判题，不能自测，不能拉取站外题目，不能自动读取 Cookie**，相关按钮会提示“离线单文件版无法判题”；
@@ -675,7 +678,7 @@ data/
 - 所有 JSON 写入采用“临时文件 + rename”的原子替换。
 - **备份**：先运行 `stop.bat` / `./stop.sh` 结束全部服务，再复制整个 `data/` 目录即可。
 - **恢复**：停止服务，用备份替换 `data/`，再启动。
-- **重置**：停止服务，删除 `data/` 后启动，会重新生成 5 道示例题、默认模板与默认账号 `user` / `user`；此操作会清空所有提交、题单、草稿、账号与 Cookie，请务必先备份。
+- **重置**：停止服务，删除 `data/` 后启动，会重新生成 22 道基础题、默认题单 S0001、默认模板与默认账号 `user` / `user`；此操作会清空所有提交、题单、草稿、账号与 Cookie，请务必先备份。
 - **账号**：`users.json` 只保存 scrypt 盐与哈希，丢失密码时可用脚本删除该文件后重启（会重建 `user` / `user`，同时删除所有账号）；会话只存在内存中，重启服务即全部失效。
 
 - **清空做题记录（不删题面）**：设置页 →「数据维护 → 清空做题记录…」，两步确认：
@@ -873,7 +876,7 @@ A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其�
 A：运行 `bash tools/isolate-setup.sh --detect`，它会读取 `/etc/os-release`，按“已知代号 → 仓库同名套件 → 版本号 → 就近 LTS”的顺序给出建议，并检查仓库里是否存在该套件。正式安装时脚本走同一套检测逻辑；仍不确定可用 `ISOLATE_SUITE=<套件>` 覆盖（例如 `ISOLATE_SUITE=noble-isolate`）。非 Debian / Ubuntu 系统不需要选套件，判题直接使用本机进程。
 
 **Q：isolate 下提示「编译器不在沙箱可见路径内」？**
-A：沙箱只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，如果在设置里把 gcc / python 指到了家目录或 `/opt` 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 `/usr/bin/g++`、`/usr/bin/python3`）后点「重新检测」，或把后端切回 `local`。
+A：沙箱只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，如果在设置里把 gcc / python 指到了家目录或 `/opt` 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 `/usr/bin/g++`、`/usr/bin/python3`）后点「重新检测」；如果 isolate 已检测到但编译器仍不可见，本次提交会失败而不会切回本机。
 
 **Q：首次判题特别慢？**
 A：Windows Defender 等安全软件会扫描新编译的可执行文件；后续测试点通常明显更快。可将 `data/runs` 或项目目录加入排除项。
@@ -918,7 +921,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 - 实时推送：`lib/ws.js` 实现 RFC 6455 子集（握手、掩码帧解析、文本 / ping 帧、按 listId 广播、30 秒心跳），挂在同一 HTTP 服务的 `upgrade` 事件上；只广播「数据已变化」信号，榜单仍由前端 `computeStandings` 计算，避免两套算法。
 - 公式：`public/latex.js` 把 LaTeX 子集解析为 MathML，无第三方库、无 CDN，由浏览器原生渲染；`App.md` 在转义前先提取公式，避免下划线等被当作 Markdown 语法。
 - 题面附件与 PDF：上传图片按内容哈希命名落到 `data/uploads/`，服务端校验文件头；PDF 由浏览器打印引擎生成，服务端不引入 PDF 库。
-- 账号与会话：`lib/users.js` 用 Node 内置 `crypto.scrypt` 加盐哈希密码，会话只存内存，`HttpOnly` + `SameSite=Strict` Cookie 携带 7 天有效的 token；除登录相关接口外，所有 `/api/*` 都要求有效会话，用户身份由服务端会话决定，客户端传入的 `user` 字段不再被信任。首个账号（`user` / `user`，管理员）在空库时自动创建。
+- 账号与会话：`lib/users.js` 用 Node 内置 `crypto.scrypt` 加盐哈希密码，会话只存内存，`HttpOnly` + `SameSite=Strict` Cookie 携带 7 天有效的 token；除登录相关接口与访客只读 GET（`/api/problems`、`/api/problems/:id`、`/api/lists`、`/api/templates`）外，所有 `/api/*` 都要求有效会话，用户身份由服务端会话决定，客户端传入的 `user` 字段不再被信任。访客读取题目时服务端剥离 `tests` 与 `specialJudge`。首个账号（`user` / `user`，管理员）在空库时自动创建。
 - 题面包：`lib/statements.js` 把题目渲染为 Markdown 题面并附 `samples/`、`tests/` 文件，复用 `lib/zip.js` 打包；整套 PDF 仍由前端 A4 打印视图生成（`App.printProblems`）。
 - 持久化：`data/*.json` 原子写入。
 - 建议浏览器：Chrome / Edge / Firefox 最新版。

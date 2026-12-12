@@ -33,6 +33,9 @@
     route: { parts: [], query: {} }
   };
 
+  // 在线版未登录时为游客；离线单文件版保留本地编辑能力。
+  App.isGuest = function () { return !!S.online && !S.auth.user; };
+
   const LANGS = App.LANGS = {
     c: { name: 'C', digit: 1 },
     cpp: { name: 'C++', digit: 2 },
@@ -634,7 +637,13 @@
       LocalDB.write('problems', problems);
     }
     S.problems = problems;
-    S.lists = LocalDB.read('lists', []);
+    let lists = LocalDB.read('lists', null);
+    if (!Array.isArray(lists) || !lists.length) {
+      const seedLists = window.OJ_SEED_LISTS;
+      lists = (seedLists && seedLists.length) ? JSON.parse(JSON.stringify(seedLists)) : [];
+      LocalDB.write('lists', lists);
+    }
+    S.lists = lists;
     S.submissions = LocalDB.read('submissions', []);
     const t = LocalDB.read('templates', null);
     S.templates = t || defaultTemplates();
@@ -661,6 +670,18 @@
 
   async function ensureData(force) {
     if (!S.online) { loadLocalData(); return; }
+    if (App.isGuest()) {
+      const res = await Promise.all([
+        api('/api/problems'),
+        api('/api/lists')
+      ]);
+      S.problems = Array.isArray(res[0]) ? res[0] : [];
+      S.submissions = [];
+      S.lists = Array.isArray(res[1]) ? res[1] : [];
+      S.templates = defaultTemplates();
+      S.env = null;
+      return;
+    }
     const res = await Promise.all([
       api('/api/problems'),
       api('/api/submissions?limit=5000'),
@@ -881,12 +902,6 @@
   }
   App.loadSandbox = loadSandbox;
 
-  async function setSandboxMode(mode) {
-    S.sandbox = await api('/api/sandbox', { method: 'PUT', body: JSON.stringify({ mode: mode }) });
-    return S.sandbox;
-  }
-  App.setSandboxMode = setSandboxMode;
-
   function standardsFor(lang) {
     const c = S.env && S.env.compilers && S.env.compilers[lang];
     let list = c && Array.isArray(c.standards) ? c.standards : null;
@@ -989,11 +1004,22 @@
   }
   App.applyTheme = applyTheme;
 
+  function syncAuthChrome() {
+    const guest = App.isGuest();
+    App.$$('#nav a[data-route]').forEach(function (a) {
+      a.hidden = guest && a.getAttribute('data-route') !== 'problems';
+    });
+    const notify = document.querySelector('.notify-wrap');
+    if (notify) notify.hidden = guest;
+    updateUserChip();
+  }
+
   function updateUserChip() {
     const chip = document.getElementById('userChip');
-    if (chip) chip.textContent = S.user;
+    if (chip) chip.textContent = App.isGuest() ? '登录' : S.user;
   }
   App.updateUserChip = updateUserChip;
+  App.syncAuthChrome = syncAuthChrome;
 
   function setApp(html) {
     document.getElementById('app').innerHTML = html;
@@ -1042,6 +1068,10 @@
     S.route = r;
     updateNav(r.parts);
     const name = r.parts[0] || 'problems';
+    if (App.isGuest() && !(name === 'problems' || (name === 'problem' && r.parts[2] !== 'edit'))) {
+      showLogin('登录后使用该功能');
+      return;
+    }
     const view = VIEWS[name] || VIEWS.problems;
     try {
       await view(r.parts, r.query);
@@ -1073,7 +1103,7 @@
       S.user = user.name;
       storageSet('ojq.user', user.name);
     }
-    updateUserChip();
+    syncAuthChrome();
   }
   App.applySession = applySession;
 
@@ -1164,6 +1194,7 @@
   /** 会话在操作途中失效：回到登录页并说明原因（只触发一次）。 */
   App.onAuthLost = function (msg) {
     if (!S.online || S.authGate) return;
+    if (App.isGuest()) { showLogin(msg || '请登录后继续'); return; }
     S.auth = { user: null, accounts: S.auth.accounts || [] };
     showLogin(msg || '登录状态已失效，请重新登录');
   };
@@ -1596,7 +1627,8 @@
   function finishBoot() {
     setGate(false);
     S.loaded = true;
-    initNotifications();
+    syncAuthChrome();
+    if (!App.isGuest()) initNotifications();
     if (!routeBound) {
       window.addEventListener('hashchange', onRoute);
       routeBound = true;
@@ -1632,7 +1664,9 @@
     let me = null;
     try { me = await api('/api/auth/me'); } catch (e) { me = null; }
     if (!me || !me.user) {
-      showLogin();
+      applySession(null, me ? (me.accounts || []) : []);
+      if (await loadServerData()) finishBoot();
+      else showLogin();
       return;
     }
     applySession(me.user, me.accounts || []);

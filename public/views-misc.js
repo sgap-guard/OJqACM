@@ -160,15 +160,7 @@
         html += '<div class="muted small" style="margin-top:6px;">本项目 Linux 沙箱仅支持 Debian / Ubuntu 系；当前发行版请直接使用本机进程判题，无需安装 isolate。</div>';
       }
     }
-    const modes = [
-      ['auto', '自动：有 isolate 就用沙箱，否则本机进程'],
-      ['isolate', '仅 isolate：不可用时回退本机进程'],
-      ['local', '仅本机进程']
-    ];
-    html += '<div class="form-grid" style="margin-top:10px;"><div class="field"><label>后端模式</label><select id="sandboxMode" class="select"' + (S.online ? '' : ' disabled') + '>' +
-      modes.map(function (m) {
-        return '<option value="' + m[0] + '"' + ((sb.mode || 'auto') === m[0] ? ' selected' : '') + '>' + esc(m[1]) + '</option>';
-      }).join('') + '</select></div></div>' +
+    html += '<div class="notice-box" style="margin-top:10px;">固定策略：检测到 isolate 可用时始终使用沙箱；只有 isolate 整体不可用时才使用本机进程，设置页不提供切换到本机的选项。</div>' +
       '<div class="actions-row"><button class="btn small" id="sandboxRefreshBtn"' + (S.online ? '' : ' disabled') + '>重新检测 isolate</button>' +
       '<span class="small muted">' + (canInstall
         ? 'Debian / Ubuntu 一键安装：<span class="mono">sudo bash tools/isolate-setup.sh</span>'
@@ -332,21 +324,6 @@
     App.$('#savePathsBtn').addEventListener('click', function () { doSavePaths(false); });
     App.$('#redetectBtn').addEventListener('click', function () { doSavePaths(true); });
 
-    const sbMode = App.$('#sandboxMode');
-    if (sbMode) {
-      sbMode.addEventListener('change', async function () {
-        const sel = this;
-        sel.disabled = true;
-        try {
-          await App.setSandboxMode(sel.value);
-          App.toast('判题后端已切换', 'ok');
-          App.onRoute();
-        } catch (e) {
-          App.toast('切换失败：' + e.message, 'err');
-          sel.disabled = false;
-        }
-      });
-    }
     const sbRefresh = App.$('#sandboxRefreshBtn');
     if (sbRefresh) {
       sbRefresh.addEventListener('click', async function () {

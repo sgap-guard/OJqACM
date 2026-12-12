@@ -51,7 +51,68 @@
     tick();
   };
 
+  function publicProblemsView() {
+    const state = App.listFilters;
+    const sources = Array.from(new Set(S.problems.map(function (p) { return p.source; }).filter(Boolean))).sort();
+    const tagSet = new Set();
+    S.problems.forEach(function (p) {
+      (p.tags || []).forEach(function (t) { tagSet.add(t); });
+      (p.knowledge || []).forEach(function (t) { tagSet.add(t); });
+    });
+    const tags = Array.from(tagSet).sort();
+
+    function filtered() {
+      const kw = state.kw.trim().toLowerCase();
+      return S.problems.filter(function (p) {
+        if (kw) {
+          const hay = (p.id + ' ' + p.title + ' ' + (p.source || '') + ' ' + (p.tags || []).join(' ') + ' ' + (p.knowledge || []).join(' ')).toLowerCase();
+          if (hay.indexOf(kw) < 0) return false;
+        }
+        if (state.source && p.source !== state.source) return false;
+        if (state.tag) {
+          const all = (p.tags || []).concat(p.knowledge || []);
+          if (all.indexOf(state.tag) < 0) return false;
+        }
+        return true;
+      });
+    }
+
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">题库</h1>' +
+      '<div class="page-sub">共 ' + S.problems.length + ' 题 · 游客只读 · 登录后可提交代码、保存草稿和查看个人记录</div></div>' +
+      '<span class="spacer"></span><button class="btn primary" id="guestProblemsLogin">登录 / 注册</button></div>' +
+      '<div class="filters">' +
+      '<input id="fKw" class="input" placeholder="搜索题号 / 标题 / 标签 / 知识点" value="' + esc(state.kw) + '">' +
+      '<select id="fSource" class="select"><option value="">全部来源</option>' +
+      sources.map(function (s) { return '<option value="' + esc(s) + '"' + (state.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
+      '</select>' +
+      '<select id="fTag" class="select"><option value="">全部标签</option>' +
+      tags.map(function (t) { return '<option value="' + esc(t) + '"' + (state.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div id="problemTableBox"></div>' +
+      '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
+    );
+    const box = App.$('#problemTableBox');
+    const countInfo = App.$('#countInfo');
+    function render() {
+      const rows = filtered();
+      box.innerHTML = App.problemsTableHTML(rows, {});
+      App.bindProblemsTable(box);
+      countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 游客只读';
+    }
+    render();
+    App.$('#fKw').addEventListener('input', App.debounce(function (e) {
+      state.kw = e.target.value; render();
+    }, 120));
+    App.$('#fSource').addEventListener('change', function (e) { state.source = e.target.value; render(); });
+    App.$('#fTag').addEventListener('change', function (e) { state.tag = e.target.value; render(); });
+    App.$('#guestProblemsLogin').addEventListener('click', function () {
+      App.showLogin('登录后可提交代码并查看个人记录');
+    });
+  }
+
   App.route('problems', async function () {
+    if (App.isGuest()) { publicProblemsView(); return; }
     const meta = App.computeProblemMeta(S.submissions.filter(function (s) { return s.user === S.user; }));
     const sources = Array.from(new Set(S.problems.map(function (p) { return p.source; }).filter(Boolean))).sort();
     const tagSet = new Set();

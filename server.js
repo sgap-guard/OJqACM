@@ -230,6 +230,15 @@ function summaryOf(sub) {
   };
 }
 
+function publicProblem(problem) {
+  if (!problem) return problem;
+  const copy = { ...problem };
+  // 游客只能看题面与样例；测试点和特殊评判代码不能出现在公开响应中。
+  delete copy.tests;
+  delete copy.specialJudge;
+  return copy;
+}
+
 async function handleApi(req, res, url) {
   const p = url.pathname;
   const cookies = users.parseCookies(req);
@@ -237,7 +246,12 @@ async function handleApi(req, res, url) {
   const me = users.userByToken(sessionToken);
   const isPublic = p === '/api/ping' || p === '/api/auth/login' ||
     p === '/api/auth/logout' || p === '/api/auth/me' || p === '/api/auth/register';
-  if (!me && !isPublic) {
+  // 访客只读：题库、题面、题单与代码模板；其余接口仍要求登录。
+  const publicRead = req.method === 'GET' && (
+    p === '/api/problems' || p === '/api/lists' || p === '/api/templates' ||
+    /^\/api\/problems\/[A-Za-z0-9_-]+$/.test(p)
+  );
+  if (!me && !isPublic && !publicRead) {
     return json(res, { error: '请先登录（账号数据仅对登录用户开放）' }, 401);
   }
   const userName = me ? me.name : '';
@@ -293,15 +307,6 @@ async function handleApi(req, res, url) {
     return json(res, force ? judge.refreshSandbox() : judge.sandboxState());
   }
 
-  if (p === '/api/sandbox' && req.method === 'PUT') {
-    const body = await readJSON(req);
-    try {
-      return json(res, judge.setSandboxMode(String(body.mode || '')));
-    } catch (e) {
-      return bad(400, e.message || '参数错误');
-    }
-  }
-
   if (p === '/api/config' && req.method === 'PUT') {
     const body = await readJSON(req);
     const paths = {};
@@ -317,7 +322,7 @@ async function handleApi(req, res, url) {
 
 
   if (p === '/api/problems' && req.method === 'GET') {
-    return json(res, store.state.problems);
+    return json(res, me ? store.state.problems : store.state.problems.map(publicProblem));
   }
 
   if (p === '/api/problems' && req.method === 'POST') {
@@ -428,7 +433,7 @@ async function handleApi(req, res, url) {
     }
     if (req.method === 'GET') {
       if (!problem) bad(404, '题目不存在');
-      return json(res, problem);
+      return json(res, me ? problem : publicProblem(problem));
     }
     if (req.method === 'PUT') {
       if (!problem) bad(404, '题目不存在');
@@ -968,8 +973,7 @@ function sandboxLine() {
     const v = st.isolate.version ? ' · isolate ' + st.isolate.version : '';
     return 'isolate 沙箱已启用' + v + (st.isolate.cgMode ? '（cgroup 限额）' : '（rlimit 限额）');
   }
-  if (st.mode === 'local') return '本地进程判题（已在设置中选择「本机进程」）';
-  return '本地进程判题（isolate 不可用：' + (st.isolate.reason || '未知原因') + '）';
+  return '本机进程判题（isolate 不可用：' + (st.isolate.reason || '未知原因') + '）';
 }
 
 function main() {

@@ -62,6 +62,43 @@
       '<span class="problem-nav-pos small muted">第 ' + (navIndex + 1) + ' / ' + navPool.length + ' 题' +
       (contextList ? ' · ' + esc(contextList.name) : '') + '</span></div>';
 
+    if (App.isGuest()) {
+      const guestChips = [];
+      if (p.source) guestChips.push('<span class="meta-chip">' + esc(p.source) + '</span>');
+      const guestStars = App.stars(p.difficultyStars);
+      if (guestStars) guestChips.push('<span class="meta-chip stars-chip" title="难度指数 ' + esc(p.difficultyStars) + ' / 5">难度：' + guestStars + '</span>');
+      else if (p.difficulty) guestChips.push('<span class="meta-chip">难度：' + esc(p.difficulty) + '</span>');
+      (p.tags || []).forEach(function (t) { guestChips.push('<span class="chip">#' + esc(t) + '</span>'); });
+      (p.knowledge || []).forEach(function (t) { guestChips.push('<span class="chip">' + esc(t) + '</span>'); });
+      guestChips.push('<span class="meta-chip">' + esc(p.id) + '</span>');
+      App.setApp(
+        '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
+        '<h1 class="page-title"><span class="mono">' + esc(p.id) + '</span> · ' + esc(p.title) + '</h1></div>' +
+        '<span class="spacer"></span><button class="btn primary" id="guestProblemLogin">登录 / 注册</button></div>' +
+        problemNav +
+        '<div class="problem-layout">' +
+        '<section class="pane"><h2 class="pane-title">题目描述</h2>' +
+        '<div class="statement-meta">' + guestChips.join('') + '</div>' +
+        '<div class="limits">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · 代码 ≤ ' + (p.codeLimitKB || 600) + ' KB · ' +
+          (p.stackLimitKB ? '栈 ≤ ' + p.stackLimitKB + ' KB' : '栈不限') + ' · ' +
+          (p.judgeType === 'special' ? '评测：特殊评判' : ('比对：' + (p.strictOutput ? '严格' : '忽略行末空格'))) + '</div>' +
+        '<div class="md">' + App.md(p.description) + '</div>' +
+        (p.inputFormat ? '<div class="md"><h3>输入格式</h3>' + App.md(p.inputFormat) + '</div>' : '') +
+        (p.outputFormat ? '<div class="md"><h3>输出格式</h3>' + App.md(p.outputFormat) + '</div>' : '') +
+        App.samplesHTML(p.samples) +
+        (p.hint ? '<div class="md"><h3>提示</h3>' + App.md(p.hint) + '</div>' : '') +
+        '</section>' +
+        '<section class="pane workspace"><div class="empty" style="margin:auto;text-align:center;">' +
+        '<div class="big">登录后提交</div><div>游客可以查看全部题面与样例；登录后可以编写、运行和提交代码。</div>' +
+        '<div class="actions-row" style="justify-content:center;margin-top:14px;"><button class="btn primary" id="guestProblemLogin2">登录 / 注册</button></div>' +
+        '</div></section></div>'
+      );
+      const login = function () { App.showLogin('登录后可提交代码并查看个人记录'); };
+      App.$('#guestProblemLogin').addEventListener('click', login);
+      App.$('#guestProblemLogin2').addEventListener('click', login);
+      return;
+    }
+
     let curLang = App.LANG_ORDER.indexOf(S.editorLang) >= 0 ? S.editorLang : 'cpp';
     let initialCode = S.codeCache[p.id + ':' + curLang];
     if (initialCode == null) {
@@ -332,6 +369,10 @@
   }
 
   async function viewEditProblem(id) {
+    if (App.isGuest()) {
+      App.showLogin('登录后可以添加或编辑题目');
+      return;
+    }
     if (!window.OJEditor) {
       App.setApp('<div class="error-box">编辑器内核未加载，请刷新页面。</div>');
       return;
