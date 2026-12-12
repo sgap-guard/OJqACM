@@ -1,0 +1,12 @@
+blank_issues_enabled: false
+
+contact_links:
+  - name: 安全漏洞（不要公开细节）
+    url: https://atomgit.com/sgap_guard/OJqACM
+    about: 请先阅读 SECURITY.md，通过 AtomGit 平台的私密渠道联系维护者；不要在公开 Issue 中披露漏洞细节。
+  - name: 使用与安全边界
+    url: https://atomgit.com/sgap_guard/OJqACM
+    about: 本项目由 AI 全程生成，只支持本机或自行部署的局域网，不支持公网部署；维护者不提供服务器。
+  - name: 贡献指南
+    url: https://atomgit.com/sgap_guard/OJqACM
+    about: 只接受 AtomGit 平台上的 Issue 和 PR；其他平台提交的内容可能被忽略。
