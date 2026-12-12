@@ -234,9 +234,10 @@
 
       '<div class="settings-card"><div class="settings-title">外观</div>' +
       '<div class="form-grid"><div class="field"><label>主题</label><select id="setTheme" class="select">' +
-      '<option value="dark"' + (S.theme !== 'light' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
+      '<option value="system"' + ((S.theme === 'system' || ['dark', 'light'].indexOf(S.theme) < 0) ? ' selected' : '') + '>跟随系统</option>' +
+      '<option value="dark"' + (S.theme === 'dark' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
       '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div></div>' +
-      '<div class="muted small">跟随全站主题切换，代码编辑器高亮同步变化。</div></div>' +
+      '<div class="muted small">跟随系统时，随操作系统深浅色自动切换；也可固定为深色或浅色。</div></div>' +
 
       '<div class="settings-card"><div class="settings-title">编译器环境</div>' +
       (S.online ? '' : '<div class="notice-box">当前为离线单文件版，只能编辑代码，不能编译 / 判题。运行 <span class="mono">node server.js</span> 后访问 http://localhost:28500 使用完整功能。</div>') +
@@ -273,7 +274,7 @@
       '<li>输入 <span class="mono">( [ { " \'</span> 自动补全配对字符；<span class="kbd">Tab</span> / <span class="kbd">Shift+Tab</span> 缩进</li>' +
       '<li><span class="kbd">Ctrl</span> + <span class="kbd">/</span> 切换行注释</li>' +
       '<li>默认忽略行末空格、CRLF 与末尾空行差异；题面或样例明确要求时可开启严格比对</li>' +
-      '<li>提交编号 12 位：年份后 2 位 + 年内第几天 3 位 + 语言 1 位（1=C, 2=C++, 3=Python, 4=Java）+ 当日该语言序号 6 位</li>' +
+      '<li>提交号：内部先生成雪花 ID，用户界面显示其 SHA-512 摘要前 12 位（可含字母，如 <span class="mono">1bdcf5747d8b</span>）</li>' +
       '</ul><p class="muted small">安全提示：本系统会在本机直接编译并运行你提交的代码（带超时 / 内存 / 输出限制），请勿运行来源不明的恶意代码。服务仅监听 127.0.0.1:28500（仅本机可访问），不对局域网或公网开放。</p></div></div>' +
 
       dangerCardHTML()

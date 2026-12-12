@@ -419,21 +419,19 @@
       (isExam && list.scoring !== 'points' ? '<section id="tabBalloons" hidden>' + balloonsHTML(list) + '</section>' : '')
     );
 
+    const listLinks = App.$$('#tabProblems a[href^="#/problem/"]');
+    listLinks.forEach(function (a) {
+      const href = a.getAttribute('href');
+      if (href.indexOf('?') < 0) a.setAttribute('href', href + '?list=' + encodeURIComponent(list.id));
+    });
+    App.bindProblemsTable(App.$('#tabProblems'), 'list=' + encodeURIComponent(list.id));
     if (isExam) {
-      const links = App.$$('#tabProblems a[href^="#/problem/"]');
-      links.forEach(function (a) {
-        const href = a.getAttribute('href');
-        if (href.indexOf('?') < 0) a.setAttribute('href', href + '?list=' + encodeURIComponent(list.id));
-      });
-      App.bindProblemsTable(App.$('#tabProblems'), 'list=' + encodeURIComponent(list.id));
       const timer = App.$('#listCountdown');
       const now = Date.now();
       const s = Date.parse(list.start || 0), e = Date.parse(list.end || 0);
       if (e && now > e) timer.textContent = '已结束';
       else if (s && now < s) App.startCountdown(timer, s, '距开始 ');
       else if (e) App.startCountdown(timer, e, '剩余 ');
-    } else {
-      App.bindProblemsTable(App.$('#tabProblems'));
     }
 
     App.$('#listPdfBtn').addEventListener('click', function () {

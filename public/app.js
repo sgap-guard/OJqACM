@@ -23,8 +23,9 @@
     user: storageGet('ojq.user', 'player') || 'player',
     auth: { user: null, accounts: [] },
     authGate: false,
-    theme: storageGet('ojq.theme', 'dark'),
+    theme: storageGet('ojq.theme', 'system'),
     editorLang: storageGet('ojq.lang', 'cpp'),
+    editorFontSize: Math.max(11, Math.min(24, Number(storageGet('ojq.fontSize', '13')) || 13)),
     codeCache: {},
     timers: [],
     fetchedDraft: null,
@@ -63,6 +64,11 @@
     });
   }
   App.esc = esc;
+  function stars(n) {
+    n = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+    return n ? '★'.repeat(n) : '';
+  }
+  App.stars = stars;
   App.$ = function (sel, root) { return (root || document).querySelector(sel); };
   App.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
 
@@ -589,7 +595,7 @@
   App.FALLBACK_TEMPLATES = FALLBACK_TEMPLATES;
 
   const FALLBACK_PROBLEMS = [{
-    id: 'L0001', title: 'A + B', source: '本地题库', difficulty: '入门',
+    id: 'A0001', title: 'A + B', source: '本地题库', difficulty: '入门', difficultyStars: 0,
     tags: ['基础'], knowledge: ['输入输出'],
     description: '输入两个整数，输出它们的和。',
     inputFormat: '一行两个整数 a 和 b。',
@@ -639,10 +645,10 @@
   function nextLocalProblemId() {
     let max = 0;
     for (const p of S.problems) {
-      const m = /^L(\d+)$/.exec(p.id || '');
+      const m = /^A(\d+)$/.exec(p.id || '');
       if (m) max = Math.max(max, parseInt(m[1], 10));
     }
-    return 'L' + String(max + 1).padStart(4, '0');
+    return 'A' + String(max + 1).padStart(4, '0');
   }
   function nextLocalListId() {
     let max = 0;
@@ -918,6 +924,7 @@
     const rows = problems.map(function (p) {
       const m = meta[p.id] || { langs: {}, latest: null };
       const latest = m.latest;
+      const starText = App.stars(p.difficultyStars);
       const langCells = App.LANG_ORDER.map(function (l) {
         const info = m.langs[l];
         if (!info) return '<td class="lang-cell"><span class="st st-none">·</span></td>';
@@ -931,7 +938,8 @@
       }).join('');
       const latestDone = latest && (!latest.phase || latest.phase === 'done');
       return '<tr data-id="' + esc(p.id) + '">' +
-        '<td><div><a class="ptitle" href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a></div>' +
+        '<td><div><a class="ptitle" href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a>' +
+          (starText ? ' <span class="stars" title="难度指数 ' + esc(p.difficultyStars) + ' / 5">' + starText + '</span>' : '') + '</div>' +
         '<div class="ptags">' + tags + '<span class="src-sm">' + esc(p.source || '') + '</span></div></td>' +
         langCells +
         '<td class="right small">' + (latestDone ? fmtTime(latest.timeMs) : '—') + '</td>' +
@@ -969,10 +977,15 @@
   App.startCountdown = startCountdown;
 
   function applyTheme() {
-    const t = S.theme === 'light' ? 'light' : 'dark';
+    const pref = ['system', 'dark', 'light'].indexOf(S.theme) >= 0 ? S.theme : 'system';
+    const systemDark = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const t = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref;
     document.documentElement.dataset.theme = t;
     const btn = document.getElementById('themeBtn');
-    if (btn) btn.textContent = t === 'dark' ? '浅色' : '深色';
+    if (btn) {
+      btn.textContent = pref === 'system' ? '跟随系统' : (t === 'dark' ? '深色' : '浅色');
+      btn.title = '主题：' + (pref === 'system' ? '跟随系统' : (t === 'dark' ? '深色' : '浅色')) + '（点击切换）';
+    }
   }
   App.applyTheme = applyTheme;
 
@@ -1267,10 +1280,20 @@
     const themeBtn = document.getElementById('themeBtn');
     if (themeBtn) {
       themeBtn.addEventListener('click', function () {
-        S.theme = S.theme === 'dark' ? 'light' : 'dark';
+        const order = ['system', 'dark', 'light'];
+        const cur = order.indexOf(S.theme) >= 0 ? S.theme : 'system';
+        S.theme = order[(order.indexOf(cur) + 1) % order.length];
         storageSet('ojq.theme', S.theme);
         applyTheme();
       });
+    }
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onSystemTheme = function () {
+        if (S.theme === 'system') applyTheme();
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onSystemTheme);
+      else if (mq.addListener) mq.addListener(onSystemTheme);
     }
     const chip = document.getElementById('userChip');
     if (chip) chip.addEventListener('click', openAccountModal);

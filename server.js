@@ -14,6 +14,7 @@ const notify = require('./lib/notify');
 const ws = require('./lib/ws');
 const clarify = require('./lib/clarify');
 const users = require('./lib/users');
+const submissionId = require('./lib/submission-id');
 const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '28503', 10);
@@ -130,6 +131,7 @@ function normalizeProblem(body) {
     title: safeString(body.title, 200).trim(),
     source: safeString(body.source, 100).trim() || '本地题库',
     difficulty: safeString(body.difficulty, 20).trim(),
+    difficultyStars: clampInt(body.difficultyStars, 0, 5, 0),
     tags: safeTags(body.tags),
     knowledge: safeTags(body.knowledge),
     description: safeString(body.description, 500000),
@@ -140,6 +142,8 @@ function normalizeProblem(body) {
     tests: normalizeCases(body.tests, true),
     timeLimit: clampInt(body.timeLimit, 100, 20000, 1000),
     memoryLimit: clampInt(body.memoryLimit, 16, 4096, 256),
+    codeLimitKB: clampInt(body.codeLimitKB, 1, 1024, 600),
+    stackLimitKB: clampInt(body.stackLimitKB, 0, 65536, 0),
     strictOutput: !!body.strictOutput,
     balloonColor: safeString(body.balloonColor, 20).trim(),
     judgeType: body.judgeType === 'special' ? 'special' : 'normal',
@@ -177,20 +181,28 @@ function normalizeList(body, existing) {
   return list;
 }
 
-function dayOfYear(d) {
-  const start = new Date(d.getFullYear(), 0, 1);
-  return Math.floor((d - start) / 86400000) + 1;
+/** 生成提交号：雪花 ID 作为内部序号，SHA-512 前 12 位作为用户可见 sid。 */
+function generateSid() {
+  for (let i = 0; i < 10; i++) {
+    const snowflake = submissionId.nextSnowflakeId();
+    const sid = submissionId.submissionCode(snowflake);
+    if (!store.state.submissions.some((s) => s.sid === sid)) return { sid, snowflake };
+  }
+  throw new Error('无法生成唯一提交代号，请稍后重试');
 }
 
-function generateSid(langDigit) {
-  const now = new Date();
-  const yy = String(now.getFullYear() % 100).padStart(2, '0');
-  const doy = String(dayOfYear(now)).padStart(3, '0');
-  const key = yy + doy + langDigit;
-  const n = (parseInt(store.state.counters[key], 10) || 0) + 1;
-  store.state.counters[key] = n;
-  store.save('counters');
-  return key + String(n).padStart(6, '0');
+function codeLimitKB(problem) {
+  return Math.max(1, Number(problem && problem.codeLimitKB) || 600);
+}
+
+/** 按 UTF-8 字节数检查代码长度；超过题目上限时返回可直接展示的中文错误。 */
+function checkCodeLimit(problem, code) {
+  const limitKB = codeLimitKB(problem);
+  const bytes = Buffer.byteLength(String(code || ''), 'utf8');
+  if (bytes > limitKB * 1024) {
+    return '代码长度超过限制：题目限制 ' + limitKB + ' KB，当前 ' + Math.ceil(bytes / 1024) + ' KB';
+  }
+  return '';
 }
 
 function standardsFor(lang) {
@@ -444,8 +456,10 @@ async function handleApi(req, res, url) {
     const std = String(body.std || '');
     const standards = standardsFor(lang);
     if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
-    const code = safeString(body.code, 600000);
+    const code = safeString(body.code, 2 * 1024 * 1024);
     if (!code.trim()) bad(400, '代码不能为空');
+    const overLimit = checkCodeLimit(problem, code);
+    if (overLimit) bad(400, overLimit);
     const user = userName;
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再提交');
     let listId = safeString(body.listId, 20);
@@ -453,9 +467,11 @@ async function handleApi(req, res, url) {
       const list = store.state.lists.find((l) => l.id === listId);
       if (!list) listId = '';
     }
-    const sid = generateSid(judge.LANGS[lang].digit);
+    const generated = generateSid();
+    const sid = generated.sid;
     const sub = {
       sid,
+      snowflake: generated.snowflake,
       problemId: problem.id,
       user,
       lang,
@@ -486,13 +502,15 @@ async function handleApi(req, res, url) {
     const std = String(body.std || '');
     const standards = standardsFor(lang);
     if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
-    const code = safeString(body.code, 600000);
+    const code = safeString(body.code, 2 * 1024 * 1024);
     if (!code.trim()) bad(400, '代码不能为空');
     let problem = null;
     if (body.problemId) {
       problem = store.getProblem(String(body.problemId));
       if (!problem) bad(400, '题目不存在');
     }
+    const overLimit = checkCodeLimit(problem || { codeLimitKB: 600 }, code);
+    if (overLimit) bad(400, overLimit);
     const customInput = typeof body.input === 'string' ? body.input : null;
     let runTests;
     if (customInput !== null && customInput !== undefined) {
@@ -816,7 +834,7 @@ async function handleApi(req, res, url) {
       const lang = safeString(body.lang, 10);
       if (!problemId || !judge.LANGS[lang]) bad(400, '参数错误');
       const key = user + '|' + problemId + '|' + lang;
-      store.state.drafts[key] = { code: safeString(body.code, 600000), updatedAt: new Date().toISOString() };
+      store.state.drafts[key] = { code: safeString(body.code, 2 * 1024 * 1024), updatedAt: new Date().toISOString() };
       store.save('drafts');
       return json(res, { ok: true, updatedAt: store.state.drafts[key].updatedAt });
     }

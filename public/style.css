@@ -329,6 +329,14 @@ tr:hover .ptitle { color: var(--accent); }
 .ptags .chip { line-height: 16px; font-size: 10.5px; margin-top: 2px; }
 .src-sm { color: var(--text-muted); font-size: 11px; }
 
+.stars {
+  color: var(--warn);
+  font-size: 11px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.stars-chip { color: var(--warn); }
+
 /* 判题状态小徽章 */
 .st {
   display: inline-block;
@@ -357,6 +365,21 @@ tr:hover .ptitle { color: var(--accent); }
 .lang-cell { text-align: center; min-width: 48px; }
 
 /* ---------- 题目页 ---------- */
+.problem-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 12px;
+}
+.problem-nav .btn { text-decoration: none; }
+.problem-nav .btn.disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.problem-nav-pos { margin-left: auto; }
+
 .problem-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
@@ -475,6 +498,8 @@ tr:hover .ptitle { color: var(--accent); }
 }
 
 .editor {
+  --ed-font-size: 13px;
+  --ed-line-height: 20px;
   position: relative;
   display: flex;
   height: 440px;
@@ -489,7 +514,9 @@ tr:hover .ptitle { color: var(--accent); }
   color: var(--text-muted);
   background: var(--bg-soft);
   border-right: 1px solid var(--border);
-  font: 13px/20px var(--mono);
+  font-family: var(--mono);
+  font-size: var(--ed-font-size);
+  line-height: var(--ed-line-height);
   overflow: hidden;
   user-select: none;
 }
@@ -500,7 +527,9 @@ tr:hover .ptitle { color: var(--accent); }
   inset: 0;
   margin: 0;
   padding: 10px 12px;
-  font: 13px/20px var(--mono);
+  font-family: var(--mono);
+  font-size: var(--ed-font-size);
+  line-height: var(--ed-line-height);
   tab-size: 4;
   white-space: pre;
   color: var(--code-text);
@@ -522,7 +551,9 @@ tr:hover .ptitle { color: var(--accent); }
   background: transparent;
   color: transparent;
   caret-color: var(--text-strong);
-  font: 13px/20px var(--mono);
+  font-family: var(--mono);
+  font-size: var(--ed-font-size);
+  line-height: var(--ed-line-height);
   tab-size: 4;
   white-space: pre;
   overflow: auto;

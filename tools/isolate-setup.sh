@@ -47,6 +47,12 @@ OS_RELEASE_FILE="${OJ_OS_RELEASE:-/etc/os-release}"
 OS_ID=""; OS_LIKE=""; OS_VERSION=""; OS_CODENAME=""; OS_PRETTY=""
 SUITE_KNOWN="jammy noble resolute bookworm trixie"
 SUITE_TABLE="ubuntu:22.04:jammy-isolate ubuntu:24.04:noble-isolate ubuntu:26.04:resolute-isolate debian:12:bookworm-isolate debian:13:trixie-isolate"
+# Debian / Ubuntu 及常见衍生版的 os-release ID；未列入的衍生版再用
+# /etc/debian_version + dpkg 兜底。README 对外仍只写 Debian / Ubuntu 系。
+DEBIAN_IDS="debian ubuntu kubuntu lubuntu xubuntu ubuntukylin ubuntu-kylin \
+ubuntustudio ubuntumate ubuntubudgie ubuntucinnamon linuxmint lmde \
+kali devuan deepin uos openkylin kylin neokylin nf founder zhongkefangde \
+pop elementary zorin mx parrot raspbian"
 
 read_os_release() {
   OS_ID=""; OS_LIKE=""; OS_VERSION=""; OS_CODENAME=""; OS_PRETTY=""
@@ -79,12 +85,22 @@ read_os_release() {
 # Debian 包的 4754 root:isolate、/etc/isolate 与 /etc/subuid 布局也都依赖 dpkg/apt。
 # Fedora 的 dnf 源没有 IOI isolate（只有无关的 rubygem-isolate），因此不做 Fedora 安装路径。
 is_debian_family() {
-  case "$OS_ID" in
-    debian|ubuntu) return 0 ;;
-  esac
-  case " $OS_LIKE " in
+  local id_lc like_lc item
+  id_lc="$(printf '%s' "$OS_ID" | tr '[:upper:]' '[:lower:]')"
+  like_lc="$(printf '%s' "$OS_LIKE" | tr '[:upper:]' '[:lower:]')"
+
+  for item in $DEBIAN_IDS; do
+    [ "$id_lc" = "$item" ] && return 0
+  done
+  case " $like_lc " in
     *" debian "*|*" ubuntu "*) return 0 ;;
   esac
+
+  # 兜底：真实 os-release 且系统带 Debian 的 /etc/debian_version + dpkg。
+  # 这样即使衍生版 ID 不在列表里、也没写 ID_LIKE，仍能识别为 Debian 系。
+  if [ -z "${OJ_OS_RELEASE:-}" ] && [ -r /etc/debian_version ] && command -v dpkg >/dev/null 2>&1; then
+    return 0
+  fi
   return 1
 }
 
@@ -143,19 +159,35 @@ detect_suite() {
       *" debian "*) base_id="debian" ;;
     esac
   fi
-  if [ -n "$base_id" ] && [ -n "$OS_VERSION" ]; then
+  # Debian 衍生版：优先按 ID 映射；未写 ID_LIKE 的也归入 Debian 家族。
+  if [ -z "$base_id" ] && is_debian_family; then
+    case "$(printf '%s' "$OS_ID" | tr '[:upper:]' '[:lower:]')" in
+      ubuntu|kubuntu|lubuntu|xubuntu|ubuntukylin|ubuntu-kylin|ubuntustudio|ubuntumate|ubuntubudgie|ubuntucinnamon|linuxmint|pop|elementary|zorin)
+        base_id="ubuntu" ;;
+      *) base_id="debian" ;;
+    esac
+  fi
+  local suite_version="$OS_VERSION"
+  # Deepin / UOS / Kali 等衍生版的 VERSION_ID 是自己的版本号，不是 Debian 版本号；
+  # 真实系统优先用 /etc/debian_version 选对应的 Debian 套件。
+  if [ "$base_id" = "debian" ] && [ -z "${OJ_OS_RELEASE:-}" ] && [ -r /etc/debian_version ]; then
+    local dv
+    dv="$(head -n 1 /etc/debian_version 2>/dev/null | cut -d. -f1 | tr -dc '0-9')"
+    [ -n "$dv" ] && suite_version="$dv"
+  fi
+  if [ -n "$base_id" ] && [ -n "$suite_version" ]; then
     local item b rest v s
     for item in $SUITE_TABLE; do
       b="${item%%:*}"; rest="${item#*:}"; v="${rest%%:*}"; s="${rest##*:}"
       [ "$b" = "$base_id" ] || continue
-      case "$OS_VERSION" in
-        "$v"|"$v".*) SUITE="$s"; SUITE_REASON="按 ${base_id} ${OS_VERSION} 版本匹配"; return 0 ;;
+      case "$suite_version" in
+        "$v"|"$v".*) SUITE="$s"; SUITE_REASON="按 ${base_id} ${suite_version} 版本匹配"; return 0 ;;
       esac
     done
     local near=""
-    near="$(pick_closest_suite "$base_id" "$OS_VERSION")"
+    near="$(pick_closest_suite "$base_id" "$suite_version")"
     if [ -n "$near" ]; then
-      SUITE="$near"; SUITE_REASON="无 ${OS_VERSION} 专用套件，按版本就近选择较低 LTS"; return 0
+      SUITE="$near"; SUITE_REASON="无 ${suite_version} 专用套件，按版本就近选择较低 LTS"; return 0
     fi
   fi
   return 1
@@ -188,6 +220,7 @@ print_detect() {
     print_isolate_status
     return 0
   fi
+  printf '发行版家族: Debian / Ubuntu 系（含 Debian 衍生版）\n'
   if detect_suite; then
     printf '源套件    : %s（%s）\n' "$SUITE" "$SUITE_REASON"
     local rc=0

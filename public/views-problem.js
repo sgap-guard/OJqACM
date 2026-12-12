@@ -30,12 +30,37 @@
       return;
     }
 
-    let examList = null;
+    let contextList = null;
     if (query && query.list) {
-      examList = S.lists.find(function (l) { return l.id === query.list; }) || null;
-      if (examList && examList.mode !== 'exam') examList = null;
+      contextList = S.lists.find(function (l) { return l.id === query.list; }) || null;
     }
+    const examList = contextList && contextList.mode === 'exam' ? contextList : null;
     if (examList) S.activeExamListId = examList.id;
+
+    const navPool = contextList
+      ? contextList.problemIds.map(function (pid) {
+        return S.problems.find(function (x) { return x.id === pid; });
+      }).filter(Boolean)
+      : S.problems;
+    const navIndex = navPool.findIndex(function (x) { return x.id === p.id; });
+    const prevProblem = navIndex > 0 ? navPool[navIndex - 1] : null;
+    const nextProblem = navIndex >= 0 && navIndex < navPool.length - 1 ? navPool[navIndex + 1] : null;
+    function navHref(target) {
+      return '#/problem/' + encodeURIComponent(target.id) +
+        (contextList ? '?list=' + encodeURIComponent(contextList.id) : '');
+    }
+    function navButton(target, text) {
+      if (!target) {
+        return '<span class="btn small disabled" aria-disabled="true">' + text + '</span>';
+      }
+      return '<a class="btn small" href="' + navHref(target) + '" title="' +
+        esc(target.id + ' · ' + target.title) + '">' + text + '</a>';
+    }
+    const problemNav = '<div class="problem-nav">' +
+      navButton(prevProblem, '← 上一题') +
+      navButton(nextProblem, '下一题 →') +
+      '<span class="problem-nav-pos small muted">第 ' + (navIndex + 1) + ' / ' + navPool.length + ' 题' +
+      (contextList ? ' · ' + esc(contextList.name) : '') + '</span></div>';
 
     let curLang = App.LANG_ORDER.indexOf(S.editorLang) >= 0 ? S.editorLang : 'cpp';
     let initialCode = S.codeCache[p.id + ':' + curLang];
@@ -48,7 +73,9 @@
 
     const chips = [];
     if (p.source) chips.push('<span class="meta-chip">' + esc(p.source) + '</span>');
-    if (p.difficulty) chips.push('<span class="meta-chip">难度：' + esc(p.difficulty) + '</span>');
+    const starText = App.stars(p.difficultyStars);
+    if (starText) chips.push('<span class="meta-chip stars-chip" title="难度指数 ' + esc(p.difficultyStars) + ' / 5">难度：' + starText + '</span>');
+    else if (p.difficulty) chips.push('<span class="meta-chip">难度：' + esc(p.difficulty) + '</span>');
     (p.tags || []).forEach(function (t) { chips.push('<span class="chip">#' + esc(t) + '</span>'); });
     (p.knowledge || []).forEach(function (t) { chips.push('<span class="chip">' + esc(t) + '</span>'); });
     chips.push('<span class="meta-chip">' + esc(p.id) + '</span>');
@@ -77,10 +104,13 @@
       '<button class="btn" id="exportProblemBtn">导出题目包</button>' +
       '<button class="btn danger" id="delProblemBtn">删除</button></div>' +
       examBanner +
+      problemNav +
       '<div class="problem-layout">' +
       '<section class="pane"><h2 class="pane-title">题目描述</h2>' +
       '<div class="statement-meta">' + chips.join('') + '</div>' +
-      '<div class="limits">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · ' + (p.judgeType === 'special' ? '评测：特殊评判' : ('比对：' + (p.strictOutput ? '严格' : '忽略行末空格'))) + '</div>' +
+      '<div class="limits">时间限制 ' + p.timeLimit + ' ms · 内存限制 ' + p.memoryLimit + ' MB · 代码 ≤ ' + (p.codeLimitKB || 600) + ' KB · ' +
+        (p.stackLimitKB ? '栈 ≤ ' + p.stackLimitKB + ' KB' : '栈不限') + ' · ' +
+        (p.judgeType === 'special' ? '评测：特殊评判' : ('比对：' + (p.strictOutput ? '严格' : '忽略行末空格'))) + '</div>' +
       '<div class="md">' + App.md(p.description) + '</div>' +
       (p.inputFormat ? '<div class="md"><h3>输入格式</h3>' + App.md(p.inputFormat) + '</div>' : '') +
       (p.outputFormat ? '<div class="md"><h3>输出格式</h3>' + App.md(p.outputFormat) + '</div>' : '') +
@@ -93,9 +123,12 @@
         return '<option value="' + l + '"' + (l === curLang ? ' selected' : '') + '>' + esc(App.LANGS[l].name) + '</option>';
       }).join('') + '</select>' +
       '<select id="stdSel" class="select">' + stdOptions(curLang) + '</select>' +
+      '<select id="fontSel" class="select" title="编辑器字号">' + [12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24].map(function (n) {
+        return '<option value="' + n + '"' + (n === S.editorFontSize ? ' selected' : '') + '>' + n + ' px</option>';
+      }).join('') + '</select>' +
       '<button class="btn small" id="tplBtn">模板</button>' +
-      '<button class="btn small" id="fmtKr">格式化 KR</button>' +
-      '<button class="btn small" id="fmtAllman">格式化 Allman</button>' +
+      '<select id="fmtSel" class="select" title="格式化">' +
+      '<option value="">格式化…</option><option value="kr">KR 风格</option><option value="allman">Allman 风格</option></select>' +
       '<span class="spacer"></span>' + compWarn +
       '<button class="btn small" id="draftBtn" data-draft-btn>存草稿</button>' +
       '</div>' +
@@ -114,9 +147,13 @@
       '</section></div>'
     );
 
-    const ed = window.OJEditor.create(App.$('#editorHost'), { lang: curLang, value: initialCode, height: 560 });
+    const ed = window.OJEditor.create(App.$('#editorHost'), {
+      lang: curLang, value: initialCode, height: 560, fontSize: S.editorFontSize
+    });
     const langSel = App.$('#langSel');
     const stdSel = App.$('#stdSel');
+    const fontSel = App.$('#fontSel');
+    const fmtSel = App.$('#fmtSel');
     const resultHost = App.$('#resultHost');
     const submitBtn = App.$('#submitBtn');
     const runBtn = App.$('#runBtn');
@@ -157,18 +194,23 @@
     stdSel.addEventListener('change', function () {
       try { localStorage.setItem('ojq.std.' + curLang, stdSel.value); } catch (e) { /* ignore */ }
     });
+    fontSel.addEventListener('change', function () {
+      const n = Number(fontSel.value) || 13;
+      S.editorFontSize = n;
+      ed.setFontSize(n);
+      try { localStorage.setItem('ojq.fontSize', String(n)); } catch (e) { /* ignore */ }
+    });
 
     App.$('#tplBtn').addEventListener('click', function () {
       if (ed.getValue().trim() && !window.confirm('将使用代码模板覆盖当前内容，继续？')) return;
       ed.setValue(S.templates[curLang] || App.FALLBACK_TEMPLATES[curLang] || '');
     });
-    App.$('#fmtKr').addEventListener('click', function () {
-      ed.setValue(window.OJEditor.format(ed.getValue(), curLang, 'kr'));
-      App.toast('已格式化为 KR 风格', 'ok');
-    });
-    App.$('#fmtAllman').addEventListener('click', function () {
-      ed.setValue(window.OJEditor.format(ed.getValue(), curLang, 'allman'));
-      App.toast('已格式化为 Allman 风格', 'ok');
+    fmtSel.addEventListener('change', function () {
+      const style = fmtSel.value;
+      if (!style) return;
+      ed.setValue(window.OJEditor.format(ed.getValue(), curLang, style));
+      App.toast(style === 'kr' ? '已格式化为 KR 风格' : '已格式化为 Allman 风格', 'ok');
+      fmtSel.value = '';
     });
     App.$('#draftBtn').addEventListener('click', async function () {
       this.disabled = true;
@@ -180,10 +222,20 @@
       } finally { this.disabled = false; }
     });
 
+    function codeSizeError(code) {
+      const limitKB = Math.max(1, Number(p.codeLimitKB) || 600);
+      const bytes = new TextEncoder().encode(code).length;
+      return bytes > limitKB * 1024
+        ? '代码长度超过限制：题目限制 ' + limitKB + ' KB，当前 ' + Math.ceil(bytes / 1024) + ' KB'
+        : '';
+    }
+
     async function doSubmit() {
       if (!S.online) { App.toast('离线单文件版无法判题，请运行 node server.js', 'err'); return; }
       const code = ed.getValue();
       if (!code.trim()) { App.toast('代码不能为空', 'err'); return; }
+      const tooLong = codeSizeError(code);
+      if (tooLong) { App.toast(tooLong, 'err'); return; }
       const lang = langSel.value;
       const std = stdSel.value;
       let listId = '';
@@ -213,6 +265,8 @@
       if (!S.online) { App.toast('离线单文件版无法运行代码，请运行 node server.js', 'err'); return; }
       const code = ed.getValue();
       if (!code.trim()) { App.toast('代码不能为空', 'err'); return; }
+      const tooLong = codeSizeError(code);
+      if (tooLong) { App.toast(tooLong, 'err'); return; }
       const payload = { problemId: p.id, lang: langSel.value, std: stdSel.value, code: code };
       if (custom) {
         const inputText = App.$('#customInput').value;
@@ -267,9 +321,10 @@
 
   function defaultProblem() {
     return {
-      title: '', source: '本地题库', difficulty: '', tags: [], knowledge: [],
+      title: '', source: '本地题库', difficulty: '', difficultyStars: 0, tags: [], knowledge: [],
       description: '', inputFormat: '', outputFormat: '', hint: '',
       samples: [], tests: [], timeLimit: 1000, memoryLimit: 256,
+      codeLimitKB: 600, stackLimitKB: 0,
       strictOutput: false, judgeType: 'normal',
       specialJudge: { mode: 'float', eps: 1e-6, lang: 'cpp', code: '' },
       origin: 'local'
@@ -306,8 +361,15 @@
       '<div class="field"><label>标题 *</label><input id="pf_title" class="input" maxlength="200"></div>' +
       '<div class="field"><label>来源</label><input id="pf_source" class="input" maxlength="100" placeholder="本地题库 / 洛谷 P1001"></div>' +
       '<div class="field"><label>难度</label><input id="pf_difficulty" class="input" maxlength="20" placeholder="入门 / 简单 / 中等 / 困难"></div>' +
+      '<div class="field"><label>难度指数（可选）</label><select id="pf_stars" class="select">' +
+      '<option value="0">无星（最简单 / 未设置）</option>' +
+      [1, 2, 3, 4, 5].map(function (n) {
+        return '<option value="' + n + '">' + '★'.repeat(n) + '（' + n + ' 星）</option>';
+      }).join('') + '</select></div>' +
       '<div class="field"><label>时间限制（ms）</label><input id="pf_time" class="input" type="number" min="100" max="20000"></div>' +
       '<div class="field"><label>内存限制（MB）</label><input id="pf_mem" class="input" type="number" min="16" max="4096"></div>' +
+      '<div class="field"><label>代码长度上限（KB）</label><input id="pf_code" class="input" type="number" min="1" max="1024"></div>' +
+      '<div class="field"><label>栈限制（KB，0=不限制）</label><input id="pf_stack" class="input" type="number" min="0" max="65536"></div>' +
       '<div class="field"><label>标签（逗号分隔）</label><input id="pf_tags" class="input" placeholder="基础, 模拟"></div>' +
       '<div class="field"><label>知识点（可选，逗号分隔）</label><input id="pf_knowledge" class="input" placeholder="二分, 动态规划"></div>' +
       '<div class="field"><label>输出比对</label><label class="inline"><input type="checkbox" id="pf_strict"> 严格比对（默认忽略行末空格与末尾空行）</label></div>' +
@@ -355,8 +417,11 @@
     App.$('#pf_title').value = base.title || '';
     App.$('#pf_source').value = base.source || '';
     App.$('#pf_difficulty').value = base.difficulty || '';
+    App.$('#pf_stars').value = String(Math.max(0, Math.min(5, Math.round(Number(base.difficultyStars) || 0))));
     App.$('#pf_time').value = base.timeLimit || 1000;
     App.$('#pf_mem').value = base.memoryLimit || 256;
+    App.$('#pf_code').value = base.codeLimitKB || 600;
+    App.$('#pf_stack').value = base.stackLimitKB || 0;
     App.$('#pf_tags').value = (base.tags || []).join(', ');
     App.$('#pf_knowledge').value = (base.knowledge || []).join(', ');
     App.$('#pf_strict').checked = !!base.strictOutput;
@@ -523,6 +588,7 @@
         title: title,
         source: App.$('#pf_source').value.trim() || '本地题库',
         difficulty: App.$('#pf_difficulty').value.trim(),
+        difficultyStars: Math.max(0, Math.min(5, Math.round(Number(App.$('#pf_stars').value) || 0))),
         tags: splitList(App.$('#pf_tags').value),
         knowledge: splitList(App.$('#pf_knowledge').value),
         description: App.$('#pf_desc').value,
@@ -537,6 +603,8 @@
         }),
         timeLimit: Math.max(100, Math.min(20000, Number(App.$('#pf_time').value) || 1000)),
         memoryLimit: Math.max(16, Math.min(4096, Number(App.$('#pf_mem').value) || 256)),
+        codeLimitKB: Math.max(1, Math.min(1024, Number(App.$('#pf_code').value) || 600)),
+        stackLimitKB: Math.max(0, Math.min(65536, Number(App.$('#pf_stack').value) || 0)),
         strictOutput: App.$('#pf_strict').checked,
         balloonColor: App.$('#pf_balloon').value.trim(),
         judgeType: App.$('#pf_judgeType').value === 'special' ? 'special' : 'normal',

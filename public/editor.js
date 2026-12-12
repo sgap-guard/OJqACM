@@ -873,6 +873,7 @@
     opts = opts || {};
     const state = {
       lang: opts.lang || 'cpp',
+      fontSize: Math.max(11, Math.min(24, Math.round(Number(opts.fontSize) || 13))),
       completions: [],
       compIndex: 0,
       compStart: 0,
@@ -883,6 +884,8 @@
     container.innerHTML = '';
     const root = document.createElement('div');
     root.className = 'editor';
+    root.style.setProperty('--ed-font-size', state.fontSize + 'px');
+    root.style.setProperty('--ed-line-height', Math.round(state.fontSize * 1.55) + 'px');
 
     const gutter = document.createElement('div');
     gutter.className = 'ed-gutter';
@@ -930,10 +933,17 @@
       for (let i = 1; i <= n; i++) nums.push(String(i));
       gpre.textContent = nums.join('\n');
       const digits = String(n).length;
-      gutter.style.minWidth = Math.max(46, digits * 8 + 24) + 'px';
+      gutter.style.minWidth = Math.max(46, digits * Math.round(state.fontSize * 0.62) + 24) + 'px';
       hl.scrollTop = ta.scrollTop;
       hl.scrollLeft = ta.scrollLeft;
       gutter.scrollTop = ta.scrollTop;
+    }
+
+    function setFontSize(size) {
+      state.fontSize = Math.max(11, Math.min(24, Math.round(Number(size) || 13)));
+      root.style.setProperty('--ed-font-size', state.fontSize + 'px');
+      root.style.setProperty('--ed-line-height', Math.round(state.fontSize * 1.55) + 'px');
+      sync();
     }
 
     function focus() { ta.focus(); }
@@ -1272,6 +1282,7 @@
       getValue,
       setValue,
       setLang,
+      setFontSize,
       focus,
       closePopup,
       element: ta
