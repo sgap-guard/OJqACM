@@ -126,7 +126,7 @@ D:\OJqACM
 
 ### 3.1 环境要求
 
-- Node.js：开发与测试版本为 **v26.13.1**，建议 Node 22 及以上（自动读取浏览器 Cookie 依赖新版 Node 的 SQLite 能力）。
+- Node.js：开发与测试版本为 **v26.13.1**，建议 Node 22 及以上（自动读取浏览器 Cookie 依赖新版 Node 的 SQLite 能力）。如果还没有安装 Node.js，按 3.1.1 操作；下面以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12），安装后至少应满足 `node -v` 为 v22 及以上。
 - 编译器（Windows 默认搜索位置）：
   - C / C++：`D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`
   - Python：`D:\Program Files\Python315\python.exe`
@@ -136,6 +136,143 @@ D:\OJqACM
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
   - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题自动进沙箱，未安装或探测失败时也回退本机进程。
+
+### 3.1.1 安装 Node.js（Windows / Debian / Fedora）
+
+如果 `node -v` 已经输出 v22 或更高版本，可以跳过本节。Linux 的 Debian / Ubuntu 和 Fedora **优先使用各自发行版的官方软件源**；只有官方源提供的版本低于 v22 时，才用 Node 官方二进制作为备选。Windows 和 Linux 备选路径以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12 查询）。项目开发测试版本是 v26.13.1，安装后如遇异常，请在 AtomGit 提交 Issue。
+
+> 本节只解决 Node.js 运行时安装。**Fedora 仍不是本项目的判题后端支持发行版**；在 Fedora 上判题使用本机进程，不安装 isolate（见上文与第 12 节）。
+
+#### 3.1.1.1 二进制镜像入口（Windows 安装 / Linux 备选）
+
+Linux 先使用发行版官方源；官方源版本不足时，再用下表中的 Node 官方二进制包。镜像优先级如下：
+
+| 优先级 | 镜像 | 地址 |
+| --- | --- | --- |
+| 1 | 清华 TUNA | <https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/> |
+| 2 | 南京大学 NJU | <https://mirrors.nju.edu.cn/nodejs-release/> |
+| 3 | 教育网联合镜像站 | <https://mirrors.cernet.edu.cn/nodejs-release/> |
+
+教育网联合镜像站会根据网络把请求跳转到成员镜像；需要固定来源时使用清华或南大地址。三个入口都同步 Node 官方 release 文件。下面的命令默认使用清华镜像，把 `MIRROR`（PowerShell 为 `$MIRROR`）换成南大地址即可切换。
+
+#### 3.1.1.2 Windows（PowerShell + MSI）
+
+图形界面安装：
+
+1. 打开上表中的清华或南大镜像，进入 `v26.15.0/` 目录。
+2. 按 CPU 选择 `node-v26.15.0-x64.msi`（Intel/AMD 64 位）或 `node-v26.15.0-arm64.msi`（ARM64）。
+3. 双击安装，保持默认选项，确认勾选 `Add to PATH`。
+4. 关闭并重新打开 PowerShell 或终端，再执行 3.1.1.5 的验证命令。
+
+也可以用 PowerShell 下载并安装：
+
+```powershell
+$VERSION = "v26.15.0"
+$ARCH = "x64"  # ARM64 电脑改为 "arm64"
+$MIRROR = "https://mirrors.tuna.tsinghua.edu.cn/nodejs-release"
+$FILE = "node-$VERSION-$ARCH.msi"
+
+Invoke-WebRequest "$MIRROR/$VERSION/$FILE" -OutFile "$env:TEMP\$FILE"
+Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\$FILE`"" -Wait
+```
+
+安装完成后**重新打开终端**。如果没有管理员权限，MSI 可能被系统拒绝；请改用管理员 PowerShell，或按上面的图形界面步骤安装。
+
+#### 3.1.1.3 Debian / Ubuntu（优先 apt 官方源）
+
+先使用发行版官方源安装：
+
+```bash
+sudo apt update
+sudo apt install -y nodejs npm
+node -v
+```
+
+如果 `node -v` 已经是 v22 或更高版本，安装完成，不需要再装二进制包。
+
+如果低于 v22，保留已安装的 apt 包，再用 Node 官方二进制作为备选：
+
+```bash
+sudo apt install -y curl xz-utils
+
+NODE_VERSION=v26.15.0
+NODE_ARCH=x64          # ARM64 改为 arm64
+MIRROR=https://mirrors.tuna.tsinghua.edu.cn/nodejs-release
+
+cd /tmp
+curl -fLO "$MIRROR/$NODE_VERSION/node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
+
+sudo mkdir -p /usr/local/lib/nodejs
+sudo tar -xJf "node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz" -C /usr/local/lib/nodejs
+
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/node" /usr/local/bin/node
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npm" /usr/local/bin/npm
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npx" /usr/local/bin/npx
+hash -r
+```
+
+如果 `command -v node` 仍指向 apt 安装的 `/usr/bin/node`，把 `/usr/local/bin` 放到 `PATH` 前面。例如在 `~/.bashrc` 末尾加入：
+
+```bash
+export PATH=/usr/local/bin:$PATH
+```
+
+然后执行 `source ~/.bashrc`，或重新打开终端。
+
+#### 3.1.1.4 Fedora（优先 dnf 官方源）
+
+先使用 Fedora 官方源安装：
+
+```bash
+sudo dnf install -y nodejs npm
+node -v
+```
+
+如果 `node -v` 已经是 v22 或更高版本，安装完成，不需要再装二进制包。
+
+如果低于 v22，保留已安装的 dnf 包，再用 Node 官方二进制作为备选：
+
+```bash
+sudo dnf install -y curl xz
+
+NODE_VERSION=v26.15.0
+NODE_ARCH=x64          # ARM64 改为 arm64
+MIRROR=https://mirrors.tuna.tsinghua.edu.cn/nodejs-release
+
+cd /tmp
+curl -fLO "$MIRROR/$NODE_VERSION/node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
+
+sudo mkdir -p /usr/local/lib/nodejs
+sudo tar -xJf "node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz" -C /usr/local/lib/nodejs
+
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/node" /usr/local/bin/node
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npm" /usr/local/bin/npm
+sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npx" /usr/local/bin/npx
+hash -r
+```
+
+如果 `command -v node` 仍指向 dnf 安装的旧版本，把 `/usr/local/bin` 放到 `PATH` 前面。Fedora 上的 Node 安装完成后，判题仍按 3.1 节回退到本机进程，不表示支持 isolate 沙箱。
+
+#### 3.1.1.5 验证版本
+
+Windows PowerShell 或 Linux 终端执行：
+
+```bash
+node -v
+npm -v
+```
+
+预期：
+
+- `node -v` 最低要求是 v22.x；Windows 或 Linux 备选二进制路径应输出 `v26.15.0`，Linux 官方源可能是其他 v22+ 版本。
+- `npm -v` 能输出版本号即可；Linux 官方源安装的是发行版打包的 npm，Windows 与官方二进制自带 npm。
+- 再检查 Node 的 SQLite 能力（项目读取浏览器 Cookie 需要）：
+
+```bash
+node -e "require('node:sqlite'); console.log('node:sqlite OK')"
+```
+
+Node 22 可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要能随后看到 `node:sqlite OK`。看到 `node:sqlite OK` 即通过。检查可执行文件路径：Linux 使用 `command -v node`，Windows PowerShell 使用 `Get-Command node`。如果版本仍是旧版，先关闭并重开终端；Linux 还可以执行 `hash -r`。使用官方二进制备选时，确认 `/usr/local/bin` 在 `PATH` 中位于 `/usr/bin` 之前；如果官方源版本已经达标，以 `command -v node` 指向发行版安装路径为准。
 
 
 ### 3.2 启动服务
