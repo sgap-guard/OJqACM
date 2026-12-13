@@ -381,7 +381,7 @@ hash -r
 gdb --version | head -n1
 ```
 
-构建 Python 3.15（Debian / Ubuntu 与 Fedora 的依赖名不同，见下面的注释）：
+构建 Python 3.15（非比选，最低标准3.11即可）（Debian / Ubuntu 与 Fedora 的依赖名不同，见下面的注释）：
 
 ```bash
 # Debian / Ubuntu
