@@ -277,6 +277,293 @@ node -e "require('node:sqlite'); console.log('node:sqlite OK')"
 Node 22 可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要能随后看到 `node:sqlite OK`。看到 `node:sqlite OK` 即通过。检查可执行文件路径：Linux 使用 `command -v node`，Windows PowerShell 使用 `Get-Command node`。如果版本仍是旧版，先关闭并重开终端；Linux 还可以执行 `hash -r`。使用官方二进制备选时，确认 `/usr/local/bin` 在 `PATH` 中位于 `/usr/bin` 之前；如果官方源版本已经达标，以 `command -v node` 指向发行版安装路径为准。
 
 
+### 3.1.2 安装编译器、调试器、JDK 与 Python（Windows / Debian / Fedora）
+
+判题实际调用 `gcc`、`g++`、`python`（Linux 为 `python3`）和 `javac` / `java`；`gdb` 只用于本地调试，不参与判题。装好后至少要满足：
+
+- C：`gcc` 支持 `-std=gnu23`。
+- C++：`g++` 支持 `-std=gnu++26`。
+- Python：3.15。
+- Java：JDK 27；项目设置页同时提供 17 / 21 / 27 三档，只有本机 JDK 支持的标准才会标记为可用。
+- GDB：能启动即可，不参与判题；不需要为了追新而单独源码构建。
+
+Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。只有官方源版本达不到上面的检查标准时，才按 3.1.2.3 使用官方或高校镜像的源码构建。
+
+#### 3.1.2.1 Debian / Ubuntu（优先 apt 官方源）
+
+```bash
+sudo apt update
+sudo apt install -y gcc g++ gdb python3
+sudo apt install -y openjdk-27-jdk
+```
+
+`openjdk-27-jdk` 是否在源中取决于发行版版本。若 apt 提示找不到该包，先查源内可用的 JDK：
+
+```bash
+apt-cache search openjdk | grep -E 'jdk|devel'
+```
+
+如果源内最新 JDK 仍低于 27，再按 3.1.2.3 处理；不要用 `default-jdk` 代替，因为它不一定提供 27。
+
+检查版本并实际编译：
+
+```bash
+gcc --version | head -n1
+g++ --version | head -n1
+gdb --version | head -n1
+python3 --version
+javac -version
+java -version
+
+printf 'int main(void){return 0;}\n' >/tmp/check.c
+gcc -std=gnu23 /tmp/check.c -o /tmp/check-c
+
+printf 'int main(){return 0;}\n' >/tmp/check.cpp
+g++ -std=gnu++26 /tmp/check.cpp -o /tmp/check-cpp
+
+printf 'public class Main{public static void main(String[] args){}}\n' >/tmp/Main.java
+javac --release 27 -d /tmp /tmp/Main.java
+```
+
+以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 或 `javac --release 27` 失败时，再使用 3.1.2.3 的镜像构建或安装包。
+
+#### 3.1.2.2 Fedora（优先 dnf 官方源）
+
+```bash
+sudo dnf install -y gcc gcc-c++ gdb python3
+sudo dnf install -y java-27-openjdk-devel
+```
+
+如果 dnf 找不到 `java-27-openjdk-devel`，先查看源内可用版本：
+
+```bash
+dnf search openjdk | grep -E 'jdk|devel'
+```
+
+同样按 3.1.2.1 的命令检查版本和 `gnu++26` / `--release 27` 编译能力。Fedora 上判题仍使用本机进程，不安装 isolate（见 3.1 与第 12 节）。
+
+#### 3.1.2.3 Linux 源码构建（仅当官方源版本不足）
+
+源码优先使用南京大学 NJU 的 GNU 镜像；GCC 16.2.0、GDB 18.1 是该镜像当前可用的版本。**如果这台机器用 isolate 判题，请安装到 `/usr/local`，不要安装到 `/opt` 或家目录**：isolate 只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，装到其他位置后沙箱内会找不到编译器。
+
+先安装构建依赖：
+
+```bash
+# Debian / Ubuntu
+sudo apt install -y build-essential flex bison texinfo \
+  libgmp-dev libmpfr-dev libmpc-dev libexpat1-dev libncurses-dev
+
+# Fedora
+sudo dnf install -y gcc gcc-c++ make flex bison texinfo \
+  gmp-devel mpfr-devel libmpc-devel expat-devel ncurses-devel
+```
+
+构建 GCC / G++：
+
+```bash
+GCC_VERSION=16.2.0
+cd /tmp
+curl -fLO "https://mirrors.nju.edu.cn/gnu/gcc/gcc-$GCC_VERSION/gcc-$GCC_VERSION.tar.xz"
+tar -xf "gcc-$GCC_VERSION.tar.xz"
+cd "gcc-$GCC_VERSION"
+./contrib/download_prerequisites
+./configure --prefix=/usr/local --enable-languages=c,c++ --disable-multilib
+make -j"$(nproc)"
+sudo make install
+hash -r
+gcc --version | head -n1
+g++ --version | head -n1
+```
+
+GDB 通常用发行版包即可；只有确实需要新版 GDB 时才编译：
+
+```bash
+GDB_VERSION=18.1
+cd /tmp
+curl -fLO "https://mirrors.nju.edu.cn/gnu/gdb/gdb-$GDB_VERSION.tar.xz"
+tar -xf "gdb-$GDB_VERSION.tar.xz"
+cd "gdb-$GDB_VERSION"
+./configure --prefix=/usr/local --disable-werror
+make -j"$(nproc)"
+sudo make install
+hash -r
+gdb --version | head -n1
+```
+
+构建 Python 3.15（Debian / Ubuntu 与 Fedora 的依赖名不同，见下面的注释）：
+
+```bash
+# Debian / Ubuntu
+sudo apt install -y build-essential libssl-dev zlib1g-dev libbz2-dev \
+  libreadline-dev libsqlite3-dev libffi-dev liblzma-dev tk-dev
+
+# Fedora
+sudo dnf install -y make gcc openssl-devel zlib-devel bzip2-devel \
+  readline-devel sqlite-devel libffi-devel xz-devel tk-devel
+
+PYTHON_VERSION=3.15.0
+cd /tmp
+curl -fLO "https://mirrors.nju.edu.cn/python/$PYTHON_VERSION/Python-$PYTHON_VERSION.tgz"
+tar -xzf "Python-$PYTHON_VERSION.tgz"
+cd "Python-$PYTHON_VERSION"
+./configure --prefix=/usr/local --enable-optimizations --with-ensurepip=install
+make -j"$(nproc)"
+sudo make altinstall
+/usr/local/bin/python3.15 --version
+```
+
+`make altinstall` 会安装 `python3.15`，不会覆盖系统的 `python3`。在「设置 → 编译器路径」中把 Python 指向 `/usr/local/bin/python3.15` 即可。
+
+如果 apt / dnf 的 JDK 低于 27，先用 NJU 的 27.0.1.1 Linux x64 包：
+
+```bash
+cd /tmp
+curl -fLO "https://mirrors.nju.edu.cn/openjdk/27.0.1.1/openjdk-27.0.1.1_linux-x64_bin.tar.gz"
+sudo tar -xzf "openjdk-27.0.1.1_linux-x64_bin.tar.gz" -C /usr/local
+export PATH=/usr/local/jdk-27.0.1.1/bin:$PATH
+javac -version
+```
+
+Windows 安装包见 3.1.2.6。OpenJDK 27 源码构建需要已安装的 JDK 26 作为 boot JDK，以及 autoconf、X11、freetype、cups、alsa 等完整依赖，步骤随发行版差异较大。确实要从源码构建时，可参考下面的示意步骤，具体依赖和参数以官方 Building OpenJDK 文档为准：
+
+```bash
+# Debian / Ubuntu
+sudo apt install -y git autoconf build-essential zip unzip \
+  libasound2-dev libcups2-dev libfontconfig1-dev libfreetype-dev \
+  libx11-dev libxext-dev libxrender-dev libxrandr-dev libxtst-dev libxt-dev
+
+# Fedora
+sudo dnf install -y git autoconf gcc gcc-c++ make zip unzip \
+  alsa-lib-devel cups-devel fontconfig-devel freetype-devel \
+  libX11-devel libXext-devel libXrender-devel libXrandr-devel \
+  libXtst-devel libXt-devel
+
+git clone https://github.com/openjdk/jdk27u.git
+cd jdk27u
+bash configure --with-boot-jdk=/path/to/jdk-26 \
+  --with-debug-level=release --prefix=/usr/local/jdk-27
+make images
+sudo make install
+```
+
+- JDK 27 项目页：<https://openjdk.org/projects/jdk/27/>
+- Building OpenJDK：<https://openjdk.org/groups/build/doc/building.html>
+- 源码仓库：<https://github.com/openjdk/jdk27u>
+
+#### 3.1.2.4 Windows：MinGW-w64（GCC / G++ / GDB）
+
+从 SDU 镜像下载支持 GNU 扩展的 x86_64 包：
+
+1. 打开 <https://mirrors.sdu.edu.cn/github-release/niXman_mingw-builds-binaries>。
+2. 进入 `16.2.0-rt_v14-rev1/`。
+3. 下载 `x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z`（Intel / AMD 64 位；不要选 i686 包）。
+4. 解压到 `D:\mingw64`，确保解压后存在 `D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`、`D:\mingw64\bin\gdb.exe`。
+
+也可以直接用 PowerShell 下载（仍需要解压）：
+
+```powershell
+$URL = "https://mirrors.sdu.edu.cn/github-release/1797118025/github-release/niXman_mingw-builds-binaries/16.2.0-rt_v14-rev1/x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z"
+Invoke-WebRequest $URL -OutFile "$env:TEMP\mingw64.7z"
+```
+
+解压后，按 3.1.2.7 将 `D:\mingw64\bin` 加入**系统变量** `Path`；保存后关闭所有 PowerShell / 终端窗口，再重新打开验证：
+
+```powershell
+gcc --version
+g++ --version
+gdb --version
+```
+
+项目默认搜索 `D:\mingw64\bin\gcc.exe` 和 `g++.exe`；如果解压到其他盘符，改为添加实际目录，或在「设置 → 编译器路径」中改。
+
+#### 3.1.2.5 Windows：Python 3.15
+
+从 NJU 镜像下载 Python 3.15.0 的 64 位安装包：
+
+下载软件安装包：<https://mirrors.nju.edu.cn/python/3.15.0/python-3.15.0-amd64.exe>
+
+
+安装时：
+
+1. 建议把安装目录改为 `D:\Program Files\Python315`，与项目默认搜索路径一致；使用默认目录也可以，之后在设置页改路径。
+2. 不要通过安装器自动加入 Path；安装完成后按 3.1.2.7 把 `D:\Program Files\Python315` 加入**系统变量** `Path`。如果使用默认目录，添加实际安装目录。
+3. 保存后关闭并重新打开 PowerShell，执行：
+
+```powershell
+python --version
+python -c "import sys; print(sys.version)"
+```
+
+应显示 Python 3.15.x。若 `python` 仍指向 Microsoft Store 的别名，请在「设置 → 应用 → 应用执行别名」中关闭 Python 的商店别名，或直接用完整路径 `D:\Program Files\Python315\python.exe` 验证。
+
+#### 3.1.2.6 Windows：OpenJDK 27
+
+NJU 镜像当前最新的 OpenJDK 目录是 `27.0.1.1`，Windows 64 位包为 `openjdk-27.0.1.1_windows-x64_bin.zip`：
+
+下载软件包体：<https://mirrors.nju.edu.cn/openjdk/27.0.1.1/openjdk-27.0.1.1_windows-x64_bin.zip>
+
+
+解压后应得到 `D:\Program Files\Java\jdk-27.0.1.1`。按 3.1.2.7 把 `D:\Program Files\Java\jdk-27.0.1.1\bin` 加入**系统变量** `Path`；保存后关闭并重新打开 PowerShell，再验证：
+
+```powershell
+javac -version
+java -version
+```
+
+验证 Java 27 标准：
+
+```powershell
+Set-Content -Path "$env:TEMP\Main.java" -Encoding ASCII `
+  -Value 'public class Main{public static void main(String[] args){}}'
+javac --release 27 -d "$env:TEMP" "$env:TEMP\Main.java"
+```
+
+`javac --release 27` 成功即表示 JDK 27 可用；如果失败，先在 `javac -version` 确认不是旧版 JDK，再检查 `PATH` 顺序。
+
+#### 3.1.2.7 通过系统高级设置添加系统 Path
+
+Windows 的 Path 统一通过图形界面加入**系统变量**，不通过命令行修改：
+
+1. 在“此电脑”上右键选择“属性”，或打开“设置 → 系统 → 关于”，点击“高级系统设置”。
+2. 在“系统属性”窗口切换到“高级”选项卡，点击“环境变量…”。
+3. 在下方的“系统变量”列表中选中 `Path`，点击“编辑…”。不要修改上面的“用户变量”。
+4. 点击“新建”，按实际安装位置分别加入以下目录（没有安装的暂不添加）：
+   - `D:\mingw64\bin`
+   - `D:\Program Files\Python315`
+   - `D:\Program Files\Java\jdk-27.0.1.1\bin`
+5. 用“上移”把这三项移到较前位置，避免旧版 gcc / python / javac 优先；不要带引号，也不要删除已有条目。
+6. 逐级点击“确定”保存。修改系统变量通常需要管理员权限，按 UAC 提示确认。
+7. 关闭**所有**已打开的 PowerShell、CMD、编辑器和 IDE，再重新打开；环境变量不会自动刷新到已运行的进程。
+
+重新打开 PowerShell 后，可用 `Get-Command gcc`、`Get-Command python`、`Get-Command javac` 检查实际解析到的路径。
+
+#### 3.1.2.8 安装后的统一检查
+
+Linux：
+
+```bash
+gcc --version | head -n1
+g++ --version | head -n1
+gdb --version | head -n1
+python3 --version
+javac -version
+java -version
+```
+
+Windows PowerShell：
+
+```powershell
+gcc --version
+g++ --version
+gdb --version
+python --version
+javac -version
+java -version
+```
+
+版本或路径不符合时，不必修改项目代码：启动服务后进入「设置 → 编译器路径」，填写 gcc / g++ / python / javac / java 的绝对路径并保存，或点“仅重新检测”。GDB 不在判题路径中，项目设置页也没有 gdb 覆盖项。
+
+
 ### 3.2 启动服务
 
 本项目默认只提供本机运行方式：服务默认监听 `127.0.0.1`，局域网设备与公网默认无法访问。Windows 双击 `start-local.bat`，Linux / macOS / Git Bash 运行 `./start-local.sh`。脚本会自动切换到自身所在目录、检查 Node.js，并用**绝对路径**启动 `server.js`（这样停止脚本能准确识别本项目的服务）。如自行修改监听地址用于局域网，网络隔离、访问控制、防火墙、备份和审计均由部署者负责，维护者不保证安全性或可行性；禁止公网部署。
@@ -398,19 +685,17 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 
 ### 5.2 提交号（SID）
 
-提交时内部先生成 **Snowflake（雪花）ID**，再计算它的 **SHA-512 十六进制摘要**，取前 **12 位**作为用户界面显示的提交号（可能包含字母）：
+提交号由 Node 内置 `crypto` 的 CSPRNG 生成 **14 位 Base62** 字符串，字符集为 `0-9A-Za-z`：
 
 ```
-雪花 ID（内部，十进制字符串） → SHA-512 → 前 12 位十六进制
-390093281763000320          → 1bdcf5747d8b…
+CSPRNG → 14 位 Base62（不可预测、不可顺序枚举）
+7Kf3Qm9xT2pL8c
 ```
 
-- 雪花 ID：41 位毫秒时间戳 + 5 位数据中心 + 5 位工作节点 + 12 位毫秒内序号，单机默认工作节点 / 数据中心均为 0；
-- 用户可见 `sid`：SHA-512 前 12 位，长度固定 12，字符集为 `0-9a-f`，因此可能出现字母；
-- 提交详情、重判、通知与 WebSocket 都使用这个 12 位 `sid`，路由已允许字母；
-- 旧提交保留原来的 12 位数字编号，新提交使用新格式，二者都能正常打开；提交列表按 `createdAt` 排序，不受编号格式影响。
-
-`OJ_SNOWFLAKE_WORKER_ID` / `OJ_SNOWFLAKE_DATACENTER_ID` 可在同一台机器跑多个实例时区分工作节点；普通单实例部署不需要设置。
+- 空间约为 `62^14 ≈ 8.36e24`（约 83 bit），远大于旧版 12 位十六进制的 48 bit；
+- 提交详情、重判、通知与 WebSocket 都使用这个 14 位 `sid`；提交路由只接受 `[0-9A-Za-z]{14}`；
+- 旧版 12 位十六进制提交号已弃用；启动时若检测到旧格式提交数据，会忽略这些记录及关联通知，并清空旧计数器；
+- 提交列表按 `createdAt` 排序，不受编号格式影响。
 
 ### 5.3 资源与恶意代码防护
 
@@ -668,7 +953,7 @@ data/
 ├─ templates.json     # 各语言模板
 ├─ drafts.json        # 草稿
 ├─ cookies.json       # 站外 Cookie（敏感）
-├─ counters.json      # 旧版提交号计数（历史兼容保留）
+├─ counters.json      # 旧版提交号计数（已弃用，可手动删除）
 ├─ config.json        # 编译器路径覆盖等配置
 ├─ notifications.json # 站内通知（个人通知与公告）
 ├─ clarifications.json # 比赛澄清（提问 / 回答 / 公告）
