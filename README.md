@@ -1024,15 +1024,20 @@ sudo apt install isolate
 # 5. 授权运行 OJ 的普通用户执行 isolate（关键，否则会报“权限不够”）
 #    Debian 包把 isolate 装成 4754 root:isolate（setuid root）：
 #    普通用户默认既不在 isolate 组、也没有 ACL，直接执行会被拒绝。
+#    自动读取当前普通用户：普通 shell 取 id -un；用 sudo 执行整段时取 SUDO_USER。
+#    如果 OJ 服务由另一个账号运行，把 OJ_USER 改成那个账号。
+OJ_USER="${SUDO_USER:-$(id -un)}"
+echo "将授权用户：$OJ_USER"
+
 #    5a 立即生效（无需重新登录，推荐）：
-sudo setfacl -m "u:$USER:r-x" /usr/bin/isolate
+sudo setfacl -m "u:$OJ_USER:r-x" /usr/bin/isolate
 #    5b 长期有效（随 apt 升级保留；需要重新登录或新终端才生效）：
-sudo usermod -aG isolate "$USER"
+sudo usermod -aG isolate "$OJ_USER"
 ```
 
 - **为什么需要第 5 步**：isolate 必须以 **setuid root** 运行（包内权限 `4754 root:isolate`，即 `-rwsr-xr--`）。root 能执行是因为 root 本身；普通用户要么属于 `isolate` 组，要么对该文件有 ACL。只装包不授权时，`isolate --version` 会报“权限不够”。ACL 立即生效，适合已经在运行 OJ 服务的窗口；加入 `isolate` 组随包升级保留，但要重新登录（或 `newgrp isolate`）才进当前会话。
-- 上面的第 5 步在**普通用户 shell** 里执行时 `$USER` 就是你的用户名；如果已经 `sudo su` 进 root shell，请把 `$USER` 换成实际用户名（例如 `liujialin`）。
-- **验证**：普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`；`ls -l /usr/bin/isolate` 应看到 `-rwsr-xr--` 与 `root isolate`。
+- 上面的第 5 步会自动取当前普通用户；不要直接依赖 `$USER`，因为在 `sudo` / root shell 中它可能是 root。若 OJ 服务由另一个账号运行，先把 `OJ_USER` 改成该账号再执行 5a/5b。脚本使用同一套解析规则（`OJ_USER` → `SUDO_USER` → `SUDO_UID` → `logname` / `id -un`），也可以用 `OJ_USER=<用户名>` 指定。
+- **验证**：以 `OJ_USER` 对应的普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`，再执行 `isolate --print-cg-root` 确认 cgroup 可用；`ls -l /usr/bin/isolate` 应看到 `-rwsr-xr--` 与 `root isolate`。
 
 也可以让脚本完成同样的五步（仅在 Debian / Ubuntu 系内自动识别源套件、自动 sudo 提权）：
 
@@ -1043,7 +1048,7 @@ bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部�
 ```
 
 - 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。
-- 没有 sudo 权限的账户请让管理员用 root 执行；脚本会用 `SUDO_USER` / `logname` 判断要授权的用户，也可以用 `OJ_USER=<用户名>` 指定。
+- 没有 sudo 权限的账户请让管理员用 root 执行；脚本默认自动取当前普通用户（`OJ_USER` → `SUDO_USER` → `SUDO_UID` → `logname` / `id -un`），也可以用 `OJ_USER=<用户名>` 指定；如果 OJ 服务由其他账号运行，必须指定为该服务账号。
 
 先自测当前机器（不需要 root，也不改动系统）：
 
@@ -1101,7 +1106,7 @@ isolate   : 未安装
 5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧源码安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
 6. 以运行 OJ 服务的普通用户身份验签：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
 
-- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认取 `sudo` 调用者）。想先确认系统识别与套件匹配，运行 `bash tools/isolate-setup.sh --detect`。
+- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认自动取当前普通用户；`sudo` 调用者、`SUDO_UID`、`logname` / `id -un` 依次兜底）。想先确认系统识别与套件匹配，运行 `bash tools/isolate-setup.sh --detect`。
 - 官方仓库以 amd64 为主；其他架构若 `apt install` 找不到包，请改用本机进程判题或自行编译 isolate。
 
 安装后重启服务（`./start-local.sh`），启动横幅显示 `判题隔离 : isolate 沙箱已启用 · isolate 2.7（cgroup 限额）`；服务一直在运行时点设置页「重新检测 isolate」即可，无需重启。
@@ -1109,10 +1114,13 @@ isolate   : 未安装
 - **权限问题（最常见）**：普通用户执行 `isolate --version` 报“权限不够”，说明只装了包没授权。任选一种方式修复：
 
   ```bash
-  # 立即生效，不影响已打开的终端 / 已运行的 OJ 服务
-  sudo setfacl -m "u:$USER:r-x" /usr/bin/isolate
-  # 长期有效，随 apt 升级保留（需重新登录或 newgrp isolate）
-  sudo usermod -aG isolate "$USER"
+  # 自动读取当前普通用户；服务由其他账号运行时先设为该账号
+  OJ_USER="${SUDO_USER:-$(id -un)}"
+  echo "将授权用户：$OJ_USER"
+  # 5a 立即生效，不影响已打开的终端 / 已运行的 OJ 服务
+  sudo setfacl -m "u:$OJ_USER:r-x" /usr/bin/isolate
+  # 5b 长期有效，随 apt 升级保留（需重新登录或 newgrp isolate）
+  sudo usermod -aG isolate "$OJ_USER"
   # 或者直接重跑安装脚本，自动完成权限修复与验签
   sudo bash tools/isolate-setup.sh
   ```

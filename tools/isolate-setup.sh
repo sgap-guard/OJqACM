@@ -8,7 +8,7 @@
 #   bash tools/isolate-setup.sh                    # 普通用户运行，脚本自动通过 sudo 提权
 #   bash tools/isolate-setup.sh --detect           # 只检测发行版 / 源套件 / isolate 状态，不安装
 #   sudo bash tools/isolate-setup.sh               # 已经是 root 也可以
-#   sudo OJ_USER=alice bash tools/isolate-setup.sh # 指定要验签的普通用户（默认取 sudo 调用者）
+#   sudo OJ_USER=alice bash tools/isolate-setup.sh # 指定要验签的普通用户（默认自动取当前普通用户）
 #   sudo ISOLATE_SUITE=noble-isolate bash tools/isolate-setup.sh  # 手动指定 apt 源套件
 #
 # 安装方式与 README 第 12.3 节保持一致：使用 isolate 官方 Debian 仓库（www.ucw.cz），
@@ -250,7 +250,7 @@ usage() {
   没有本项目支持的 isolate 安装路径，请直接使用本机进程判题。
 
 环境变量:
-  OJ_USER=<用户>         要授权执行 isolate 的普通用户（默认取 sudo 调用者）
+  OJ_USER=<用户>         要授权执行 isolate 的普通用户（默认自动取当前普通用户）
   ISOLATE_SUITE=<套件>   手动指定 apt 源套件（如 noble-isolate）
   OJ_OS_RELEASE=<文件>   测试用，替换 /etc/os-release
 EOF
@@ -279,6 +279,12 @@ fi
 
 SCRIPT_PATH="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 
+# 普通用户运行时先记录当前用户名，显式传给 sudo，避免 sudoers 的 env_reset 丢失；
+# 已经显式设置 OJ_USER 时优先使用。此规则与 README 12.3 的 5a/5b 一致。
+if [ "$(id -u)" -ne 0 ] && [ -z "${OJ_USER:-}" ]; then
+  OJ_USER="$(id -un 2>/dev/null || logname 2>/dev/null || true)"
+fi
+
 # ---------- 0. 自动提权 ----------
 # 普通用户直接运行脚本时，自动用 sudo 重新执行自己；显式传递 OJ_USER / ISOLATE_SUITE，
 # 避免 sudoers 的 env_reset 丢掉参数。已经是 root 时直接继续。
@@ -291,12 +297,13 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 0
 fi
 
-# 目标普通用户：OJ_USER > sudo 调用者 > SUDO_UID > logname
+# 目标普通用户：OJ_USER > sudo 调用者 > SUDO_UID > logname > id -un
 OJ_USER="${OJ_USER:-${SUDO_USER:-}}"
 if [ -z "$OJ_USER" ] && [ -n "${SUDO_UID:-}" ]; then
   OJ_USER="$(getent passwd "$SUDO_UID" 2>/dev/null | cut -d: -f1)"
 fi
 [ -n "$OJ_USER" ] || OJ_USER="$(logname 2>/dev/null || true)"
+[ -n "$OJ_USER" ] || OJ_USER="$(id -un 2>/dev/null || true)"
 [ -n "$OJ_USER" ] || die "无法判断要验签的用户，请显式指定：sudo OJ_USER=<用户名> bash tools/isolate-setup.sh"
 id "$OJ_USER" >/dev/null 2>&1 || die "用户不存在：$OJ_USER"
 log "目标用户：$OJ_USER（服务用该账号运行，也是沙箱的执行者）"
@@ -361,9 +368,9 @@ log "isolate 路径：$ISOLATE_BIN（权限 $(stat -c '%a %U:%G' "$ISOLATE_BIN")
 # ---------- 5.5 授权普通用户执行 isolate ----------
 # Debian/Ubuntu 包把 isolate 装成 4754 root:isolate（setuid root，只有 root 与 isolate 组
 # 可执行）。普通用户默认不在 isolate 组、也没有 ACL，直接执行会报 “权限不够”。
-# 这里同时做两件事，缺一不可：
-#   - usermod -aG isolate <user>：随 apt 升级保留，但需要重新登录 / 新终端才生效；
-#   - setfacl -m u:<user>:r-x：立即生效，适合已经在运行 OJ 服务的窗口。
+# 这里同时做两件事，缺一不可；与 README 12.3 的 5a/5b 命令保持一致：
+#   - setfacl -m u:<user>:r-x：立即生效，适合已经在运行 OJ 服务的窗口（5a）；
+#   - usermod -aG isolate <user>：随 apt 升级保留，但需要重新登录 / 新终端才生效（5b）。
 log "授权 $OJ_USER 执行 isolate"
 MODE="$(stat -c '%a' "$ISOLATE_BIN")"
 OWNER="$(stat -c '%U:%G' "$ISOLATE_BIN")"
@@ -377,26 +384,26 @@ case "$MODE" in
 esac
 echo "isolate 权限：$(stat -c '%a %U:%G' "$ISOLATE_BIN")（4754 = setuid root + isolate 组可执行）"
 
-if getent group isolate >/dev/null 2>&1; then
-  if id -nG "$OJ_USER" | tr ' ' '\n' | grep -qx isolate; then
-    echo "$OJ_USER 已在 isolate 组"
-  elif usermod -aG isolate "$OJ_USER"; then
-    echo "已把 $OJ_USER 加入 isolate 组（重新登录后生效）"
-  else
-    warn "加入 isolate 组失败，请手动执行：sudo usermod -aG isolate $OJ_USER"
-  fi
-else
-  warn "系统里没有 isolate 组，跳过组授权；将只依赖 ACL"
-fi
-
 if command -v setfacl >/dev/null 2>&1; then
   if setfacl -m "u:${OJ_USER}:r-x" "$ISOLATE_BIN"; then
-    echo "已为 $OJ_USER 设置 ACL（无需重新登录，立即生效）"
+    echo "已为 $OJ_USER 设置 ACL（5a，无需重新登录，立即生效）"
   else
     warn "设置 ACL 失败，请手动执行：sudo setfacl -m u:${OJ_USER}:r-x $ISOLATE_BIN"
   fi
 else
   warn "未找到 setfacl（acl 包），只能依赖 isolate 组授权，请重新登录后使用"
+fi
+
+if getent group isolate >/dev/null 2>&1; then
+  if id -nG "$OJ_USER" | tr ' ' '\n' | grep -qx isolate; then
+    echo "$OJ_USER 已在 isolate 组"
+  elif usermod -aG isolate "$OJ_USER"; then
+    echo "已把 $OJ_USER 加入 isolate 组（5b，重新登录后生效）"
+  else
+    warn "加入 isolate 组失败，请手动执行：sudo usermod -aG isolate $OJ_USER"
+  fi
+else
+  warn "系统里没有 isolate 组，跳过组授权；将只依赖 ACL"
 fi
 
 if findmnt -no OPTIONS --target "$ISOLATE_BIN" 2>/dev/null | grep -q nosuid; then
