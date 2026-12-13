@@ -181,12 +181,11 @@ function normalizeList(body, existing) {
   return list;
 }
 
-/** 生成提交号：雪花 ID 作为内部序号，SHA-512 前 12 位作为用户可见 sid。 */
+/** 生成提交号：CSPRNG 生成 14 位 Base62，不再使用可推测的雪花/摘要编号。 */
 function generateSid() {
-  for (let i = 0; i < 10; i++) {
-    const snowflake = submissionId.nextSnowflakeId();
-    const sid = submissionId.submissionCode(snowflake);
-    if (!store.state.submissions.some((s) => s.sid === sid)) return { sid, snowflake };
+  for (let i = 0; i < 20; i++) {
+    const sid = submissionId.submissionCode();
+    if (!store.state.submissions.some((s) => s.sid === sid)) return { sid };
   }
   throw new Error('无法生成唯一提交代号，请稍后重试');
 }
@@ -476,7 +475,6 @@ async function handleApi(req, res, url) {
     const sid = generated.sid;
     const sub = {
       sid,
-      snowflake: generated.snowflake,
       problemId: problem.id,
       user,
       lang,
@@ -570,14 +568,14 @@ async function handleApi(req, res, url) {
     });
   }
 
-  m = /^\/api\/submissions\/([A-Za-z0-9_-]+)$/.exec(p);
+  m = /^\/api\/submissions\/([0-9A-Za-z]{14})$/.exec(p);
   if (m && req.method === 'GET') {
     const sub = store.state.submissions.find((s) => s.sid === m[1]);
     if (!sub) bad(404, '提交记录不存在');
     return json(res, sub);
   }
 
-  m = /^\/api\/submissions\/([A-Za-z0-9_-]+)\/rejudge$/.exec(p);
+  m = /^\/api\/submissions\/([0-9A-Za-z]{14})\/rejudge$/.exec(p);
   if (m && req.method === 'POST') {
     const sub = store.state.submissions.find((s) => s.sid === m[1]);
     if (!sub) bad(404, '提交记录不存在');

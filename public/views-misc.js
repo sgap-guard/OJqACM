@@ -266,7 +266,7 @@
       '<li>输入 <span class="mono">( [ { " \'</span> 自动补全配对字符；<span class="kbd">Tab</span> / <span class="kbd">Shift+Tab</span> 缩进</li>' +
       '<li><span class="kbd">Ctrl</span> + <span class="kbd">/</span> 切换行注释</li>' +
       '<li>默认忽略行末空格、CRLF 与末尾空行差异；题面或样例明确要求时可开启严格比对</li>' +
-      '<li>提交号：内部先生成雪花 ID，用户界面显示其 SHA-512 摘要前 12 位（可含字母，如 <span class="mono">1bdcf5747d8b</span>）</li>' +
+      '<li>提交号：使用 CSPRNG 生成 14 位 Base62（<span class="mono">0-9A-Za-z</span>，如 <span class="mono">7Kf3Qm9xT2pL8c</span>），不可预测、不可顺序枚举</li>' +
       '</ul><p class="muted small">安全提示：本系统会在本机直接编译并运行你提交的代码（带超时 / 内存 / 输出限制），请勿运行来源不明的恶意代码。服务仅监听 127.0.0.1:28500（仅本机可访问），不对局域网或公网开放。</p></div></div>' +
 
       dangerCardHTML()
