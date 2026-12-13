@@ -56,7 +56,7 @@
   };
   const STD_FALLBACK = App.STD_FALLBACK = {
     c: ['gnu23', 'gnu17', 'gnu11'],
-    cpp: ['gnu++26', 'gnu++17', 'gnu++14', 'gnu++11'],
+    cpp: ['gnu++26', 'gnu++23', 'gnu++20', 'gnu++17', 'gnu++14', 'gnu++11'],
     python: ['3.15'],
     java: ['17', '21', '27']
   };

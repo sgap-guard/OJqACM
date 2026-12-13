@@ -209,6 +209,17 @@ function standardsFor(lang) {
   return ENV.compilers[lang].standards || [];
 }
 
+// C++ 按列表从新到旧实测；请求的最高标准不可用时，自动使用下一档可用标准。
+// 其他语言保持既有选择逻辑。
+function resolveStandard(lang, requested) {
+  if (lang !== 'cpp') return requested;
+  const standards = standardsFor('cpp');
+  const selected = standards.find((s) => s.id === requested);
+  if (!selected || selected.ok !== false) return requested;
+  const fallback = standards.find((s) => s.ok !== false);
+  return fallback ? fallback.id : requested;
+}
+
 function summaryOf(sub) {
   return {
     sid: sub.sid,
@@ -457,9 +468,10 @@ async function handleApi(req, res, url) {
     if (!problem) bad(400, '题目不存在');
     const lang = String(body.lang || '');
     if (!judge.LANGS[lang]) bad(400, '不支持的语言');
-    const std = String(body.std || '');
+    const requestedStd = String(body.std || '');
     const standards = standardsFor(lang);
-    if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
+    if (!standards.some((s) => s.id === requestedStd)) bad(400, '不支持的编译标准: ' + requestedStd);
+    const std = resolveStandard(lang, requestedStd);
     const code = safeString(body.code, 2 * 1024 * 1024);
     if (!code.trim()) bad(400, '代码不能为空');
     const overLimit = checkCodeLimit(problem, code);
@@ -502,9 +514,10 @@ async function handleApi(req, res, url) {
     const body = await readJSON(req);
     const lang = String(body.lang || '');
     if (!judge.LANGS[lang]) bad(400, '不支持的语言');
-    const std = String(body.std || '');
+    const requestedStd = String(body.std || '');
     const standards = standardsFor(lang);
-    if (!standards.some((s) => s.id === std)) bad(400, '不支持的编译标准: ' + std);
+    if (!standards.some((s) => s.id === requestedStd)) bad(400, '不支持的编译标准: ' + requestedStd);
+    const std = resolveStandard(lang, requestedStd);
     const code = safeString(body.code, 2 * 1024 * 1024);
     if (!code.trim()) bad(400, '代码不能为空');
     let problem = null;

@@ -8,7 +8,11 @@
     const list = App.standardsFor(lang);
     let std = '';
     try { std = localStorage.getItem('ojq.std.' + lang) || ''; } catch (e) { /* ignore */ }
-    if (!list.some(function (x) { return x.id === std; })) std = (list[0] || {}).id || '';
+    const saved = list.find(function (x) { return x.id === std; });
+    if (!saved || saved.ok === false) {
+      const firstOk = list.find(function (x) { return x.ok !== false; });
+      std = (firstOk || list[0] || {}).id || '';
+    }
     return list.map(function (x) {
       return '<option value="' + esc(x.id) + '"' + (x.id === std ? ' selected' : '') + '>' +
         esc(x.label || x.id) + (x.ok === false ? '（不可用）' : '') + '</option>';

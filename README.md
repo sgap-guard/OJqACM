@@ -282,12 +282,12 @@ Node 22 可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要
 判题实际调用 `gcc`、`g++`、`python`（Linux 为 `python3`）和 `javac` / `java`；`gdb` 只用于本地调试，不参与判题。装好后至少要满足：
 
 - C：`gcc` 支持 `-std=gnu23`。
-- C++：`g++` 支持 `-std=gnu++26`。
-- Python：3.15。
+- C++：`g++` 至少支持 `-std=gnu++20`；支持更高标准时自动使用 `gnu++23` / `gnu++26`。
+- Python：3.15；如果发行版源没有 3.15，则使用源内最新 3.x，项目按实际检测版本显示。
 - Java：JDK 27；项目设置页同时提供 17 / 21 / 27 三档，只有本机 JDK 支持的标准才会标记为可用。
-- GDB：能启动即可，不参与判题；不需要为了追新而单独源码构建。
+- GDB：能启动即可，不参与判题；不需要为了追新而单独升级。
 
-Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。只有官方源版本达不到上面的检查标准时，才按 3.1.2.3 使用官方或高校镜像的源码构建。
+Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。如果官方源版本达不到上面的检查标准，Linux 直接使用源内最新可用版本，不编译源码；C++ 会按本机可用标准自动降级。
 
 #### 3.1.2.1 Debian / Ubuntu（优先 apt 官方源）
 
@@ -303,7 +303,7 @@ sudo apt install -y openjdk-27-jdk
 apt-cache search openjdk | grep -E 'jdk|devel'
 ```
 
-如果源内最新 JDK 仍低于 27，再按 3.1.2.3 处理；不要用 `default-jdk` 代替，因为它不一定提供 27。
+如果源内最新 JDK 仍低于 27，可参考 3.1.2.3 的 NJU Linux 二进制包；不要用 `default-jdk` 代替，因为它不一定提供 27。
 
 检查版本并实际编译：
 
@@ -316,7 +316,7 @@ javac -version
 java -version
 ```
 
-以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 或 `javac --release 27` 失败时，再使用 3.1.2.3 的镜像构建或安装包。
+以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 失败时，判题会自动降级到 `gnu++23` / `gnu++20`；`javac --release 27` 失败时需安装 JDK 27（可用 3.1.2.3 的二进制包）。
 
 #### 3.1.2.2 Fedora（优先 dnf 官方源）
 
@@ -331,81 +331,13 @@ sudo dnf install -y java-27-openjdk-devel
 dnf search openjdk | grep -E 'jdk|devel'
 ```
 
-同样按 3.1.2.1 的命令检查版本和 `gnu++26` / `--release 27` 编译能力。Fedora 上判题仍使用本机进程，不安装 isolate（见 3.1 与第 12 节）。
+同样按 3.1.2.1 的命令检查版本和 C++ 标准（`gnu++26` 失败会自动降级）/ `--release 27` 编译能力。Fedora 上判题仍使用本机进程，不安装 isolate（见 3.1 与第 12 节）。
 
-#### 3.1.2.3 Linux 源码构建（仅当官方源版本不足）
+#### 3.1.2.3 Linux 版本不足时
 
-源码优先使用南京大学 NJU 的 GNU 镜像；GCC 16.2.0、GDB 18.1 是该镜像当前可用的版本。**如果这台机器用 isolate 判题，请安装到 `/usr/local`，不要安装到 `/opt` 或家目录**：isolate 只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，装到其他位置后沙箱内会找不到编译器。
+Linux 直接使用发行版官方源内最新的可用版本；不要在服务器上编译 GCC、GDB、Python 或 OpenJDK。C++ 判题会从高到低检测并自动选择本机可用的标准：`gnu++26` 不可用时用 `gnu++23`，再不可用则用 `gnu++20`。
 
-先安装构建依赖：
-
-```bash
-# Debian / Ubuntu
-sudo apt install -y build-essential flex bison texinfo \
-  libgmp-dev libmpfr-dev libmpc-dev libexpat1-dev libncurses-dev
-
-# Fedora
-sudo dnf install -y gcc gcc-c++ make flex bison texinfo \
-  gmp-devel mpfr-devel libmpc-devel expat-devel ncurses-devel
-```
-
-构建 GCC / G++：
-
-```bash
-GCC_VERSION=16.2.0
-cd /tmp
-curl -fLO "https://mirrors.nju.edu.cn/gnu/gcc/gcc-$GCC_VERSION/gcc-$GCC_VERSION.tar.xz"
-tar -xf "gcc-$GCC_VERSION.tar.xz"
-cd "gcc-$GCC_VERSION"
-./contrib/download_prerequisites
-./configure --prefix=/usr/local --enable-languages=c,c++ --disable-multilib
-make -j"$(nproc)"
-sudo make install
-hash -r
-gcc --version | head -n1
-g++ --version | head -n1
-```
-
-GDB 通常用发行版包即可；只有确实需要新版 GDB 时才编译：
-
-```bash
-GDB_VERSION=18.1
-cd /tmp
-curl -fLO "https://mirrors.nju.edu.cn/gnu/gdb/gdb-$GDB_VERSION.tar.xz"
-tar -xf "gdb-$GDB_VERSION.tar.xz"
-cd "gdb-$GDB_VERSION"
-./configure --prefix=/usr/local --disable-werror
-make -j"$(nproc)"
-sudo make install
-hash -r
-gdb --version | head -n1
-```
-
-构建 Python 3.15（非比选，最低标准3.11即可）（Debian / Ubuntu 与 Fedora 的依赖名不同，见下面的注释）：
-
-```bash
-# Debian / Ubuntu
-sudo apt install -y build-essential libssl-dev zlib1g-dev libbz2-dev \
-  libreadline-dev libsqlite3-dev libffi-dev liblzma-dev tk-dev
-
-# Fedora
-sudo dnf install -y make gcc openssl-devel zlib-devel bzip2-devel \
-  readline-devel sqlite-devel libffi-devel xz-devel tk-devel
-
-PYTHON_VERSION=3.15.0
-cd /tmp
-curl -fLO "https://mirrors.nju.edu.cn/python/$PYTHON_VERSION/Python-$PYTHON_VERSION.tgz"
-tar -xzf "Python-$PYTHON_VERSION.tgz"
-cd "Python-$PYTHON_VERSION"
-./configure --prefix=/usr/local --enable-optimizations --with-ensurepip=install
-make -j"$(nproc)"
-sudo make altinstall
-/usr/local/bin/python3.15 --version
-```
-
-`make altinstall` 会安装 `python3.15`，不会覆盖系统的 `python3`。在「设置 → 编译器路径」中把 Python 指向 `/usr/local/bin/python3.15` 即可。
-
-如果 apt / dnf 的 JDK 低于 27，先用 NJU 的 27.0.1.1 Linux x64 包：
+如果 apt / dnf 的 JDK 仍低于 27，可直接使用 NJU 的 Linux x64 **二进制包**（不需要编译源码）：
 
 ```bash
 cd /tmp
@@ -415,31 +347,7 @@ export PATH=/usr/local/jdk-27.0.1.1/bin:$PATH
 javac -version
 ```
 
-Windows 安装包见 3.1.2.6。OpenJDK 27 源码构建需要已安装的 JDK 26 作为 boot JDK，以及 autoconf、X11、freetype、cups、alsa 等完整依赖，步骤随发行版差异较大。确实要从源码构建时，可参考下面的示意步骤，具体依赖和参数以官方 Building OpenJDK 文档为准：
-
-```bash
-# Debian / Ubuntu
-sudo apt install -y git autoconf build-essential zip unzip \
-  libasound2-dev libcups2-dev libfontconfig1-dev libfreetype-dev \
-  libx11-dev libxext-dev libxrender-dev libxrandr-dev libxtst-dev libxt-dev
-
-# Fedora
-sudo dnf install -y git autoconf gcc gcc-c++ make zip unzip \
-  alsa-lib-devel cups-devel fontconfig-devel freetype-devel \
-  libX11-devel libXext-devel libXrender-devel libXrandr-devel \
-  libXtst-devel libXt-devel
-
-git clone https://github.com/openjdk/jdk27u.git
-cd jdk27u
-bash configure --with-boot-jdk=/path/to/jdk-26 \
-  --with-debug-level=release --prefix=/usr/local/jdk-27
-make images
-sudo make install
-```
-
-- JDK 27 项目页：<https://openjdk.org/projects/jdk/27/>
-- Building OpenJDK：<https://openjdk.org/groups/build/doc/building.html>
-- 源码仓库：<https://github.com/openjdk/jdk27u>
+Windows 的 MinGW / Python / OpenJDK 安装见 3.1.2.4 至 3.1.2.6。
 
 #### 3.1.2.4 Windows：MinGW-w64（GCC / G++ / GDB）
 
@@ -646,10 +554,11 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 | 语言 | 标准选项 | 说明 |
 | --- | --- | --- |
 | C | `gnu23` / `gnu17` / `gnu11` | 使用 gcc 实际测试可用性后展示 |
-| C++ | `gnu++26` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 实际测试 |
+| C++ | `gnu++26` / `gnu++23` / `gnu++20` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 从高到低实际测试，自动使用本机最高可用标准 |
 | Python | 当前解释器版本，如 `3.15` | 直接调用检测到的 `python.exe` |
 | Java | `Java 17` / `Java 21` / `Java 27` | 通过 `javac --release 17/21/27` 编译 |
 
+- C++ 启动时按 `gnu++26` → `gnu++23` → `gnu++20` → `gnu++17` → `gnu++14` → `gnu++11` 实际测试；最高标准不可用时，页面默认值和提交/自测都会自动降级到下一档可用标准。
 - 时间限制：C / C++ 为 1×，Python 为 3×，Java 为 2×（题目设置的时间限制会自动换算）。
 - 内存限制：Python 额外放宽 96 MB；Java 使用 `-Xmx` 限制堆内存。
 - 代码长度：题目可设置上限（默认 600 KB），提交与自测都按 UTF-8 字节数校验，超限直接拒绝。
@@ -1103,7 +1012,7 @@ isolate   : 未安装
 2. 读取 `/etc/os-release` 自动选择源套件：已知代号（jammy / noble / resolute / bookworm / trixie）直接映射；未知代号探测仓库同名套件；再按发行版与版本号精确匹配；同一家族没有专用套件时选不高于当前版本的最新 LTS；仍无法确定就停止并提示 `ISOLATE_SUITE`，不再盲装 `jammy-isolate`；
 3. 写入 `/etc/apt/sources.list.d/isolate.sources` 并执行 `apt update && apt install isolate`；
 4. **授权普通用户**：检查并恢复 `4754 root:isolate`（setuid root）；`usermod -aG isolate` 长期授权 + `setfacl -m u:<用户>:r-x` 立即授权；检测文件系统是否 `nosuid`；
-5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧源码安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
+5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧版单独安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
 6. 以运行 OJ 服务的普通用户身份验签：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
 
 - 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认自动取当前普通用户；`sudo` 调用者、`SUDO_UID`、`logname` / `id -un` 依次兜底）。想先确认系统识别与套件匹配，运行 `bash tools/isolate-setup.sh --detect`。
