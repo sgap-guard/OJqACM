@@ -314,15 +314,6 @@ gdb --version | head -n1
 python3 --version
 javac -version
 java -version
-
-printf 'int main(void){return 0;}\n' >/tmp/check.c
-gcc -std=gnu23 /tmp/check.c -o /tmp/check-c
-
-printf 'int main(){return 0;}\n' >/tmp/check.cpp
-g++ -std=gnu++26 /tmp/check.cpp -o /tmp/check-cpp
-
-printf 'public class Main{public static void main(String[] args){}}\n' >/tmp/Main.java
-javac --release 27 -d /tmp /tmp/Main.java
 ```
 
 以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 或 `javac --release 27` 失败时，再使用 3.1.2.3 的镜像构建或安装包。
