@@ -108,8 +108,8 @@
   function envHTML() {
     const env = S.env;
     if (!env) return '<div class="muted small">环境未检测。</div>';
-    const names = { c: 'C', cpp: 'C++', python: 'Python', java: 'Java', gdb: 'GDB' };
-    const order = ['c', 'cpp', 'python', 'java', 'gdb'];
+    const names = { c: 'C', cpp: 'C++', python: 'Python', java: 'Java', go: 'Go', gdb: 'GDB' };
+    const order = ['c', 'cpp', 'python', 'java', 'go', 'gdb'];
     return '<div class="env-grid">' + order.map(function (k) {
       const c = env.compilers[k] || {};
       const badge = c.ok ? '<span class="badge free">已就绪</span>' : '<span class="badge exam">未检测到</span>';
@@ -240,6 +240,7 @@
       '<div class="field"><label>python 路径</label><input id="path_python" class="input" placeholder="自动检测"></div>' +
       '<div class="field"><label>javac 路径</label><input id="path_javac" class="input" placeholder="自动检测"></div>' +
       '<div class="field"><label>java 路径</label><input id="path_java" class="input" placeholder="自动检测"></div>' +
+      '<div class="field"><label>go 路径</label><input id="path_go" class="input" placeholder="自动检测，如 /usr/local/go/bin/go"></div>' +
       '</div>' +
       '<div class="actions-row"><button class="btn small primary" id="savePathsBtn"' + (S.online ? '' : ' disabled') + '>保存路径并重新检测</button>' +
       '<button class="btn small" id="redetectBtn"' + (S.online ? '' : ' disabled') + '>仅重新检测（清空自定义路径）</button>' +
@@ -307,7 +308,7 @@
       try {
         const paths = {};
         if (!clear) {
-          const map = { gcc: '#path_gcc', gpp: '#path_gpp', python: '#path_python', javac: '#path_javac', java: '#path_java' };
+          const map = { gcc: '#path_gcc', gpp: '#path_gpp', python: '#path_python', javac: '#path_javac', java: '#path_java', go: '#path_go' };
           Object.keys(map).forEach(function (k) {
             const v = App.$(map[k]).value.trim();
             if (v) paths[k] = v;

@@ -259,7 +259,8 @@ async function handleApi(req, res, url) {
   // 访客只读：题库、题面、题单与代码模板；其余接口仍要求登录。
   const publicRead = req.method === 'GET' && (
     p === '/api/problems' || p === '/api/lists' || p === '/api/templates' ||
-    /^\/api\/problems\/[A-Za-z0-9_-]+$/.test(p)
+    /^\/api\/problems\/[A-Za-z0-9_-]+$/.test(p) ||
+    /^\/api\/lists\/[A-Za-z0-9_-]+$/.test(p)
   );
   if (!me && !isPublic && !publicRead) {
     return json(res, { error: '请先登录（账号数据仅对登录用户开放）' }, 401);
@@ -320,7 +321,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/config' && req.method === 'PUT') {
     const body = await readJSON(req);
     const paths = {};
-    for (const k of ['gcc', 'gpp', 'python', 'javac', 'java']) {
+    for (const k of ['gcc', 'gpp', 'python', 'javac', 'java', 'go']) {
       if (typeof body[k] === 'string' && body[k].trim()) paths[k] = body[k].trim();
     }
     store.state.config = { ...(store.state.config || {}), paths };
@@ -476,6 +477,7 @@ async function handleApi(req, res, url) {
     if (!code.trim()) bad(400, '代码不能为空');
     const overLimit = checkCodeLimit(problem, code);
     if (overLimit) bad(400, overLimit);
+    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp');
     const user = userName;
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再提交');
     let listId = safeString(body.listId, 20);
@@ -491,6 +493,7 @@ async function handleApi(req, res, url) {
       user,
       lang,
       std,
+      o2,
       code,
       listId,
       phase: 'queued',
@@ -538,9 +541,10 @@ async function handleApi(req, res, url) {
     if (!runTests.length) bad(400, '没有可运行的样例，请输入自定义输入');
     const base = problem || { timeLimit: 2000, memoryLimit: 256, strictOutput: false };
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再试');
+    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp');
     const result = await judge.runOnce({
       problem: { ...base, runTests },
-      lang, std, code
+      lang, std, o2, code
     });
     return json(res, result);
   }
@@ -648,6 +652,9 @@ async function handleApi(req, res, url) {
   if (m) {
     const list = store.state.lists.find((l) => l.id === m[1]);
     if (!list) bad(404, '题单不存在');
+    if (req.method === 'GET' && !m[2]) {
+      return json(res, list);
+    }
     if (m[2] === '/export' && req.method === 'GET') {
       const subs = store.state.submissions
         .filter((s) => s.listId === list.id)
@@ -826,7 +833,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/templates' && req.method === 'PUT') {
     const body = await readJSON(req);
     const out = {};
-    for (const k of ['c', 'cpp', 'python', 'java']) {
+    for (const k of ['c', 'cpp', 'python', 'java', 'go']) {
       if (typeof body[k] === 'string') out[k] = body[k].slice(0, 200000);
     }
     store.state.templates = { ...store.state.templates, ...out };
@@ -1025,6 +1032,7 @@ function main() {
     console.log('  C++      : ' + (ENV.compilers.cpp.ok ? ENV.compilers.cpp.version : '未检测到'));
     console.log('  Python   : ' + (ENV.compilers.python.ok ? ENV.compilers.python.version : '未检测到'));
     console.log('  Java     : ' + (ENV.compilers.java.ok ? ENV.compilers.java.version : '未检测到'));
+    console.log('  Go       : ' + (ENV.compilers.go && ENV.compilers.go.ok ? ENV.compilers.go.version : '未检测到'));
     console.log('  ---------------------------------');
     console.log('  判题隔离 : ' + sandboxLine());
     console.log('  ---------------------------------');

@@ -45,6 +45,16 @@
     'try', 'while', 'with', 'yield', 'match', 'case'
   ];
 
+  const GO_KEYWORDS = [
+    'break', 'case', 'chan', 'const', 'continue', 'default', 'defer', 'else', 'fallthrough',
+    'for', 'func', 'go', 'goto', 'if', 'import', 'interface', 'map', 'package', 'range',
+    'return', 'select', 'struct', 'switch', 'type', 'var',
+    'bool', 'byte', 'complex64', 'complex128', 'error', 'float32', 'float64', 'int', 'int8',
+    'int16', 'int32', 'int64', 'rune', 'string', 'uint', 'uint8', 'uint16', 'uint32', 'uint64',
+    'uintptr', 'true', 'false', 'nil', 'iota', 'make', 'new', 'len', 'cap', 'append', 'copy',
+    'delete', 'panic', 'recover', 'print', 'println'
+  ];
+
   const JAVA_KEYWORDS = [
     'abstract', 'assert', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const',
     'continue', 'default', 'do', 'double', 'else', 'enum', 'extends', 'final', 'finally', 'float',
@@ -64,8 +74,13 @@
 
   const C_TYPES = new Set([
     'char', 'double', 'float', 'int', 'long', 'short', 'signed', 'unsigned', 'void', 'bool',
-    'size_t', '_Bool', 'wchar_t', 'FILE'
+    'size_t', 'ssize_t', 'ptrdiff_t', 'intptr_t', 'uintptr_t', 'time_t', 'clock_t', 'va_list',
+    '_Bool', 'wchar_t', 'FILE'
   ]);
+  const C_TYPES_EXTRA = [
+    'int8_t', 'int16_t', 'int32_t', 'int64_t', 'uint8_t', 'uint16_t', 'uint32_t', 'uint64_t',
+    'size_t', 'ssize_t', 'ptrdiff_t', 'intptr_t', 'uintptr_t', 'time_t', 'clock_t', 'FILE'
+  ];
   const C_CTL = new Set([
     'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'return', 'break',
     'continue', 'goto', 'sizeof'
@@ -142,6 +157,26 @@
     ['setrecursionlimit', '调整递归深度（sys）']
   ];
 
+  const CPP_SNIPPETS = [
+    ['#include <bits/stdc++.h>', '万能头文件（GNU）', 'snippet'],
+    ['using namespace std;', '引入标准命名空间', 'snippet'],
+    ['ios::sync_with_stdio(false);', '关闭 iostream 同步', 'snippet'],
+    ['cin.tie(nullptr);', '解除 cin 与 cout 绑定', 'snippet']
+  ];
+
+  const PY_METHODS = [
+    ['split', '按分隔符切分字符串'], ['join', '连接字符串序列'], ['strip', '去掉首尾空白'],
+    ['lstrip', '去掉左侧空白'], ['rstrip', '去掉右侧空白'], ['replace', '替换子串'],
+    ['find', '查找子串位置'], ['rfind', '从右侧查找子串'], ['startswith', '是否以某串开头'],
+    ['endswith', '是否以某串结尾'], ['lower', '转小写'], ['upper', '转大写'],
+    ['isdigit', '是否全为数字'], ['isalpha', '是否全为字母'], ['append', '追加元素'],
+    ['extend', '追加多个元素'], ['insert', '插入元素'], ['pop', '删除并返回元素'],
+    ['remove', '删除指定值'], ['sort', '原地排序'], ['reverse', '原地反转'],
+    ['items', '字典键值对'], ['keys', '字典键'], ['values', '字典值'], ['get', '读取字典值'],
+    ['setdefault', '读取或设置默认值'], ['count', '统计出现次数'], ['index', '查找索引'],
+    ['format', '格式化字符串'], ['encode', '编码为字节'], ['decode', '解码为字符串']
+  ];
+
   const JAVA_COMPLETE = [
     ['Scanner', '控制台输入扫描器'], ['System', '系统类'], ['Math', '数学工具类'],
     ['Arrays', '数组工具类'], ['Collections', '集合工具类'], ['String', '字符串类'],
@@ -166,6 +201,298 @@
     ['substring', '截取子串'], ['indexOf', '查找子串位置'], ['split', '按分隔符切分'],
     ['trim', '去除首尾空白'], ['equals', '字符串比较'], ['compareTo', '字典序比较'],
     ['reverse', '反转内容']
+  ];
+
+  /* 五种语言的补全补充库：不只放关键字，也覆盖竞赛常用标准库、容器方法、算法和常用模板。 */
+  const C_FUNCS_EXTRA = [
+    ['fprintf', '格式化输出到文件'], ['fscanf', '从文件读取格式化数据'], ['fopen', '打开文件'],
+    ['fclose', '关闭文件'], ['fread', '读取二进制数据'], ['fwrite', '写入二进制数据'],
+    ['fseek', '移动文件位置'], ['ftell', '获取文件位置'], ['fflush', '刷新输出缓冲'],
+    ['feof', '是否到达文件末尾'], ['ferror', '文件错误状态'], ['perror', '输出错误信息'],
+    ['remove', '删除文件'], ['rename', '重命名文件'], ['getline', '读取一行（POSIX）'],
+    ['strchr', '查找字符首次出现'], ['strrchr', '查找字符最后出现'], ['strstr', '查找子串'],
+    ['strtok', '按分隔符切分字符串'], ['strncat', '拼接前 n 个字符'], ['strncpy', '复制前 n 个字符'],
+    ['strspn', '匹配字符集合长度'], ['strcspn', '不匹配字符集合长度'], ['strpbrk', '查找字符集合中任一字符'],
+    ['memmove', '可重叠内存复制'], ['memcmp', '比较内存块'], ['strerror', '错误码转字符串'],
+    ['atol', '字符串转 long'], ['atoll', '字符串转 long long'], ['strtol', '字符串转长整数'],
+    ['strtoul', '字符串转无符号长整数'], ['strtoll', '字符串转 long long'], ['strtod', '字符串转浮点数'],
+    ['rand', '伪随机整数'], ['srand', '设置随机种子'], ['labs', 'long 绝对值'],
+    ['llabs', 'long long 绝对值'], ['div', '整数商与余数'], ['ldiv', 'long 商与余数'],
+    ['system', '执行系统命令'], ['getenv', '读取环境变量'],
+    ['sin', '正弦'], ['cos', '余弦'], ['tan', '正切'], ['asin', '反正弦'], ['acos', '反余弦'],
+    ['atan', '反正切'], ['atan2', '四象限反正切'], ['sinh', '双曲正弦'], ['cosh', '双曲余弦'],
+    ['tanh', '双曲正切'], ['exp', '指数函数'], ['log', '自然对数'], ['log10', '常用对数'],
+    ['log2', '以 2 为底对数'], ['round', '四舍五入'], ['trunc', '截断小数'], ['hypot', '欧氏距离'],
+    ['fmin', '浮点最小值'], ['fmax', '浮点最大值'], ['isfinite', '是否有限值'],
+    ['isinf', '是否无穷'], ['isnan', '是否 NaN'], ['isalnum', '是否字母或数字'],
+    ['iscntrl', '是否控制字符'], ['isgraph', '是否可打印非空白'], ['islower', '是否小写'],
+    ['isprint', '是否可打印'], ['ispunct', '是否标点'], ['isspace', '是否空白'],
+    ['isupper', '是否大写'], ['isxdigit', '是否十六进制字符'],
+    ['time', '当前时间'], ['clock', 'CPU 时间'], ['difftime', '时间差'],
+    ['mktime', '分解时间转时间戳'], ['localtime', '时间戳转本地时间'],
+    ['strftime', '格式化时间'], ['assert', '断言检查']
+  ];
+
+  const C_CONSTANTS = [
+    ['NULL', '空指针常量'], ['EOF', '文件结束标志'], ['true', '布尔真'], ['false', '布尔假'],
+    ['INT_MAX', 'int 最大值'], ['INT_MIN', 'int 最小值'], ['UINT_MAX', 'unsigned 最大值'],
+    ['LONG_MAX', 'long 最大值'], ['LONG_MIN', 'long 最小值'], ['LLONG_MAX', 'long long 最大值'],
+    ['LLONG_MIN', 'long long 最小值'], ['SIZE_MAX', 'size_t 最大值'], ['CHAR_BIT', '每字节位数'],
+    ['CLOCKS_PER_SEC', '每秒时钟数'], ['EXIT_SUCCESS', '成功退出码'], ['EXIT_FAILURE', '失败退出码']
+  ];
+
+  const CPP_STL_EXTRA = [
+    ['list', '双向链表'], ['forward_list', '单向链表'], ['multimap', '可重有序映射'],
+    ['unordered_multimap', '可重哈希映射'], ['unordered_multiset', '可重哈希集合'],
+    ['array', '固定长度数组'], ['span', '连续内存视图'], ['string_view', '只读字符串视图'],
+    ['optional', '可选值'], ['variant', '类型安全的联合体'], ['any', '任意类型容器'],
+    ['function', '可调用对象包装'], ['complex', '复数'], ['valarray', '数值数组'],
+    ['chrono', '时间库'], ['thread', '线程'], ['mutex', '互斥量'], ['atomic', '原子类型'],
+    ['regex', '正则表达式'], ['ifstream', '文件输入流'], ['ofstream', '文件输出流'],
+    ['stringstream', '字符串流'], ['istringstream', '字符串输入流'], ['ostringstream', '字符串输出流'],
+    ['at', '带边界检查访问'], ['data', '底层数据指针'], ['resize', '调整大小'],
+    ['reserve', '预留容量'], ['capacity', '当前容量'], ['clear', '清空容器'],
+    ['assign', '重新赋值'], ['emplace', '原地构造'], ['emplace_front', '头部原地构造'],
+    ['emplace_back', '尾部原地构造'], ['push_front', '头部插入'], ['pop_front', '删除头部'],
+    ['top', '栈顶 / 堆顶'], ['push', '入栈 / 入堆'], ['pop', '出栈 / 出堆'],
+    ['merge', '合并有序容器'], ['splice', '链表拼接'], ['remove_if', '按条件删除'],
+    ['unique', '去重相邻元素'], ['all_of', '是否全部满足'], ['any_of', '是否存在满足'],
+    ['none_of', '是否全部不满足'], ['for_each', '遍历区间'], ['count_if', '条件计数'],
+    ['find_if', '条件查找'], ['find_end', '查找最后出现'], ['search', '查找子序列'],
+    ['mismatch', '首个不同位置'], ['equal', '区间是否相等'], ['fill', '填充区间'],
+    ['fill_n', '填充 n 个元素'], ['generate', '生成区间'], ['transform', '区间变换'],
+    ['copy', '复制区间'], ['copy_if', '条件复制'], ['move', '移动元素'], ['replace', '替换值'],
+    ['replace_if', '条件替换'], ['rotate', '旋转区间'], ['shuffle', '随机打乱'],
+    ['partition', '按条件划分'], ['stable_partition', '稳定划分'], ['inplace_merge', '原地合并'],
+    ['includes', '是否包含子序列'], ['set_union', '并集'], ['set_intersection', '交集'],
+    ['set_difference', '差集'], ['set_symmetric_difference', '对称差'], ['is_sorted', '是否已排序'],
+    ['partial_sort', '部分排序'], ['nth_element', '第 n 位选择'], ['make_heap', '建堆'],
+    ['push_heap', '入堆'], ['pop_heap', '出堆'], ['sort_heap', '堆排序'], ['is_heap', '是否堆'],
+    ['minmax', '同时取最小最大'], ['clamp', '限制在区间内'], ['exchange', '交换并返回旧值'],
+    ['iota', '递增填充'], ['inner_product', '内积'], ['adjacent_difference', '相邻差'],
+    ['partial_sum', '前缀和'], ['reduce', '归约'], ['transform_reduce', '变换归约'],
+    ['getline', '读取一行'], ['substr', '截取子串'], ['find_first_of', '查找字符集合'],
+    ['find_last_of', '反向查找字符集合'], ['find_first_not_of', '查找不在集合中的字符'],
+    ['find_last_not_of', '反向查找不在集合中的字符'], ['compare', '字符串比较'],
+    ['append', '追加字符串'], ['c_str', 'C 字符串指针'], ['npos', '字符串未找到标记'],
+    ['stod', '字符串转 double'], ['stof', '字符串转 float'], ['stold', '字符串转 long double'],
+    ['stoul', '字符串转 unsigned long'], ['stoull', '字符串转 unsigned long long'],
+    ['to_wstring', '转为宽字符串'], ['setprecision', '设置输出精度'], ['fixed', '定点输出'],
+    ['scientific', '科学计数输出'], ['setw', '设置输出宽度'], ['setfill', '设置填充字符'],
+    ['left', '左对齐'], ['right', '右对齐'], ['boolalpha', '布尔输出为 true/false'],
+    ['noskipws', '不跳过空白'], ['ignore', '忽略输入字符'], ['eof', '是否到达输入末尾'],
+    ['fail', '输入是否失败'], ['make_tuple', '构造 tuple'], ['tie', '绑定 tuple 元素'],
+    ['get', '读取 tuple 元素'], ['nullopt', '空 optional'], ['ref', '引用包装'],
+    ['cref', '常引用包装'], ['duration_cast', '时间单位转换'], ['random_device', '随机种子源'],
+    ['mt19937', '梅森旋转随机数'], ['uniform_int_distribution', '均匀整数分布']
+  ];
+
+  const CPP_SNIPPETS_EXTRA = [
+    ['#include <iostream>', '标准输入输出头文件', 'snippet'],
+    ['#include <vector>', '动态数组头文件', 'snippet'],
+    ['#include <algorithm>', '算法头文件', 'snippet'],
+    ['#include <queue>', '队列头文件', 'snippet'],
+    ['#include <map>', '映射头文件', 'snippet'],
+    ['int main() {', '主函数模板', 'snippet'],
+    ['for (int i = 0; i < n; ++i) {', '计数循环模板', 'snippet'],
+    ['while (cin >> x) {', '循环读入直到 EOF', 'snippet'],
+    ['sort(v.begin(), v.end());', '升序排序 vector', 'snippet'],
+    ['sort(v.begin(), v.end(), greater<int>());', '降序排序 vector', 'snippet'],
+    ['priority_queue<int, vector<int>, greater<int>> pq;', '小根堆模板', 'snippet'],
+    ['vector<int> v(n);', '创建长度为 n 的 vector', 'snippet'],
+    ['unordered_map<int, int> mp;', '创建哈希映射', 'snippet'],
+    ['auto it = lower_bound(v.begin(), v.end(), x);', '二分查找下界', 'snippet'],
+    ['long long ans = 0;', '64 位答案变量', 'snippet'],
+    ['const int MOD = 1e9 + 7;', '常用模数常量', 'snippet'],
+    ['ios::sync_with_stdio(false); cin.tie(nullptr);', '加速输入输出', 'snippet'],
+    ['std::cin', '标准输入流'], ['std::cout', '标准输出流'], ['std::cerr', '标准错误流'],
+    ['std::endl', '换行并刷新'], ['std::vector', '动态数组'], ['std::string', '字符串'],
+    ['std::sort', '排序'], ['std::pair', '二元组'], ['std::map', '有序映射'],
+    ['std::unordered_map', '哈希映射'], ['std::set', '有序集合'], ['std::priority_queue', '优先队列']
+  ];
+
+  const PY_BUILTINS_EXTRA = [
+    ['bytes', '字节串'], ['bytearray', '可变字节串'], ['memoryview', '内存视图'],
+    ['complex', '复数'], ['frozenset', '不可变集合'], ['slice', '切片对象'],
+    ['property', '属性装饰器'], ['staticmethod', '静态方法装饰器'], ['classmethod', '类方法装饰器'],
+    ['super', '调用父类'], ['vars', '对象属性字典'], ['dir', '列出属性'],
+    ['globals', '全局命名空间'], ['locals', '局部命名空间'], ['eval', '执行表达式'],
+    ['exec', '执行代码'], ['compile', '编译代码'], ['help', '查看帮助'],
+    ['breakpoint', '进入调试器'], ['callable', '是否可调用'], ['delattr', '删除属性'],
+    ['getattr', '读取属性'], ['setattr', '设置属性'], ['hasattr', '是否有属性'],
+    ['issubclass', '是否为子类'], ['ascii', 'ASCII 表示'], ['complex', '构造复数'],
+    ['sys.stdin', '标准输入文件对象'], ['sys.stdout', '标准输出文件对象'], ['sys.stderr', '标准错误文件对象'],
+    ['sys.argv', '命令行参数'], ['sys.exit', '退出程序'], ['sys.setrecursionlimit', '设置递归深度'],
+    ['sys.maxsize', '平台最大整数'], ['math.inf', '正无穷'], ['math.pi', '圆周率'],
+    ['math.e', '自然常数'], ['math.gcd', '最大公约数'], ['math.lcm', '最小公倍数'],
+    ['math.isqrt', '整数平方根'], ['math.comb', '组合数'], ['math.perm', '排列数'],
+    ['math.factorial', '阶乘'], ['math.log2', '以 2 为底对数'], ['math.floor', '向下取整'],
+    ['math.ceil', '向上取整'], ['math.sqrt', '平方根'], ['math.fabs', '浮点绝对值'],
+    ['collections.deque', '双端队列'], ['collections.Counter', '计数器'], ['collections.defaultdict', '默认字典'],
+    ['collections.OrderedDict', '有序字典'], ['collections.namedtuple', '命名元组'],
+    ['heapq.heappush', '堆插入'], ['heapq.heappop', '堆弹出'], ['heapq.heapify', '建堆'],
+    ['heapq.nlargest', '前 n 个最大'], ['heapq.nsmallest', '前 n 个最小'],
+    ['bisect.bisect_left', '左边界二分'], ['bisect.bisect_right', '右边界二分'],
+    ['bisect.insort', '有序插入'], ['itertools.permutations', '排列'], ['itertools.combinations', '组合'],
+    ['itertools.product', '笛卡尔积'], ['itertools.accumulate', '前缀和'], ['itertools.groupby', '分组'],
+    ['functools.lru_cache', '记忆化缓存'], ['functools.reduce', '归约'], ['functools.cmp_to_key', '比较函数转 key'],
+    ['re.findall', '查找全部匹配'], ['re.sub', '正则替换'], ['re.match', '从头匹配'],
+    ['re.search', '搜索匹配'], ['re.compile', '编译正则'], ['re.split', '正则切分'],
+    ['random.randint', '随机整数'], ['random.randrange', '范围随机整数'], ['random.shuffle', '随机打乱'],
+    ['random.choice', '随机选择'], ['time.time', '当前时间戳'], ['time.perf_counter', '高精度计时'],
+    ['datetime.datetime', '日期时间类型'], ['os.getenv', '读取环境变量'], ['os.listdir', '列出目录']
+  ];
+
+  const PY_METHODS_EXTRA = [
+    ['capitalize', '首字母大写'], ['casefold', '大小写折叠'], ['center', '居中填充'],
+    ['expandtabs', '展开制表符'], ['isalnum', '是否字母数字'], ['isdecimal', '是否十进制数字'],
+    ['isidentifier', '是否合法标识符'], ['islower', '是否小写'], ['isnumeric', '是否数值字符'],
+    ['isprintable', '是否可打印'], ['isspace', '是否空白'], ['istitle', '是否标题格式'],
+    ['isupper', '是否大写'], ['ljust', '左对齐填充'], ['rjust', '右对齐填充'],
+    ['partition', '按分隔符三段切分'], ['rpartition', '从右侧三段切分'], ['removeprefix', '删除前缀'],
+    ['removesuffix', '删除后缀'], ['rindex', '从右侧查找索引'], ['rsplit', '从右侧切分'],
+    ['splitlines', '按行切分'], ['swapcase', '交换大小写'], ['title', '标题格式'],
+    ['translate', '字符映射'], ['zfill', '左侧补零'], ['maketrans', '构造字符映射表'],
+    ['clear', '清空容器'], ['copy', '浅拷贝'], ['fromkeys', '从键构造字典'],
+    ['popitem', '弹出键值对'], ['update', '更新字典 / 集合'], ['add', '添加元素'],
+    ['discard', '删除元素（不存在不报错）'], ['difference', '差集'], ['difference_update', '原地差集'],
+    ['intersection', '交集'], ['intersection_update', '原地交集'], ['isdisjoint', '是否无交集'],
+    ['issubset', '是否为子集'], ['issuperset', '是否为超集'], ['symmetric_difference', '对称差'],
+    ['union', '并集'], ['bit_length', '整数位长度'], ['conjugate', '共轭复数'],
+    ['real', '实部'], ['imag', '虚部'], ['denominator', '分母'], ['numerator', '分子'],
+    ['hex', '十六进制表示'], ['oct', '八进制表示'], ['casefold', '忽略大小写比较']
+  ];
+
+  const JAVA_COMPLETE_EXTRA = [
+    ['LinkedHashMap', '保持插入顺序的映射'], ['LinkedHashSet', '保持插入顺序的集合'],
+    ['EnumMap', '枚举键映射'], ['EnumSet', '枚举集合'], ['BitSet', '位集合'],
+    ['Random', '伪随机数生成器'], ['Thread', '线程'], ['StringJoiner', '字符串拼接器'],
+    ['Pattern', '正则表达式模式'], ['Matcher', '正则匹配器'], ['Optional', '可选值容器'],
+    ['Stream', '流式操作'], ['Collectors', '流收集器'], ['IntStream', 'Int 流'],
+    ['LongStream', 'Long 流'], ['DoubleStream', 'Double 流'],
+    ['hasNextInt', '是否还有 int'], ['hasNextLong', '是否还有 long'], ['hasNextDouble', '是否还有 double'],
+    ['hasNextLine', '是否还有一行'], ['nextBoolean', '读取布尔值'], ['nextByte', '读取 byte'],
+    ['nextShort', '读取 short'], ['nextFloat', '读取 float'], ['useDelimiter', '设置输入分隔符'],
+    ['close', '关闭资源'], ['lastIndexOf', '最后一次出现位置'], ['contains', '是否包含'],
+    ['startsWith', '是否以某串开头'], ['endsWith', '是否以某串结尾'], ['replaceAll', '正则替换全部'],
+    ['toLowerCase', '转小写'], ['toUpperCase', '转大写'], ['strip', '去除首尾空白'],
+    ['join', '连接字符串'], ['chars', '字符流'], ['getBytes', '转为字节数组'],
+    ['delete', '删除区间'], ['deleteCharAt', '删除指定字符'], ['setLength', '设置长度'],
+    ['capacity', '容量'], ['sort', '排序'], ['binarySearch', '二分查找'],
+    ['fill', '填充数组'], ['copyOf', '复制数组'], ['copyOfRange', '复制数组区间'],
+    ['toString', '转为字符串'], ['deepToString', '多维数组转字符串'], ['equals', '比较相等'],
+    ['asList', '数组转列表'], ['stream', '转为流'], ['filter', '过滤'], ['map', '映射'],
+    ['collect', '收集结果'], ['forEach', '遍历'], ['reduce', '归约'], ['sorted', '排序流'],
+    ['distinct', '去重'], ['limit', '限制数量'], ['skip', '跳过元素'], ['count', '计数'],
+    ['sum', '求和'], ['toArray', '转为数组'], ['boxed', '装箱'], ['addExact', '精确加法'],
+    ['subtractExact', '精确减法'], ['multiplyExact', '精确乘法'], ['floorDiv', '向下取整除法'],
+    ['floorMod', '向下取整取模'], ['cbrt', '立方根'], ['hypot', '欧氏距离'],
+    ['log', '自然对数'], ['log10', '常用对数'], ['sin', '正弦'], ['cos', '余弦'],
+    ['tan', '正切'], ['random', '随机浮点数'], ['PI', '圆周率'], ['E', '自然常数'],
+    ['arraycopy', '数组复制'], ['currentTimeMillis', '当前毫秒时间'], ['nanoTime', '纳秒计时'],
+    ['getenv', '读取环境变量'], ['modPow', '模幂'], ['mod', '取模'], ['gcd', '最大公约数'],
+    ['ZERO', '大整数零'], ['ONE', '大整数一'],
+    ['System.out', '标准输出流'], ['System.err', '标准错误流'], ['System.in', '标准输入流']
+  ];
+
+  const GO_COMPLETE = [
+    ['fmt', '格式化输入输出包'], ['bufio', '带缓冲输入输出包'], ['os', '操作系统接口'],
+    ['strings', '字符串处理包'], ['strconv', '字符串与数字转换'], ['sort', '排序包'],
+    ['math', '数学函数包'], ['time', '时间包'], ['bytes', '字节切片包'],
+    ['io', '输入输出接口'], ['errors', '错误处理包'], ['sync', '同步原语包'],
+    ['heap', '堆算法包（container/heap）'], ['list', '链表包（container/list）'],
+    ['ring', '环形链表包（container/ring）'], ['json', 'JSON 编解码包（encoding/json）'],
+    ['unicode', 'Unicode 工具包'], ['utf8', 'UTF-8 编解码包'],
+    ['Scan', '读取空白分隔值'], ['Scanf', '格式化读取'], ['Scanln', '按行读取'],
+    ['Print', '输出'], ['Printf', '格式化输出'], ['Println', '输出并换行'],
+    ['Sprint', '格式化为字符串'], ['Sprintf', '格式化字符串'], ['Sprintln', '格式化并换行'],
+    ['Errorf', '构造格式化错误'], ['NewReader', '创建缓冲读取器'], ['NewWriter', '创建缓冲写入器'],
+    ['NewScanner', '创建扫描器'], ['ReadString', '读取到分隔符'], ['ReadLine', '读取一行'],
+    ['ReadRune', '读取一个字符'], ['WriteString', '写入字符串'], ['Flush', '刷新缓冲'],
+    ['Text', '扫描器当前文本'], ['Bytes', '扫描器当前字节'], ['Split', '切分字符串'],
+    ['SplitN', '限定次数切分'], ['Fields', '按空白切分'], ['Join', '连接字符串'],
+    ['Contains', '是否包含子串'], ['ContainsAny', '是否包含任一字符'], ['HasPrefix', '是否有前缀'],
+    ['HasSuffix', '是否有后缀'], ['Index', '子串位置'], ['LastIndex', '最后位置'],
+    ['Replace', '替换前 n 次'], ['ReplaceAll', '替换全部'], ['ToLower', '转小写'],
+    ['ToUpper', '转大写'], ['TrimSpace', '去除首尾空白'], ['Trim', '删除指定字符'],
+    ['TrimPrefix', '删除前缀'], ['TrimSuffix', '删除后缀'], ['Repeat', '重复字符串'],
+    ['Count', '统计子串次数'], ['Builder', '高效字符串构造器'], ['Atoi', '字符串转整数'],
+    ['Itoa', '整数转字符串'], ['ParseInt', '解析整数'], ['ParseUint', '解析无符号整数'],
+    ['ParseFloat', '解析浮点数'], ['FormatInt', '格式化整数'], ['FormatFloat', '格式化浮点数'],
+    ['Quote', '加引号字符串'], ['Ints', '整数切片排序'], ['Float64s', '浮点切片排序'],
+    ['Strings', '字符串切片排序'], ['Slice', '自定义比较排序'], ['SliceStable', '稳定自定义排序'],
+    ['SearchInts', '整数切片二分查找'], ['SearchStrings', '字符串切片二分查找'],
+    ['Abs', '绝对值'], ['Sqrt', '平方根'], ['Pow', '幂运算'], ['Floor', '向下取整'],
+    ['Ceil', '向上取整'], ['Max', '最大值'], ['Min', '最小值'], ['Inf', '无穷大'],
+    ['NaN', '非数字'], ['Pi', '圆周率'], ['MaxInt', '最大 int'], ['MinInt', '最小 int'],
+    ['Now', '当前时间'], ['Since', '经过时长'], ['Sleep', '休眠'], ['Duration', '时间间隔类型'],
+    ['Second', '秒'], ['Millisecond', '毫秒'], ['New', '创建错误 / 容器'],
+    ['Is', '判断错误类型'], ['As', '转换错误类型'], ['Init', '初始化堆'], ['Push', '入堆'],
+    ['Pop', '出堆'], ['Fix', '修复堆'], ['Front', '首元素'], ['Back', '末元素'],
+    ['Remove', '删除元素'], ['Mutex', '互斥锁'], ['RWMutex', '读写锁'], ['WaitGroup', '等待组'],
+    ['make', '创建切片 / 映射 / 通道'], ['new', '分配零值内存'], ['len', '长度'],
+    ['cap', '容量'], ['append', '追加元素'], ['copy', '复制切片'], ['delete', '删除映射键'],
+    ['close', '关闭通道'], ['panic', '触发 panic'], ['recover', '恢复 panic'],
+    ['real', '复数实部'], ['imag', '复数虚部'], ['complex', '构造复数'],
+    ['package main', '主包声明', 'snippet'], ['func main() {', '主函数模板', 'snippet'],
+    ['fmt.Println()', '输出并换行', 'snippet'], ['fmt.Printf("%v\\n", x)', '格式化输出', 'snippet'],
+    ['fmt.Scan(&x)', '读取一个值', 'snippet'], ['for i := 0; i < n; i++ {', '计数循环', 'snippet'],
+    ['for _, v := range xs {', '遍历切片 / 映射', 'snippet'], ['if err != nil {', '错误处理模板', 'snippet'],
+    ['defer f.Close()', '延迟关闭资源', 'snippet'], ['go func() {', '启动 goroutine', 'snippet'],
+    ['switch x {', 'switch 模板', 'snippet'], ['var ans int64', '64 位答案变量', 'snippet'],
+    ['fmt.Scan', '读取空白分隔值'], ['fmt.Scanf', '格式化读取'], ['fmt.Scanln', '按行读取'],
+    ['fmt.Print', '输出'], ['fmt.Printf', '格式化输出'], ['fmt.Println', '输出并换行'],
+    ['fmt.Sprintf', '格式化为字符串'], ['fmt.Errorf', '构造格式化错误'],
+    ['bufio.NewReader', '创建缓冲读取器'], ['bufio.NewWriter', '创建缓冲写入器'], ['bufio.NewScanner', '创建扫描器'],
+    ['strings.Split', '切分字符串'], ['strings.Join', '连接字符串'], ['strings.Contains', '是否包含子串'],
+    ['strings.HasPrefix', '是否有前缀'], ['strings.HasSuffix', '是否有后缀'],
+    ['strings.TrimSpace', '去除首尾空白'], ['strings.Fields', '按空白切分'],
+    ['strconv.Atoi', '字符串转整数'], ['strconv.Itoa', '整数转字符串'],
+    ['strconv.ParseInt', '解析整数'], ['strconv.ParseFloat', '解析浮点数'],
+    ['sort.Ints', '整数切片排序'], ['sort.Strings', '字符串切片排序'],
+    ['sort.Slice', '自定义比较排序'], ['sort.SliceStable', '稳定自定义排序'], ['sort.SearchInts', '整数二分查找'],
+    ['math.Abs', '绝对值'], ['math.Sqrt', '平方根'], ['math.Pow', '幂运算'],
+    ['math.Max', '最大值'], ['math.Min', '最小值'], ['math.Inf', '无穷大'],
+    ['os.Stdin', '标准输入'], ['os.Stdout', '标准输出'], ['os.Exit', '退出程序'],
+    ['time.Now', '当前时间'], ['time.Since', '经过时长'], ['time.Sleep', '休眠'],
+    ['heap.Init', '初始化堆'], ['heap.Push', '入堆'], ['heap.Pop', '出堆'],
+    ['list.New', '创建链表'], ['errors.New', '创建错误'], ['sync.Mutex', '互斥锁'],
+    ['sync.WaitGroup', '等待组']
+  ];
+
+  const C_SNIPPETS = [
+    ['#include <stdio.h>', '标准输入输出头文件', 'snippet'],
+    ['#include <stdlib.h>', '标准库头文件', 'snippet'],
+    ['#include <string.h>', '字符串头文件', 'snippet'],
+    ['#include <math.h>', '数学头文件', 'snippet'],
+    ['int main(void) {', '主函数模板', 'snippet'],
+    ['for (int i = 0; i < n; i++) {', '计数循环模板', 'snippet'],
+    ['while (scanf("%d", &x) != EOF) {', '循环读入直到文件结束', 'snippet'],
+    ['scanf("%d", &x);', '读取一个整数', 'snippet'],
+    ['printf("%d\\n", x);', '输出一个整数', 'snippet'],
+    ['long long ans = 0;', '64 位答案变量', 'snippet']
+  ];
+
+  const PY_SNIPPETS = [
+    ['def main():', '主函数模板', 'snippet'],
+    ['if __name__ == "__main__":', '脚本入口判断', 'snippet'],
+    ['sys.stdin.read().split()', '一次读入全部输入', 'snippet'],
+    ['for i in range(n):', '计数循环模板', 'snippet'],
+    ['for i, v in enumerate(a):', '带下标遍历', 'snippet'],
+    ['try:', '异常处理模板', 'snippet'],
+    ['with open("in.txt", encoding="utf-8") as f:', '文件读取模板', 'snippet'],
+    ['ans = 0', '答案变量', 'snippet']
+  ];
+
+  const JAVA_SNIPPETS = [
+    ['public class Main {', '主类模板', 'snippet'],
+    ['public static void main(String[] args) {', '主方法模板', 'snippet'],
+    ['Scanner sc = new Scanner(System.in);', '标准输入扫描器', 'snippet'],
+    ['System.out.println();', '输出并换行', 'snippet'],
+    ['for (int i = 0; i < n; i++) {', '计数循环模板', 'snippet'],
+    ['long ans = 0;', '64 位答案变量', 'snippet'],
+    ['StringBuilder sb = new StringBuilder();', '可变字符串模板', 'snippet'],
+    ['sb.append(x).append("\\n");', '追加内容并换行', 'snippet']
   ];
 
   const HINTS = {
@@ -206,7 +533,7 @@
     return words.slice().sort((a, b) => b.length - a.length).map((w) => w.replace(/[$]/g, '\\$&')).join('|');
   }
 
-  const C_ALL_KEYWORDS = Array.from(new Set([...C_KEYWORDS, ...CPP_EXTRA, ...CPP_TYPES, 'cin', 'cout', 'cerr', 'endl']));
+  const C_ALL_KEYWORDS = Array.from(new Set([...C_KEYWORDS, ...CPP_EXTRA, ...CPP_TYPES, ...C_TYPES_EXTRA, ...C_CONSTANTS.map((x) => x[0]), 'cin', 'cout', 'cerr', 'endl']));
   const KW_RE_C = alt(C_ALL_KEYWORDS);
 
   const REGEX_CACHE = {};
@@ -232,6 +559,21 @@
         classes: parts.map((x) => x.cls),
         typeSet: lang === 'java' ? JAVA_TYPE_SET : CPP_TYPE_SET,
         ctlSet: lang === 'java' ? JAVA_CTL : C_CTL
+      };
+    } else if (lang === 'go') {
+      const parts = [
+        { re: '(\\/\\/[^\\n]*)', cls: 'com' },
+        { re: '(\\/\\*[\\s\\S]*?\\*\\/)', cls: 'com' },
+        { re: '(`[^`]*`|"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\')', cls: 'str' },
+        { re: '(\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b)', cls: 'num' },
+        { re: '(\\b(?:' + alt(GO_KEYWORDS) + ')\\b)', cls: 'kw' },
+        { re: '(\\b[A-Za-z_]\\w*(?=\\s*\\())', cls: 'fn' }
+      ];
+      spec = {
+        re: new RegExp(parts.map((x) => x.re).join('|'), 'gm'),
+        classes: parts.map((x) => x.cls),
+        typeSet: new Set(GO_KEYWORDS.filter((x) => /^(bool|byte|complex|error|float|int|rune|string|uint)/.test(x))),
+        ctlSet: new Set(['break', 'case', 'continue', 'default', 'defer', 'else', 'fallthrough', 'for', 'go', 'goto', 'if', 'range', 'return', 'select', 'switch'])
       };
     } else if (lang === 'python') {
       const parts = [
@@ -303,20 +645,44 @@
     if (lang === 'c') {
       for (const w of C_KEYWORDS) add(w, HINTS[w] || '关键字', 'kw');
       for (const [n, h] of C_FUNCS) add(n, h, 'fn');
+      for (const [n, h] of C_FUNCS_EXTRA) add(n, h, 'fn');
+      for (const n of C_TYPES) add(n, 'C 类型', 'type');
+      for (const n of C_TYPES_EXTRA) add(n, 'C 标准整数 / 库类型', 'type');
+      for (const [n, h] of C_CONSTANTS) add(n, h, 'type');
+      for (const [n, h, k] of C_SNIPPETS) add(n, h, k || 'snippet');
       add('main', '程序入口函数', 'fn');
     } else if (lang === 'cpp') {
       for (const w of C_ALL_KEYWORDS) add(w, HINTS[w] || '关键字 / 类型', 'kw');
+      for (const n of C_TYPES) add(n, 'C 类型', 'type');
+      for (const n of C_TYPES_EXTRA) add(n, 'C 标准整数 / 库类型', 'type');
       for (const [n, h] of C_FUNCS) add(n, h, 'fn');
+      for (const [n, h] of C_FUNCS_EXTRA) add(n, h, 'fn');
+      for (const [n, h] of C_CONSTANTS) add(n, h, 'type');
       for (const [n, h] of CPP_STL) add(n, h, 'fn');
+      for (const [n, h] of CPP_STL_EXTRA) add(n, h, 'fn');
+      for (const [n, h, k] of CPP_SNIPPETS) add(n, h, k || 'snippet');
+      for (const [n, h, k] of CPP_SNIPPETS_EXTRA) add(n, h, k || 'snippet');
       add('main', '程序入口函数', 'fn');
     } else if (lang === 'python') {
       for (const w of PY_KEYWORDS) add(w, HINTS[w] || '关键字', 'kw');
       for (const [n, h] of PY_BUILTINS) add(n, h, 'fn');
+      for (const [n, h] of PY_BUILTINS_EXTRA) add(n, h, 'fn');
+      for (const [n, h] of PY_METHODS) add(n, h, 'fn');
+      for (const [n, h] of PY_METHODS_EXTRA) add(n, h, 'fn');
+      for (const [n, h, k] of PY_SNIPPETS) add(n, h, k || 'snippet');
       add('self', '实例自身引用', 'var');
+      add('__name__', '模块名', 'var');
     } else if (lang === 'java') {
       for (const w of JAVA_KEYWORDS) add(w, HINTS[w] || '关键字', 'kw');
+      for (const w of JAVA_TYPES) add(w, 'Java 类型', 'type');
       for (const [n, h] of JAVA_COMPLETE) add(n, h, 'fn');
+      for (const [n, h] of JAVA_COMPLETE_EXTRA) add(n, h, 'fn');
+      for (const [n, h, k] of JAVA_SNIPPETS) add(n, h, k || 'snippet');
       add('main', '程序入口方法', 'fn');
+    } else if (lang === 'go') {
+      for (const w of GO_KEYWORDS) add(w, HINTS[w] || '关键字 / 预定义标识符', 'kw');
+      for (const [n, h, k] of GO_COMPLETE) add(n, h, k || 'fn');
+      add('main', '程序入口函数', 'fn');
     }
     COMP_CACHE[lang] = items;
     return items;
@@ -352,7 +718,7 @@
   ]);
 
   const KIND_PRIO = { var: 1, array: 1, field: 1, param: 1, fn: 2, func: 2, type: 2, class: 2, ref: 3 };
-  const BASE_PRIO = { fn: 4, type: 5, var: 4, kw: 6 };
+  const BASE_PRIO = { snippet: 0, fn: 4, type: 5, var: 4, kw: 6 };
 
   function matchPair(toks, i, to, open, close) {
     let depth = 0;
@@ -847,7 +1213,7 @@
       for (const m of members) push(m, KIND_PRIO[m.kind] || 1);
       out.sort((a, b) => (b._exact - a._exact) || (a._p - b._p) ||
         (a.label.length - b.label.length) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
-      return out.slice(0, 20);
+      return out.slice(0, 80);
     }
 
     const localDeclared = new Set();
@@ -864,7 +1230,7 @@
     }
     out.sort((a, b) => (b._exact - a._exact) || (a._p - b._p) ||
       (a.label.length - b.label.length) || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
-    return out.slice(0, 20);
+    return out.slice(0, 80);
   }
 
   /* ---------------- 编辑器 ---------------- */
@@ -1063,13 +1429,23 @@
       if (state.suppress) return;
       if (explicit && ta.selectionStart !== ta.selectionEnd) { closePopup(); return; }
       const before = ta.value.slice(0, ta.selectionStart);
+      const hash = explicit && state.lang === 'cpp' && /#$/.test(before);
       const wm = /[A-Za-z_$][\w$]*$/.exec(before);
-      const word = wm ? wm[0] : '';
+      const word = hash ? '#' : (wm ? wm[0] : '');
       const index = buildIndex(ta.value, state.lang);
-      const ctx = memberContext(before);
-      const members = ctx ? membersOf(index, ctx.receiver) : null;
-      if (!word && !members) { closePopup(); return; }
+      const ctx = hash ? null : memberContext(before);
+      let members = ctx ? membersOf(index, ctx.receiver) : null;
       const base = completionBase(state.lang);
+      // 命名空间 / 模块的点号补全：sys.、fmt.、std::、System. 等从完整候选名
+      // 中拆出成员，避免把 sys.stdin 再次拼成 sys.sys.stdin。
+      if (ctx && (!members || !members.length)) {
+        const prefix = ctx.receiver + (ctx.op === '::' ? '::' : '.');
+        const derived = base
+          .filter((x) => x.label.startsWith(prefix) && x.label.length > prefix.length)
+          .map((x) => ({ label: x.label.slice(prefix.length), hint: x.hint, kind: x.kind || 'fn' }));
+        if (derived.length) members = derived;
+      }
+      if (!word && !members && !explicit) { closePopup(); return; }
       const list = selectCompletions(base, index, word, members);
       if (!list.length) { closePopup(); return; }
       state.completions = list;
@@ -1131,6 +1507,23 @@
       const end = ta.selectionEnd;
       if (start === end) {
         if (outdent) return;
+        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+        const lineEnd = val.indexOf('\n', start);
+        const line = val.slice(lineStart, lineEnd < 0 ? val.length : lineEnd);
+        const lead = (/^[ \t]*/.exec(line) || [''])[0];
+        // 行首按 Tab：直接跳到本行第一个非空白字符（JetBrains / VS Code 行为）
+        if (start === lineStart && lead.length) {
+          ta.setSelectionRange(lineStart + lead.length, lineStart + lead.length);
+          closePopup();
+          return;
+        }
+        // 在行首缩进区内按 Tab：对齐到下一个 4 空格制表位，而不是无脑插 4 个
+        if (start > lineStart && /^[ \t]+$/.test(line.slice(0, start - lineStart))) {
+          const col = start - lineStart;
+          const next = Math.floor(col / 4 + 1) * 4;
+          replaceRange(start, start, ' '.repeat(next - col));
+          return;
+        }
         replaceRange(start, start, '    ');
         return;
       }
@@ -1203,6 +1596,18 @@
       }
       if (e.key === 'Backspace' && ta.selectionStart === ta.selectionEnd) {
         const pos = ta.selectionStart;
+        const lineStart = ta.value.lastIndexOf('\n', pos - 1) + 1;
+        const lead = ta.value.slice(lineStart, pos);
+        // 只删缩进时按 4 空格对齐删除，避免把一个大括号层级拆成 3 空格
+        if (lead.length && /^ +$/.test(lead)) {
+          e.preventDefault();
+          const remove = lead.length % 4 === 0 ? Math.min(4, lead.length) : lead.length % 4;
+          ta.setSelectionRange(pos - remove, pos);
+          try { document.execCommand('delete'); } catch (err) { /* ignore */ }
+          sync();
+          closePopup();
+          return;
+        }
         const a = ta.value[pos - 1];
         const b = ta.value[pos];
         if (a && b && PAIRS[a] === b) {
@@ -1251,7 +1656,9 @@
     ta.addEventListener('input', (e) => {
       sync();
       if (state.suppress) return;
-      if (e.data && /^[A-Za-z_$]$/.test(e.data)) {
+      if (e.data === '#' && state.lang === 'cpp') {
+        maybeComplete(true);
+      } else if (e.data && /^[A-Za-z_$]$/.test(e.data)) {
         maybeComplete(false);
       } else if (e.data === '.' || e.data === ':' ||
         (e.data === '>' && ta.value[ta.selectionStart - 2] === '-')) {
@@ -1275,6 +1682,128 @@
       }, 120);
     });
 
+    /* ---- 大纲（VS Code / JetBrains 风格） ---- */
+    function outline() {
+      const lines = ta.value.split('\n');
+      const items = [];
+      function add(name, kind, line, depth, detail) {
+        items.push({ name: name, kind: kind, line: line, depth: depth, detail: detail || '' });
+      }
+      function braceDelta(line) {
+        let n = 0, quote = '', esc = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (quote) {
+            if (esc) esc = false;
+            else if (ch === '\\') esc = true;
+            else if (ch === quote) quote = '';
+            continue;
+          }
+          if (ch === '"' || ch === "'") { quote = ch; continue; }
+          if (ch === '/' && line[i + 1] === '/') break;
+          if (ch === '{') n++;
+          else if (ch === '}') n--;
+        }
+        return n;
+      }
+      const skipLine = /^\s*(?:\/\/|\/\*|\*|#|using\b|typedef\b|return\b|if\b|else\b|for\b|while\b|switch\b|case\b|default\s*:|do\b|try\b|catch\b|break\b|continue\b|goto\b|throw\b|delete\b|new\b|sizeof\b|decltype\b|static_assert\b|public\s*:|private\s*:|protected\s*:|@)/;
+      if (state.lang === 'python') {
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          const indent = (/^[ \t]*/.exec(line) || [''])[0].replace(/\t/g, '    ').length;
+          let m = /^(\s*)class\s+([A-Za-z_]\w*)/.exec(line);
+          if (m) { add(m[2], 'class', i + 1, Math.floor(indent / 4), 'class'); continue; }
+          m = /^(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(([^)]*)\)/.exec(line);
+          if (m) { add(m[2], 'function', i + 1, Math.floor(indent / 4), '(' + m[3].replace(/\s+/g, ' ').trim() + ')'); continue; }
+          m = /^([A-Za-z_]\w*)\s*=\s*/.exec(line);
+          if (m && indent === 0) add(m[1], 'variable', i + 1, 0, '');
+        }
+        return items;
+      }
+      if (state.lang === 'go') {
+        let depth = 0;
+        const scopes = [];
+        for (let i = 0; i < lines.length; i++) {
+          const line = lines[i];
+          while (scopes.length && scopes[scopes.length - 1] > depth) scopes.pop();
+          let m = /^\s*type\s+([A-Za-z_]\w*)\s+(struct|interface)\s*\{/.exec(line);
+          if (m) {
+            add(m[1], m[2] === 'interface' ? 'interface' : 'struct', i + 1, scopes.length, m[2]);
+            scopes.push(depth + 1); depth += braceDelta(line); continue;
+          }
+          m = /^\s*func\s+(?:\([^)]*\)\s*)?([A-Za-z_]\w*)\s*\(([^)]*)\)/.exec(line);
+          if (m) {
+            add(m[1], 'function', i + 1, scopes.length, '(' + m[2].trim() + ')');
+            if (line.indexOf('{') >= 0) { scopes.push(depth + 1); }
+            depth += braceDelta(line); continue;
+          }
+          m = /^\s*(var|const)\s+([A-Za-z_]\w*)\s+([\w.*\[\]]+)/.exec(line);
+          if (m) { add(m[2], 'variable', i + 1, scopes.length, m[3]); depth += braceDelta(line); continue; }
+          if (scopes.length) {
+            m = /^\s*([A-Za-z_]\w*)\s+([\w.*\[\]]+)/.exec(line);
+            if (m && !/^\s*(?:\/\/|#)/.test(line)) add(m[1], 'field', i + 1, scopes.length, m[2]);
+          }
+          depth += braceDelta(line);
+        }
+        return items;
+      }
+      const scopes = [];
+      let braceDepth = 0;
+      const ctl = new Set(['if', 'for', 'while', 'switch', 'catch', 'do', 'else', 'return', 'sizeof', 'new', 'delete']);
+      const containerRe = /^\s*(namespace|class|struct|union|enum(?:\s+class)?)\s+([A-Za-z_]\w*)\b[^;{]*\{/;
+      const funcRe = /^\s*(?:[\w:<>~*&\[\],\s]+\s+)?([~A-Za-z_]\w*(?:::[~A-Za-z_]\w*)?)\s*\(([^;{}]*)\)\s*(?:const\b|noexcept\b|override\b|final\b|mutable\b|throws\b[^;{]*|->\s*[^;{]+)*\s*\{?\s*$/;
+      const varRe = /^\s*(?:(?:const|static|volatile|mutable|final|public|private|protected|readonly|transient|synchronized|unsigned|signed|long|short|extern)\s+)*([A-Za-z_]\w*(?:::\w+)*(?:<[^;=(){}]*>)?(?:\s*[*&])?)\s+([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*(?:=[^;]*)?;/;
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        while (scopes.length && scopes[scopes.length - 1].contentDepth > braceDepth) scopes.pop();
+        const current = scopes[scopes.length - 1] || null;
+        const inFunction = scopes.some(function (s) { return s.kind === 'function'; });
+        const base = scopes.length;
+        if (!skipLine.test(line)) {
+          let m = containerRe.exec(line);
+          if (m) {
+            const kind = m[1].indexOf('namespace') === 0 ? 'namespace' : m[1].indexOf('enum') === 0 ? 'enum' : m[1] === 'union' ? 'union' : m[1] === 'struct' ? 'struct' : 'class';
+            add(m[2], kind, i + 1, base, m[1]);
+            scopes.push({ kind: 'container', type: kind, name: m[2], contentDepth: braceDepth + 1 });
+          } else {
+            m = funcRe.exec(line);
+            if (m && !ctl.has(m[1]) && !/^\s*(?:return|if|for|while|switch|catch|throw|sizeof|decltype)\b/.test(line)) {
+              add(m[1], 'function', i + 1, base, '(' + m[2].replace(/\s+/g, ' ').trim() + ')');
+              if (line.indexOf('{') >= 0) scopes.push({ kind: 'function', contentDepth: braceDepth + 1 });
+            } else if (!inFunction) {
+              m = varRe.exec(line);
+              if (m) {
+                const isField = current && current.kind === 'container' && ['class', 'struct', 'union', 'enum'].indexOf(current.type) >= 0;
+                add(m[2], isField ? 'field' : 'variable', i + 1, base, m[1].trim());
+              }
+            }
+          }
+        }
+        braceDepth += braceDelta(line);
+      }
+      return items;
+    }
+
+    function jumpToLine(lineNumber) {
+      const n = Math.max(1, Math.min(lineCount(), Math.floor(Number(lineNumber) || 1)));
+      let offset = 0;
+      let cur = 1;
+      while (cur < n) {
+        const idx = ta.value.indexOf('\n', offset);
+        if (idx < 0) break;
+        offset = idx + 1;
+        cur++;
+      }
+      const end = ta.value.indexOf('\n', offset);
+      const lineText = ta.value.slice(offset, end < 0 ? ta.value.length : end);
+      const lead = (/^[ \t]*/.exec(lineText) || [''])[0].length;
+      const pos = offset + lead;
+      ta.focus();
+      ta.setSelectionRange(pos, pos);
+      sync();
+      closePopup();
+    }
+
     sync();
 
     return {
@@ -1285,7 +1814,9 @@
       setFontSize,
       focus,
       closePopup,
-      element: ta
+      element: ta,
+      outline,
+      jumpToLine
     };
   }
 

@@ -15,6 +15,7 @@
 | **GCC / G++** | 编译 C、C++ 提交（沙箱内或本机进程） | 本机实测 12.3.0 | GPL-3.0-or-later（含 GCC Runtime Library Exception） | © Free Software Foundation, Inc. | <https://gcc.gnu.org> |
 | **Python 3** | 解释执行 Python 提交，`py_compile` 做语法检查 | 本机实测 3.13.13 | PSF-2.0 | © Python Software Foundation | <https://www.python.org> |
 | **OpenJDK（javac / java）** | 编译并运行 Java 提交 | 本机实测 17.0.12 | GPL-2.0-or-later（含 Classpath Exception） | © Oracle 及 OpenJDK 贡献者 | <https://openjdk.org> |
+| **Go 工具链（go）** | 编译并运行 Go 提交；沙箱内调用 `go build` | 本机实测 1.26.8 | BSD-3-Clause | © The Go Authors / Google LLC | <https://go.dev> |
 | **systemd** | 仅 Linux：`isolate.service`（cg-keeper）提供 cgroup 委托，实现内存与进程数限额 | 本机实测 255 | LGPL-2.1-or-later | © systemd 贡献者 | <https://systemd.io> |
 | **系统工具**：bash、coreutils、curl、gpg、apt/dpkg、systemd | `tools/isolate-setup.sh` 在 Debian / Ubuntu 上安装 isolate 时调用（导入签名 key、写入 apt 源、装包、启停服务） | 随发行版 | 各自许可证（GPL 系列等） | 各自作者 | 发行版软件源 |
 | **浏览器** | 运行前端页面（MathML 原生渲染公式、Canvas 绘制彩带） | Chrome / Edge / Firefox 最新版 | 各自许可证 | 各自作者 | 浏览器厂商 |
@@ -58,12 +59,12 @@
 - 如果你在分发中**打包了**第三方组件（例如把 `isolate` 二进制、编译器一起塞进你的发行包），必须同时履行该组件自己的许可证义务：
   - `isolate`（GPL-2.0+）：分发二进制时须附带对应源码或书面报价，并保留其版权与许可声明；
   - GCC（GPL-3.0+ 及运行时例外）、OpenJDK（GPL-2.0+ 及 Classpath 例外）：按其例外条款处理运行时库；
-  - Node.js（MIT）、Python（PSF-2.0）：保留版权与许可声明即可。
+  - Node.js（MIT）、Python（PSF-2.0）、Go（BSD-3-Clause）：保留版权与许可声明即可。
 
 ## 5. 与本项目 GPLv3 的关系
 
 - `isolate` 是**独立可执行程序**，本项目通过 `child_process` 调用其命令行，不链接、不复制、不修改其代码，因此不构成衍生作品；本项目采用 GPLv3 与调用 GPL-2.0+ 程序并不冲突。
-- Node.js（MIT）、Python（PSF-2.0）、OpenJDK（GPL-2.0+ 例外）与本项目 GPLv3 组合属于常见且兼容的搭配。
+- Node.js（MIT）、Python（PSF-2.0）、OpenJDK（GPL-2.0+ 例外）、Go（BSD-3-Clause）与本项目 GPLv3 组合属于常见且兼容的搭配。
 - 本项目以 **GPL-3.0-or-later** 发布：你可以再分发与修改，但分发时必须
   1. 附上完整对应源码（含你对本项目所做的修改），
   2. 保留版权声明与 `LICENSE`，
@@ -78,4 +79,4 @@
 
 ---
 
-最后更新：2026-12-07。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。
+最后更新：2026-12-16。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。

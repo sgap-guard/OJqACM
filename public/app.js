@@ -40,9 +40,10 @@
     c: { name: 'C', digit: 1 },
     cpp: { name: 'C++', digit: 2 },
     python: { name: 'Python', digit: 3 },
-    java: { name: 'Java', digit: 4 }
+    java: { name: 'Java', digit: 4 },
+    go: { name: 'Go', digit: 5 }
   };
-  App.LANG_ORDER = ['c', 'cpp', 'python', 'java'];
+  App.LANG_ORDER = ['c', 'cpp', 'python', 'java', 'go'];
 
   const STATUS_INFO = App.STATUS_INFO = {
     ac: { label: 'AC', desc: '通过' },
@@ -58,7 +59,8 @@
     c: ['gnu23', 'gnu17', 'gnu11'],
     cpp: ['gnu++26', 'gnu++23', 'gnu++20', 'gnu++17', 'gnu++14', 'gnu++11'],
     python: ['3.15'],
-    java: ['17', '21', '27']
+    java: ['17', '21', '27'],
+    go: ['1.26.8']
   };
 
   function esc(v) {
@@ -117,6 +119,21 @@ function fmtTime(ms) {
   App.fmtTime = fmtTime; App.fmtMem = fmtMem; App.fmtDate = fmtDate; App.fmtDateShort = fmtDateShort;
   App.fmtClock = fmtClock; App.dayKey = dayKey;
   App.langName = function (lang) { return (LANGS[lang] || {}).name || lang || ''; };
+  App.supportsO2 = function (lang) { return lang === 'c' || lang === 'cpp'; };
+  App.compileCommand = function (lang, std, o2, stackKB) {
+    const opt = o2 !== false;
+    if (lang === 'c' || lang === 'cpp') {
+      const cc = lang === 'c' ? 'gcc' : 'g++';
+      const ext = lang === 'c' ? 'c' : 'cpp';
+      return cc + ' -std=' + std + (opt ? ' -O2' : '') + ' -pipe -finput-charset=UTF-8' +
+        (stackKB > 0 ? ' -Wl,--stack,' + (Number(stackKB) * 1024) : '') + ' Main.' + ext + ' -o main' +
+        (lang === 'c' ? ' -lm' : '');
+    }
+    if (lang === 'python') return 'python3 -X utf8 -m py_compile Main.py';
+    if (lang === 'java') return 'javac --release ' + std + ' -encoding UTF-8 -d . Main.java';
+    if (lang === 'go') return 'go build -o main Main.go';
+    return '';
+  };
   App.stLabel = function (s) { return (STATUS_INFO[s] || {}).label || (s ? String(s).toUpperCase() : '—'); };
   App.phaseText = function (ph) { return ({ queued: '排队中', compiling: '编译中', running: '运行中' })[ph] || ''; };
 
@@ -208,7 +225,7 @@ function fmtTime(ms) {
     t = t.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
     t = t.replace(/~~([^~]+?)~~/g, '<del>$1</del>');
-    t = t.replace(/!\[([^\]]*)\]\(([A-Za-z0-9_./:\-]+)\)/g, '<img class="md-img" alt="$1" src="$2" loading="lazy">');
+    t = t.replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+|\/[^)\s]+|\.{0,2}\/[^)\s]+)\)/g, '<img class="md-img" alt="$1" src="$2" loading="lazy">');
     t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     t = t.replace(/\u0001(\d+)\u0001/g, function (m, i) { return codes[+i]; });
     t = t.replace(/\u0002(\d+)\u0002/g, function (m, i) { return maths[+i]; });
@@ -596,7 +613,8 @@ function fmtTime(ms) {
     c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
     cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n',
     python: 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    \n\nif __name__ == "__main__":\n    main()\n',
-    java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        \n    }\n}\n'
+    java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        \n    }\n}\n',
+    go: 'package main\n\nimport (\n    "bufio"\n    "fmt"\n    "os"\n)\n\nfunc main() {\n    in := bufio.NewReader(os.Stdin)\n    out := bufio.NewWriter(os.Stdout)\n    defer out.Flush()\n    _ = in\n    _ = out\n    fmt.Println()\n}\n'
   };
   App.FALLBACK_TEMPLATES = FALLBACK_TEMPLATES;
 
@@ -621,7 +639,7 @@ function fmtTime(ms) {
     return {
       offline: true, platform: navigator.platform || 'browser', arch: '',
       compilers: {
-        c: mk(STD_FALLBACK.c), cpp: mk(STD_FALLBACK.cpp), python: mk(STD_FALLBACK.python), java: mk(STD_FALLBACK.java),
+        c: mk(STD_FALLBACK.c), cpp: mk(STD_FALLBACK.cpp), python: mk(STD_FALLBACK.python), java: mk(STD_FALLBACK.java), go: mk(STD_FALLBACK.go),
         gdb: { ok: false, path: '', version: '' }
       }
     };
@@ -1010,7 +1028,8 @@ function fmtTime(ms) {
   function syncAuthChrome() {
     const guest = App.isGuest();
     App.$$('#nav a[data-route]').forEach(function (a) {
-      a.hidden = guest && a.getAttribute('data-route') !== 'problems';
+      const route = a.getAttribute('data-route');
+      a.hidden = guest && route !== 'problems' && route !== 'lists';
     });
     const notify = document.querySelector('.notify-wrap');
     if (notify) notify.hidden = guest;
@@ -1071,7 +1090,10 @@ function fmtTime(ms) {
     S.route = r;
     updateNav(r.parts);
     const name = r.parts[0] || 'problems';
-    if (App.isGuest() && !(name === 'problems' || (name === 'problem' && r.parts[2] !== 'edit'))) {
+    const guestRead = name === 'problems' || name === 'lists' ||
+      (name === 'problem' && r.parts[2] !== 'edit') ||
+      (name === 'list' && r.parts[2] !== 'edit');
+    if (App.isGuest() && !guestRead) {
       showLogin('登录后使用该功能');
       return;
     }

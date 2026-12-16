@@ -1,7 +1,7 @@
 # OJqACM · 本地 Online Judge
 
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
-支持 C / C++ / Python / Java，在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
+支持 C / C++ / Python / Java / Go，在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
 - 在线版：`start-local.bat`（Windows）/ `./start-local.sh`（Linux / macOS / Git Bash），或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
@@ -51,8 +51,8 @@
 
 ## 1. 功能一览
 
-- **题库**：紧凑表格展示 题目 / C / C++ / Python / Java / 运行时间 / 内存 / 最后一次提交时间 / 提交代码；按来源、标签/知识点、完成状态、关键词筛选。
-- **判题语言**：C、C++、Python、Java；每种语言独立记录 AC 状态与提交记录。
+- **题库**：紧凑表格展示 题目 / C / C++ / Python / Java / Go / 运行时间 / 内存 / 最后一次提交时间 / 提交代码；按来源、标签/知识点、完成状态、关键词筛选。
+- **判题语言**：C、C++、Python、Java、Go；每种语言独立记录 AC 状态与提交记录。C / C++ 提交旁边提供 O2 优化开关（默认开启，可关闭）。
 - **提交状态**：AC、WA、PE、CE、RE、TLE、MLE、SE，共 8 种。
 - **宽松比对**（默认）：忽略 CRLF 差异、每行末尾空格、文件末尾多余空行；若内容等价但排版不同则判 PE；否则 WA 并展示首个不同行的对比。题目可开启“严格比对”。
 - **自测**：运行全部样例，或输入自定义数据运行，不产生提交记录。
@@ -68,13 +68,13 @@
 - **比赛增强**：WebSocket 实时榜单（提交后排行榜无需手动刷新）、澄清（提问 / 回答 / 公告）、虚拟参赛（从当前时刻重新计时并标注「虚拟」）、气球统计（ACM 首次 AC 每题的彩色气球），详见 6.7。
 - **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（单题或整套题单，浏览器打印生成 A4 题面），详见 6.8。
 - **难度指数**：每道题可设置 0–5 星难度，5 星为最难，0 星表示最简单/未设置；添加或编辑题目时为可选项目，题目列表与详情页显示星标。
-- **题单 / 考试**：自由练习或模拟考试；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON。
-- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、简洁补全提示（关键字、变量、函数）、括号自动闭合、字号可调（12–24 px，记忆选择）、KR / Allman 格式化下拉菜单、行注释切换。
+- **题单 / 考试**：自由练习或模拟考试；内置「基本算法与拔高算法（40 题）」题单，覆盖排序、前缀和、二分、动态规划、图论、莫队、BFS/DFS、记忆化搜索、最小生成树、红黑树、面向对象与数位 DP 等；每题 20 个测试点、每个 5 分；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON。
+- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、可折叠代码大纲（struct/class 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、五种语言补全（关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；含 Python 常用方法与 C++ 万能头等）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按 4 空格对齐删除、字号可调（12–24 px，记忆选择）、KR / Allman 格式化下拉菜单、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
 - **站外拉题（实验性）**：尝试从 洛谷 / 牛客 / 计蒜客 / VJudge 拉取题目与样例，支持手动 Cookie 和自动读取浏览器 Cookie。**该功能经常失效**，界面上已明确标注“实验性”。
-- **离线单文件版**：把 CSS、编辑器、全部前端逻辑、22 道基础题和默认题单内联为一个 HTML；离线可浏览、编辑题目、管理题单和统计，但不可判题。
-- **多用户账号与游客只读**：默认账号 `user` / `user`；未登录访客可直接浏览题库与题面，提交、编辑、导入导出、提交记录、统计与设置需要登录。登录后右上角可切换账户、修改密码、退出登录；提交、草稿、通知与考试成绩按账号隔离，题库 / 题单 / 代码模板全站共享。详见第 8 章。
+- **离线单文件版**：把 CSS、编辑器、全部前端逻辑、62 道题（22 道基础 + 40 道算法）和默认题单内联为一个 HTML；离线可浏览、编辑题目、管理题单和统计，但不可判题。
+- **多用户账号与游客只读**：默认账号 `user` / `user`；未登录访客可直接浏览题库、题面与题单（含题单内题目链接），提交、编辑、导入导出、提交记录、统计与设置需要登录。登录后右上角可切换账户、修改密码、退出登录；提交、草稿、通知与考试成绩按账号隔离，题库 / 题单 / 代码模板全站共享。详见第 8 章。
 
 ---
 
@@ -114,9 +114,11 @@ D:\OJqACM
 │  ├─ users.js             # 账号与会话（scrypt 密码哈希、HttpOnly Cookie）
 │  ├─ notify.js            # 站内通知（事件通知与公告）
 │  ├─ external.js          # 站外题目抓取（实验性）
-│  ├─ seed.js              # 22 题种子、默认题单与模板
+│  ├─ seed.js              # 62 题种子、两个默认题单与模板
 │  ├─ seed-problems.json   # A0001–A0022 的题面、样例与测试点
 │  ├─ seed-lists.json      # 默认题单 S0001
+│  ├─ seed-algorithm-problems.json  # B0001–B0040 基本/拔高算法题（800 个测试点，每题 20 个）
+│  ├─ seed-algorithm-lists.json     # 算法题单 S0002
 │  └─ store.js             # JSON 持久化（首次启动 / 旧种子迁移）
 ├─ data/                   # 运行时数据（首次启动自动创建；含 users.json 账号）
 └─ dist/OJqACM-offline.html
@@ -133,11 +135,13 @@ D:\OJqACM
   - C / C++：`D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`
   - Python：`D:\Program Files\Python315\python.exe`
   - Java：`javac` / `java`（优先 JDK 工具目录，其次 Oracle `javapath`，再其次 PATH）
-  - Linux：`/usr/bin/gcc`、`/usr/bin/g++`、`/usr/bin/python3`、`javac` / `java`
+  - Go：`go`（Windows 常见为 `C:\Program Files\Go\bin\go.exe`，Linux 常见为 `/usr/bin/go` 或 `/usr/local/go/bin/go`）
+  - Linux：`/usr/bin/gcc`、`/usr/bin/g++`、`/usr/bin/python3`、`javac` / `java`、`go`
 - 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
   - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题固定进沙箱；未安装、权限不足或探测失败时才回退本机进程。若 isolate 已可用但编译器不在沙箱可见路径内，本次提交会明确失败，不会改走本机。
+  - **macOS**：开发与实机验证环境以 Linux / Windows 为主，macOS 上可启动服务、编辑题目与浏览页面，但以下能力受限：不提供 isolate 沙箱与 Linux 的 ACL / cgroup 授权，判题只能走本机进程；`prlimit`、`/proc` 内存采样、`taskkill` 等 Linux / Windows 专用路径不可用，进程树清理与内存统计可能不完整；Go、GCC、OpenJDK 需自行安装并保证命令在 `PATH` 中；Windows 启动/停止脚本与 `start-local.bat` 不可用，只能使用 `./start-local.sh` 或 `node server.js`。macOS 未做完整实机回归，遇到问题请按本机工具链实际路径在设置页覆盖。
 
 ### 3.1.1 安装 Node.js（Windows / Debian / Fedora）
 
@@ -279,12 +283,13 @@ Node 22 可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要
 
 ### 3.1.2 安装编译器、调试器、JDK 与 Python（Windows / Debian / Fedora）
 
-判题实际调用 `gcc`、`g++`、`python`（Linux 为 `python3`）和 `javac` / `java`；`gdb` 只用于本地调试，不参与判题。装好后至少要满足：
+判题实际调用 `gcc`、`g++`、`python`（Linux 为 `python3`）、`javac` / `java` 和 `go`；`gdb` 只用于本地调试，不参与判题。装好后至少要满足：
 
 - C：`gcc` 支持 `-std=gnu23`。
 - C++：`g++` 至少支持 `-std=gnu++20`；支持更高标准时自动使用 `gnu++23` / `gnu++26`。
 - Python：3.15；如果发行版源没有 3.15，则使用源内最新 3.x，项目按实际检测版本显示。
 - Java：JDK 27；项目设置页同时提供 17 / 21 / 27 三档，只有本机 JDK 支持的标准才会标记为可用。
+- Go：本机安装的 Go 工具链（当前开发机为 `go1.26.8`，页面按实际检测版本显示）；提交文件固定为 `Main.go`，使用 `go build` 编译。
 - GDB：能启动即可，不参与判题；不需要为了追新而单独升级。
 
 Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。如果官方源版本达不到上面的检查标准，Linux 直接使用源内最新可用版本，不编译源码；C++ 会按本机可用标准自动降级。
@@ -293,7 +298,7 @@ Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。�
 
 ```bash
 sudo apt update
-sudo apt install -y gcc g++ gdb python3
+sudo apt install -y gcc g++ gdb python3 golang-go
 sudo apt install -y openjdk-27-jdk
 ```
 
@@ -314,6 +319,7 @@ gdb --version | head -n1
 python3 --version
 javac -version
 java -version
+go version
 ```
 
 以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 失败时，判题会自动降级到 `gnu++23` / `gnu++20`；`javac --release 27` 失败时需安装 JDK 27（可用 3.1.2.3 的二进制包）。
@@ -321,7 +327,7 @@ java -version
 #### 3.1.2.2 Fedora（优先 dnf 官方源）
 
 ```bash
-sudo dnf install -y gcc gcc-c++ gdb python3
+sudo dnf install -y gcc gcc-c++ gdb python3 golang
 sudo dnf install -y java-27-openjdk-devel
 ```
 
@@ -545,7 +551,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - 服务默认绑定 `127.0.0.1:28500`，只接受本机发起的连接；即使机器有公网 IP、开启了 VPN / 虚拟网卡，或路由器配置了端口映射，其他设备默认也连不上这个端口。
 - 因此默认无需配置 Windows 防火墙放行规则，也不建议为本项目添加任何入站放行规则。若自行改为局域网监听，必须自行完成访问控制和网络隔离；禁止公网部署。
 - 启动日志只显示 `http://localhost:28500`，不再枚举网卡 IP。
-- 服务有用户名 + 密码登录（默认账号 `user` / `user`）；未登录访客只能只读浏览题库与题面（测试点不返回）。服务**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
+- 服务有用户名 + 密码登录（默认账号 `user` / `user`）；未登录访客只能只读浏览题库、题面与题单（测试点不返回）。服务**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
 
 ---
 
@@ -557,10 +563,12 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 | C++ | `gnu++26` / `gnu++23` / `gnu++20` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 从高到低实际测试，自动使用本机最高可用标准 |
 | Python | 当前解释器版本，如 `3.15` | 直接调用检测到的 `python.exe` |
 | Java | `Java 17` / `Java 21` / `Java 27` | 通过 `javac --release 17/21/27` 编译 |
+| Go | 本机安装版本，如 `1.26.8` | 使用 `go build` 编译，提交文件固定为 `Main.go` |
 
 - C++ 启动时按 `gnu++26` → `gnu++23` → `gnu++20` → `gnu++17` → `gnu++14` → `gnu++11` 实际测试；最高标准不可用时，页面默认值和提交/自测都会自动降级到下一档可用标准。
-- 时间限制：C / C++ 为 1×，Python 为 3×，Java 为 2×（题目设置的时间限制会自动换算）。
+- 时间限制：C / C++ 为 1×，Python 为 3×，Java 为 2×，Go 为 2×（题目设置的时间限制会自动换算）。
 - 内存限制：Python 额外放宽 96 MB；Java 使用 `-Xmx` 限制堆内存。
+- O2 优化：C / C++ 提交与自测默认带 `-O2`，可在提交按钮旁关闭；关闭后按无优化编译，便于对比调试。Go 由 `go build` 自身优化，不提供该开关。
 - 代码长度：题目可设置上限（默认 600 KB），提交与自测都按 UTF-8 字节数校验，超限直接拒绝。
 - 栈限制：题目可设置（0 = 不限制）；isolate 使用 `--stack`，本机进程使用 `prlimit --stack`；Java 用 `-Xss` 设置线程栈，Windows 下 C/C++ 用 `-Wl,--stack` 链接参数。
 - Java 提交要求 **`public class Main`**，文件名固定为 `Main.java`，不要写包名。
@@ -758,14 +766,14 @@ int main(int argc, char** argv) {
 ### 6.8 题面增强
 
 - **LaTeX 公式**：题面、输入 / 输出格式、提示均支持 `$...$` 行内与 `$$...$$` 块级公式（也支持 `\(...\)`、`\[...\]`）。渲染为 MathML，由浏览器原生显示，不依赖外网 CDN；支持分数、根号、上下标、求和 / 积分、希腊字母、矩阵、`cases`、`\text{}` 等常用结构，不支持 TikZ 等排版宏包。语法异常时回退为红色错误片段，不影响其余内容。
-- **图片上传**：题目编辑页「插入图片」选择本地图片（≤8 MB），浏览器端等比压缩到 1400 px 内后上传到 `data/uploads/`，并在光标处插入 `![](/uploads/xxx.png)`。服务端校验文件头（PNG / JPEG / GIF / WebP），文件名由内容哈希生成；`/uploads/` 只提供上述扩展名并拒绝路径穿越。
+- **图片与表格**：Markdown 既支持本地图片 `![](/uploads/xxx.png)`，也支持线上图床的 `![说明](https://example.com/a.png?w=800&h=600)`（允许 `? & = # % +` 等查询字符）；表格使用标准 `| 表头 |` 与 `| --- |` 分隔行。题目编辑页「插入图片」选择本地图片（≤8 MB），浏览器端等比压缩到 1400 px 内后上传到 `data/uploads/`。服务端校验文件头（PNG / JPEG / GIF / WebP），文件名由内容哈希生成；`/uploads/` 只提供上述扩展名并拒绝路径穿越。
 - **PDF 导出**：题目页「导出 PDF」导出单题；题库页「导出题面 PDF」导出当前筛选的题目；题单页「导出题面 PDF」导出整个题单。都会打开专用 A4 打印视图（封面、题面、限制、样例、公式与图片），在浏览器打印对话框中选择「另存为 PDF」即可得到完整 PDF。中文与公式由本机浏览器渲染，不需要服务端 PDF 引擎；离线单文件版不支持该功能。
 
 ---
 
 ## 7. 编辑器与快捷键
 
-- 语法高亮：C / C++ / Python / Java，跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
+- 语法高亮：C / C++ / Python / Java / Go，跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
 - 代码补全：输入时弹出候选，`Ctrl+Space` 主动触发。**优先列出你在当前代码里声明的名字**，并带类型提示：
   - 基础变量与常量：`int a,b;`、`const int MAXN=1005;`、`long long sum=0;`（单字符名也支持）；
   - 数组：静态多维数组 `int mat[100][100];` 提示「数组 · int[…]」，动态数组 `vector<int> v(n);` 提示「变量 · vector<int>」；
@@ -774,6 +782,9 @@ int main(int argc, char** argv) {
   - 函数与形参：`void solve(int x,int y)` 的 `solve`、`x`、`y` 都可补全；函数体内的局部变量与 `for` 循环变量同样在内；
   - 已把名字输全时该标识符仍留在候选里，方便确认；用户声明同名时以你的声明为准，不被标准库提示盖掉。
   - C / C++ / Java 走声明解析，Python 走赋值、`for ... in`、`def`、`class`、`with ... as` 与 `self.x` 成员识别。
+- **代码大纲**：编辑器下方「代码大纲」可折叠，按包含关系树形列出 C/C++/Java 的 struct/class/union/enum、字段、全局变量和函数（Go 的类型/字段/函数，Python 的 `def` / `class` 与模块变量）；容器节点可展开/收起，点击条目跳到对应行，输入时自动刷新。
+- **缩进**：行首按 `Tab` 跳到本行第一个非空白位置；光标在行首缩进区时按 `Tab` 对齐到下一个 4 空格制表位；在纯缩进位置按 `Backspace` 按 4 空格层级删除，不会把缩进拆成 3 个空格。
+- **补全扩展**：Python 增加 `split` / `join` / `strip` / `items` 等字符串、列表、字典方法；C++ 增加 `#include <bits/stdc++.h>`、`using namespace std;`、`ios::sync_with_stdio(false);`、`cin.tie(nullptr);` 代码片段（输入 `#` 或 `u` 可触发）。
 - 自动闭合 `()`、`[]`、`{}`，在括号内再次输入右括号会跳过而不是重复插入。
 - 字号：编辑器工具栏的「字号」下拉可选 12–24 px，选择会记住；行号、代码与高亮同步缩放。
 - 格式化：工具栏的「格式化…」下拉可选 KR / Allman 两种大括号风格；Python 进行基础缩进整理。原来的两个独立按钮已合并为一个下拉菜单。
@@ -790,13 +801,13 @@ int main(int argc, char** argv) {
   - 点击右上角用户名打开账户菜单：查看当前账号与角色、**切换账户**（输入另一个账号的用户名 / 密码，或点「本机已有账号」快速预填）、**修改密码**、**退出登录**。
   - 登录页可自助注册新账号（普通用户）；账号之间提交归属、草稿、通知、考试成绩互相独立，题库、题单与代码模板全站共享。提交记录页默认只看当前账号，也可切换「全部用户」查看（排行榜需要）。管理员的「清空做题记录」可以选择全部用户。
   - 会话保存在服务内存中，服务重启后需要重新登录；Cookie 为 `HttpOnly` + `SameSite=Strict`，7 天有效。
-  - 未登录可直接浏览题库与题面；提交、编辑、导入导出、提交记录、统计与设置需要登录。访客接口不返回测试点与特殊评判代码。
+  - 未登录可直接浏览题库、题面与题单；提交、编辑、导入导出、提交记录、统计与设置需要登录。访客接口不返回测试点与特殊评判代码。
 - **设置**：
   - 账户信息与修改密码 / 切换 / 退出、浅色 / 深色 / 跟随系统主题；
-  - 编译器检测结果与 5 个路径覆盖输入框（gcc / g++ / python / javac / java）；
+  - 编译器检测结果与 6 个路径覆盖输入框（gcc / g++ / python / javac / java / go）；
   - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），固定策略为 isolate 可用时始终用沙箱，只有「重新检测 isolate」按钮；
   - 站外 Cookie 管理（手动粘贴或自动读取）；
-  - 四种语言的代码模板编辑与保存；
+  - 五种语言（C / C++ / Python / Java / Go）的代码模板编辑与保存；
   - 数据维护：清空做题记录（两步确认，见第 11 章）。
 - **统计**：
   - 个人已解决题目数、总题数、AC 率、连续解题天数；
@@ -831,7 +842,7 @@ node build-offline.js
 
 特点：
 
-- CSS、编辑器内核、应用逻辑、路由、22 道基础题、默认题单与模板全部内联；
+- CSS、编辑器内核、应用逻辑、路由、62 道题（22 道基础 + 40 道算法）、两个默认题单与模板全部内联；
 - 使用浏览器 `localStorage` 持久化题库、题单、草稿等本地编辑；
 - 可浏览题目、编辑 Markdown、维护样例/测试点、创建题单、查看统计、生成考试答卷 JSON；
 - **不能编译/运行/判题，不能自测，不能拉取站外题目，不能自动读取 Cookie**，相关按钮会提示“离线单文件版无法判题”；
@@ -1035,6 +1046,7 @@ isolate   : 未安装
   ```
 
   然后用 `ls -l /usr/bin/isolate` 确认是 `-rwsr-xr-- 1 root isolate`（4754）。若 `s` 位丢失（显示 `-rwxr-xr--`），执行 `sudo chown root:isolate /usr/bin/isolate && sudo chmod 4754 /usr/bin/isolate`。`/usr` 若以 `nosuid` 挂载，setuid 会失效，需要调整挂载选项或改用本机进程判题。
+- **已安装但仍检测不到**：先完全退出当前终端并重新登录，再运行 `isolate --version`。如果仍失败，可先 `sudo su` 切到 root，在项目目录执行 `bash tools/isolate-setup.sh`（或手动检查 `ls -l /usr/bin/isolate` 是否为 `4754 root:isolate`），确认 root 下 `isolate --version` 正常后 `exit` 回普通用户，再重启 OJ 或点设置页「重新检测 isolate」。不要长期以 root 运行 OJ 服务。
 - **卸载**：`sudo apt purge isolate`，并删除 `/etc/apt/sources.list.d/isolate.sources` 与 `/etc/apt/keyrings/isolate.asc`；服务会自动回退本机进程。
 - **Windows 不启用 isolate**：需要 Windows 原生隔离请自行使用虚拟机或容器方案，本项目不做跨平台封装。
 - **其他 Linux 发行版不启用 isolate**：Fedora / Arch / RHEL 等没有支持路径，判题固定本机进程；不要套用上面的 Debian / Ubuntu apt 命令，脚本也会在提权前拒绝。
@@ -1063,6 +1075,9 @@ A：在登录页注册新账号，或点右上角用户名 →「切换账户」
 
 **Q：为什么很快的程序内存显示“—”或 0？**
 A：本机进程后端通过轮询采样内存（Windows 用 `tasklist`，Linux 读 `/proc/<pid>/status`），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 `max-rss`，即使程序极短也有值。
+
+**Q：isolate 已安装但设置页仍检测不到怎么办？**
+A：先退出当前终端重新登录，确认 `isolate --version`；仍不行可先 `sudo su` 切到 root，在项目目录执行 `bash tools/isolate-setup.sh`，确认 root 下 `isolate --version`、`--print-cg-root` 正常后 `exit` 回普通用户，再重启服务或点「重新检测 isolate」。日常运行 OJ 仍应使用普通用户，不要用 root 长期跑服务。
 
 **Q：设置页显示「isolate 不可用」怎么办？**
 A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 `bash tools/isolate-setup.sh --detect` 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「权限问题」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用也属正常。未装 isolate 时判题仍可用，只是回退本机进程。
@@ -1116,7 +1131,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 - 实时推送：`lib/ws.js` 实现 RFC 6455 子集（握手、掩码帧解析、文本 / ping 帧、按 listId 广播、30 秒心跳），挂在同一 HTTP 服务的 `upgrade` 事件上；只广播「数据已变化」信号，榜单仍由前端 `computeStandings` 计算，避免两套算法。
 - 公式：`public/latex.js` 把 LaTeX 子集解析为 MathML，无第三方库、无 CDN，由浏览器原生渲染；`App.md` 在转义前先提取公式，避免下划线等被当作 Markdown 语法。
 - 题面附件与 PDF：上传图片按内容哈希命名落到 `data/uploads/`，服务端校验文件头；PDF 由浏览器打印引擎生成，服务端不引入 PDF 库。
-- 账号与会话：`lib/users.js` 用 Node 内置 `crypto.scrypt` 加盐哈希密码，会话只存内存，`HttpOnly` + `SameSite=Strict` Cookie 携带 7 天有效的 token；除登录相关接口与访客只读 GET（`/api/problems`、`/api/problems/:id`、`/api/lists`、`/api/templates`）外，所有 `/api/*` 都要求有效会话，用户身份由服务端会话决定，客户端传入的 `user` 字段不再被信任。访客读取题目时服务端剥离 `tests` 与 `specialJudge`。首个账号（`user` / `user`，管理员）在空库时自动创建。
+- 账号与会话：`lib/users.js` 用 Node 内置 `crypto.scrypt` 加盐哈希密码，会话只存内存，`HttpOnly` + `SameSite=Strict` Cookie 携带 7 天有效的 token；除登录相关接口与访客只读 GET（`/api/problems`、`/api/problems/:id`、`/api/lists`、`/api/lists/:id`、`/api/templates`）外，所有 `/api/*` 都要求有效会话，用户身份由服务端会话决定，客户端传入的 `user` 字段不再被信任。访客读取题目时服务端剥离 `tests` 与 `specialJudge`。首个账号（`user` / `user`，管理员）在空库时自动创建。
 - 题面包：`lib/statements.js` 把题目渲染为 Markdown 题面并附 `samples/`、`tests/` 文件，复用 `lib/zip.js` 打包；整套 PDF 仍由前端 A4 打印视图生成（`App.printProblems`）。
 - 持久化：`data/*.json` 原子写入。
 - 建议浏览器：Chrome / Edge / Firefox 最新版。
@@ -1147,6 +1162,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 | GCC / G++（实测 12.3） | 编译 C / C++ 提交 | GPL-3.0-or-later + GCC Runtime Exception | 否，系统安装 |
 | Python 3（实测 3.13） | 解释执行 Python 提交 | PSF-2.0 | 否，系统安装 |
 | OpenJDK（实测 17） | 编译并运行 Java 提交 | GPL-2.0-or-later + Classpath Exception | 否，系统安装 |
+| Go（实测 1.26.8） | 编译并运行 Go 提交 | BSD-3-Clause | 否，系统安装 |
 | systemd（实测 255） | 仅 Linux：cgroup 限额（isolate cg-keeper） | LGPL-2.1-or-later | 否，系统包 |
 | 系统工具（bash / coreutils / curl / tar / make / apt） | `tools/isolate-setup.sh` 在 Debian / Ubuntu 上安装沙箱时调用 | 各自许可证 | 否，系统 |
 

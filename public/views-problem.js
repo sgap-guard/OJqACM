@@ -136,6 +136,7 @@
     const compWarn = comp && comp.ok === false
       ? '<span class="small" style="color:var(--warn)">未检测到 ' + esc(App.langName(curLang)) + ' 编译器</span>'
       : '';
+    const supportsO2 = App.supportsO2(curLang);
 
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
@@ -174,9 +175,13 @@
       '<button class="btn small" id="draftBtn" data-draft-btn>存草稿</button>' +
       '</div>' +
       '<div id="editorHost"></div>' +
+      '<div class="editor-outline" id="outlineBox"><details open><summary>代码大纲</summary><div class="outline-list" id="outlineList"><span class="small muted">暂无函数或类</span></div></details></div>' +
       '<div class="actions">' +
       '<button class="btn primary" id="submitBtn" data-submit-btn>提交</button>' +
+      '<label class="o2-switch" id="o2Wrap" title="使用 -O2 编译" style="display:' + (supportsO2 ? 'inline-flex' : 'none') + ';align-items:center;gap:6px;">' +
+      '<input type="checkbox" id="o2Chk" checked> O2 优化</label>' +
       '<button class="btn" id="runBtn">自测运行（样例）</button>' +
+      '<button class="help-circle" id="compileHintBtn" title="查看当前语言与标准的编译命令" aria-label="编译命令">?</button>' +
       '<span class="spacer"></span>' +
       '<span class="small muted">Ctrl+Enter 提交 · Ctrl+S 存草稿</span>' +
       '</div>' +
@@ -198,6 +203,85 @@
     const resultHost = App.$('#resultHost');
     const submitBtn = App.$('#submitBtn');
     const runBtn = App.$('#runBtn');
+    const o2Chk = App.$('#o2Chk');
+    const compileHintBtn = App.$('#compileHintBtn');
+    const outlineList = App.$('#outlineList');
+
+    function syncO2() {
+      const ok = App.supportsO2(langSel.value);
+      App.$('#o2Wrap').style.display = ok ? 'inline-flex' : 'none';
+    }
+
+    function renderOutline() {
+      if (!outlineList) return;
+      const items = ed.outline ? ed.outline() : [];
+      if (!items.length) {
+        outlineList.innerHTML = '<span class="small muted">暂无符号</span>';
+        return;
+      }
+      const roots = [], stack = [];
+      items.forEach(function (it) {
+        const node = { item: it, children: [] };
+        while (stack.length && stack[stack.length - 1].item.depth >= it.depth) stack.pop();
+        if (stack.length) stack[stack.length - 1].children.push(node);
+        else roots.push(node);
+        stack.push(node);
+      });
+      const labels = {
+        class: 'C', struct: 'S', union: 'U', enum: 'E', namespace: 'N', interface: 'I',
+        function: 'ƒ', field: 'F', variable: 'V', type: 'T'
+      };
+      function renderNode(node) {
+        const it = node.item;
+        const hasChildren = node.children.length > 0;
+        const toggle = hasChildren
+          ? '<button type="button" class="outline-toggle" aria-label="折叠" aria-expanded="true">▾</button>'
+          : '<span class="outline-toggle outline-leaf" aria-hidden="true"></span>';
+        const detail = it.detail
+          ? '<span class="outline-detail">' + esc(it.detail) + '</span>'
+          : '';
+        return '<div class="outline-node' + (hasChildren ? ' has-children' : '') + '">' +
+          '<div class="outline-row" style="padding-left:' + (4 + Math.max(0, it.depth) * 14) + 'px">' +
+          toggle +
+          '<button type="button" class="outline-item" data-line="' + it.line + '" title="第 ' + it.line + ' 行">' +
+          '<span class="outline-kind kind-' + esc(it.kind) + '">' + (labels[it.kind] || '•') + '</span>' +
+          '<span class="mono outline-name">' + esc(it.name) + '</span>' + detail +
+          '<span class="outline-line">:' + it.line + '</span></button></div>' +
+          (hasChildren ? '<div class="outline-children">' + node.children.map(renderNode).join('') + '</div>' : '') +
+          '</div>';
+      }
+      outlineList.innerHTML = roots.map(renderNode).join('');
+      App.$$('.outline-toggle', outlineList).forEach(function (btn) {
+        if (btn.classList.contains('outline-leaf')) return;
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          const node = btn.closest('.outline-node');
+          if (!node) return;
+          const collapsed = node.classList.toggle('collapsed');
+          btn.textContent = collapsed ? '▸' : '▾';
+          btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        });
+      });
+      App.$$('.outline-item', outlineList).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          ed.jumpToLine(Number(btn.getAttribute('data-line')));
+        });
+      });
+    }
+    renderOutline();
+    ed.element.addEventListener('input', App.debounce(renderOutline, 220));
+
+    if (compileHintBtn) compileHintBtn.addEventListener('click', function () {
+      const cmd = App.compileCommand(langSel.value, stdSel.value, o2Chk.checked, p.stackLimitKB);
+      App.modal({
+        title: '编译命令',
+        body: '<div class="compile-help"><p>当前语言：<b>' + esc(App.langName(langSel.value)) +
+          '</b> · 标准：<code>' + esc(stdSel.value) + '</code>' +
+          (App.supportsO2(langSel.value) ? ' · O2 优化：' + (o2Chk.checked ? '开启' : '关闭') : '') + '</p>' +
+          '<pre class="md-pre"><code>' + esc(cmd || '该语言无需单独编译') + '</code></pre>' +
+          '<p class="small muted">这是服务端判题实际使用的编译命令；Python 只做语法检查，Java 使用 --release 指定版本，Go 使用 go build。</p></div>'
+      });
+    });
 
     if (examBanner) {
       const timerEl = App.$('#examTimer');
@@ -220,6 +304,8 @@
       try { localStorage.setItem('ojq.lang', nl); } catch (e) { /* ignore */ }
       ed.setLang(nl);
       fillStd(nl);
+      syncO2();
+      renderOutline();
       let code = S.codeCache[p.id + ':' + nl];
       if (code == null) {
         ed.setValue(S.templates[nl] || App.FALLBACK_TEMPLATES[nl] || '');
@@ -288,7 +374,7 @@
       runBtn.disabled = true;
       resultHost.innerHTML = '<div class="result-card"><span class="spin"></span> 正在提交并排队判题…</div>';
       try {
-        const r = await App.submitCode({ user: S.user, problemId: p.id, lang: lang, std: std, code: code, listId: listId });
+        const r = await App.submitCode({ user: S.user, problemId: p.id, lang: lang, std: std, o2: o2Chk.checked, code: code, listId: listId });
         App.toast('提交成功，编号 ' + r.sid, 'ok');
         resultHost.innerHTML = '<div class="result-card"><span class="spin"></span> 判题中（' + esc(r.sid) + '）…</div>';
         App.watchSubmission(r.sid, resultHost, {});
@@ -308,7 +394,7 @@
       if (!code.trim()) { App.toast('代码不能为空', 'err'); return; }
       const tooLong = codeSizeError(code);
       if (tooLong) { App.toast(tooLong, 'err'); return; }
-      const payload = { problemId: p.id, lang: langSel.value, std: stdSel.value, code: code };
+      const payload = { problemId: p.id, lang: langSel.value, std: stdSel.value, o2: o2Chk.checked, code: code };
       if (custom) {
         const inputText = App.$('#customInput').value;
         if (!inputText.trim()) { App.toast('请输入自定义输入', 'err'); return; }

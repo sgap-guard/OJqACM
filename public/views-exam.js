@@ -27,9 +27,15 @@
   }
 
   App.route('lists', async function () {
+    const guest = App.isGuest();
     const cards = S.lists.map(function (l) {
       const count = (l.problemIds || []).length;
       const st = listState(l);
+      const actions = guest
+        ? '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a></div>'
+        : '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a>' +
+          '<button class="btn small" data-act="edit" data-id="' + esc(l.id) + '">编辑</button>' +
+          '<button class="btn danger small" data-act="del" data-id="' + esc(l.id) + '">删除</button></div>';
       return '<div class="list-card">' +
         '<div class="list-head"><span class="badge ' + (l.mode === 'exam' ? 'exam' : 'free') + '">' + (l.mode === 'exam' ? '考试' : '自由练习') + '</span>' +
         '<span class="badge ' + (l.scoring === 'points' ? 'points' : 'acm') + '">' + (l.scoring === 'points' ? '按测试点' : 'ACM') + '</span>' +
@@ -38,17 +44,16 @@
         '<div class="desc">' + esc(l.description || '（无描述）') + '</div>' +
         '<div class="list-meta"><span>' + count + ' 题</span><span>' + esc(st) + '</span>' +
         (l.mode === 'exam' ? '<span>' + fmtRange(l.start, l.end) + '</span>' : '') + '</div>' +
-        '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a>' +
-        '<button class="btn small" data-act="edit" data-id="' + esc(l.id) + '">编辑</button>' +
-        '<button class="btn danger small" data-act="del" data-id="' + esc(l.id) + '">删除</button></div>' +
-        '</div>';
+        actions + '</div>';
     }).join('');
     App.setApp('<div class="page-head"><div><h1 class="page-title">题单 / 考试</h1>' +
       '<div class="page-sub">自由练习或模拟考试；考试支持 ACM 罚时 / 按测试点计分、封榜与答卷导出</div></div>' +
-      '<span class="spacer"></span><button class="btn primary" id="newListBtn">新建题单</button></div>' +
+      '<span class="spacer"></span>' + (guest ? '<span class="small muted">游客只读 · 登录后可创建和管理题单</span>'
+        : '<button class="btn primary" id="newListBtn">新建题单</button>') + '</div>' +
       (S.lists.length ? '<div class="list-grid">' + cards + '</div>'
         : '<div class="empty"><div class="big">还没有题单</div><div>新建一个自由练习或模拟考试题单</div></div>'));
-    App.$('#newListBtn').addEventListener('click', function () { openListEditor(null); });
+    const newListBtn = App.$('#newListBtn');
+    if (newListBtn) newListBtn.addEventListener('click', function () { openListEditor(null); });
     App.$$('.list-grid [data-act]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         const id = btn.getAttribute('data-id');
@@ -376,6 +381,7 @@
     }).filter(Boolean);
     const meta = App.computeProblemMeta(S.submissions.filter(function (s) { return s.user === S.user; }));
     const isExam = list.mode === 'exam';
+    const guest = App.isGuest();
     const state = listState(list);
 
     let banner = '';
@@ -395,28 +401,29 @@
       '<h1 class="page-title">' + esc(list.name) + '</h1>' +
       '<div class="page-sub">' + esc(list.description || '无描述') + '</div></div>' +
       '<span class="spacer"></span>' +
-      (isExam ? '<button class="btn" id="virtualBtn">虚拟参赛</button>' : '') +
-      (isExam ? '<button class="btn" id="exportExamBtn">导出答卷 JSON</button>' : '') +
+      (guest ? '<span class="small muted">游客只读 · 登录后可编辑题单、参赛和查看澄清</span>' : '') +
+      (isExam && !guest ? '<button class="btn" id="virtualBtn">虚拟参赛</button>' : '') +
+      (isExam && !guest ? '<button class="btn" id="exportExamBtn">导出答卷 JSON</button>' : '') +
       '<button class="btn ghost" id="listPdfBtn">导出题面 PDF</button>' +
-      '<button class="btn ghost" id="listStatementsBtn">导出题面包</button>' +
-      '<button class="btn" id="editListBtn">编辑题单</button>' +
-      '<button class="btn danger" id="delListBtn">删除</button></div>' +
+      (!guest ? '<button class="btn ghost" id="listStatementsBtn">导出题面包</button>' : '') +
+      (!guest ? '<button class="btn" id="editListBtn">编辑题单</button>' : '') +
+      (!guest ? '<button class="btn danger" id="delListBtn">删除</button>' : '') + '</div>' +
       banner +
       '<div class="tabbar"><button class="tab active" data-tab="problems">题目（' + problems.length + '）</button>' +
-      (isExam ? '<button class="tab" data-tab="board">排行榜</button>' : '') +
-      '<button class="tab" data-tab="clarify">澄清<span class="tab-dot" id="clarifyDot" hidden></span></button>' +
-      (isExam && list.scoring !== 'points' ? '<button class="tab" data-tab="balloons">气球</button>' : '') + '</div>' +
+      (isExam && !guest ? '<button class="tab" data-tab="board">排行榜</button>' : '') +
+      (!guest ? '<button class="tab" data-tab="clarify">澄清<span class="tab-dot" id="clarifyDot" hidden></span></button>' : '') +
+      (isExam && !guest && list.scoring !== 'points' ? '<button class="tab" data-tab="balloons">气球</button>' : '') + '</div>' +
       '<section id="tabProblems">' +
       (isExam ? '<div class="notice-box">考试模式：从本页题目链接进入后提交，且只有考试时间内提交才计入题单。' + esc(scoringLabel(list)) + '</div>' : '') +
       App.problemsTableHTML(problems, meta) +
       '</section>' +
-      (isExam ? '<section id="tabBoard" hidden>' + leaderboardHTML(list, board) + '</section>' : '') +
-      '<section id="tabClarify" hidden>' +
-      '<div class="clarify-ask"><textarea id="clarifyInput" class="input" rows="3" placeholder="向出题人提问：写清题号与疑问点"></textarea>' +
-      '<div class="actions-row"><button class="btn primary" id="clarifySend"' + (S.online ? '' : ' disabled') + '>提交提问</button>' +
-      '<button class="btn small" id="announceBtn"' + (S.online ? '' : ' disabled') + '>发布公告</button></div></div>' +
-      '<div id="clarifyBox"><div class="muted small">正在加载澄清…</div></div></section>' +
-      (isExam && list.scoring !== 'points' ? '<section id="tabBalloons" hidden>' + balloonsHTML(list) + '</section>' : '')
+      (isExam && !guest ? '<section id="tabBoard" hidden>' + leaderboardHTML(list, board) + '</section>' : '') +
+      (!guest ? '<section id="tabClarify" hidden>' +
+        '<div class="clarify-ask"><textarea id="clarifyInput" class="input" rows="3" placeholder="向出题人提问：写清题号与疑问点"></textarea>' +
+        '<div class="actions-row"><button class="btn primary" id="clarifySend"' + (S.online ? '' : ' disabled') + '>提交提问</button>' +
+        '<button class="btn small" id="announceBtn"' + (S.online ? '' : ' disabled') + '>发布公告</button></div></div>' +
+        '<div id="clarifyBox"><div class="muted small">正在加载澄清…</div></div></section>' : '') +
+      (isExam && !guest && list.scoring !== 'points' ? '<section id="tabBalloons" hidden>' + balloonsHTML(list) + '</section>' : '')
     );
 
     const listLinks = App.$$('#tabProblems a[href^="#/problem/"]');
@@ -438,7 +445,8 @@
       if (!problems.length) { App.toast('题单里还没有题目', 'err'); return; }
       App.printProblems(problems, { title: '题单 · ' + list.name });
     });
-    App.$('#listStatementsBtn').addEventListener('click', async function () {
+    const listStatementsBtn = App.$('#listStatementsBtn');
+    if (listStatementsBtn) listStatementsBtn.addEventListener('click', async function () {
       if (!S.online) { App.toast('离线单文件版不支持导出', 'err'); return; }
       if (!problems.length) { App.toast('题单里还没有题目', 'err'); return; }
       this.disabled = true;
@@ -474,7 +482,8 @@
       }, 20000);
       App.addTimer(function () { clearInterval(iv); });
 
-      App.$('#exportExamBtn').addEventListener('click', function () {
+      const exportExamBtn = App.$('#exportExamBtn');
+      if (exportExamBtn) exportExamBtn.addEventListener('click', function () {
         if (S.online) {
           window.location.href = '/api/lists/' + encodeURIComponent(list.id) + '/export';
           return;
@@ -511,6 +520,7 @@
 
     /* ---- 澄清 ---- */
     async function loadClarify() {
+      if (guest) return;
       const box = App.$('#clarifyBox');
       if (!box) return;
       try {
@@ -539,7 +549,8 @@
       }
     }
     loadClarify();
-    App.$('#clarifySend').addEventListener('click', async function () {
+    const clarifySend = App.$('#clarifySend');
+    if (clarifySend) clarifySend.addEventListener('click', async function () {
       const input = App.$('#clarifyInput');
       const q = input ? String(input.value || '').trim() : '';
       if (!q) { App.toast('请先输入问题', 'err'); return; }
@@ -550,7 +561,8 @@
         loadClarify();
       } catch (e) { App.toast('提交失败：' + e.message, 'err'); }
     });
-    App.$('#announceBtn').addEventListener('click', async function () {
+    const announceBtn = App.$('#announceBtn');
+    if (announceBtn) announceBtn.addEventListener('click', async function () {
       const title = window.prompt('公告标题：');
       if (title == null || !String(title).trim()) return;
       const body = window.prompt('公告内容（可留空）：') || '';
@@ -604,7 +616,7 @@
     }
 
     /* ---- 实时更新（WebSocket） ---- */
-    const unsub = App.wsSubscribe(list.id, function (msg) {
+    const unsub = guest ? function () {} : App.wsSubscribe(list.id, function (msg) {
       const boardEl2 = App.$('#tabBoard');
       if (boardEl2 && boardEl2.isConnected) boardEl2.innerHTML = leaderboardHTML(list, computeStandings(list));
       const bEl = App.$('#tabBalloons');
@@ -613,8 +625,10 @@
     });
     App.addTimer(unsub);
 
-    App.$('#editListBtn').addEventListener('click', function () { openListEditor(list); });
-    App.$('#delListBtn').addEventListener('click', async function () {
+    const editListBtn = App.$('#editListBtn');
+    if (editListBtn) editListBtn.addEventListener('click', function () { openListEditor(list); });
+    const delListBtn = App.$('#delListBtn');
+    if (delListBtn) delListBtn.addEventListener('click', async function () {
       if (!window.confirm('确定删除题单《' + list.name + '》吗？（不会删除题目与提交记录）')) return;
       this.disabled = true;
       try {
