@@ -26,6 +26,11 @@
     theme: storageGet('ojq.theme', 'system'),
     editorLang: storageGet('ojq.lang', 'cpp'),
     editorFontSize: Math.max(11, Math.min(24, Number(storageGet('ojq.fontSize', '13')) || 13)),
+    editorTabSize: Math.max(1, Math.min(8, Number(storageGet('ojq.tabSize', '4')) || 4)),
+    editorMode: ['default', 'vim', 'emacs'].indexOf(storageGet('ojq.editorMode', 'default')) >= 0 ? storageGet('ojq.editorMode', 'default') : 'default',
+    editorFontFamily: storageGet('ojq.codeFont', ''),
+    editorFormat: storageGet('ojq.format', 'kr'),
+    wallpaper: storageGet('ojq.wallpaper', ''),
     codeCache: {},
     timers: [],
     fetchedDraft: null,
@@ -885,6 +890,18 @@ function fmtTime(ms) {
   }
   App.fetchExternal = fetchExternal;
 
+  async function previewExternalList(site, query) {
+    if (!S.online) throw new Error('离线版无法导入外部题单');
+    return api('/api/external/list/preview', { method: 'POST', body: JSON.stringify({ site: site, query: query }) });
+  }
+  App.previewExternalList = previewExternalList;
+
+  async function importExternalList(site, query) {
+    if (!S.online) throw new Error('离线版无法导入外部题单');
+    return api('/api/external/list/import', { method: 'POST', body: JSON.stringify({ site: site, query: query }) });
+  }
+  App.importExternalList = importExternalList;
+
   async function loadCookies() {
     if (!S.online) { S.cookies = {}; return {}; }
     try { S.cookies = await api('/api/cookies'); } catch (e) { S.cookies = {}; }
@@ -1011,6 +1028,19 @@ function fmtTime(ms) {
     S.timers.push(function () { clearInterval(t); });
   }
   App.startCountdown = startCountdown;
+
+  function applyUiPrefs() {
+    const root = document.documentElement;
+    root.style.setProperty('--code-font', S.editorFontFamily || 'var(--mono)');
+    if (S.wallpaper && /^data:image\//.test(S.wallpaper)) {
+      root.style.setProperty('--wallpaper', 'url(' + JSON.stringify(S.wallpaper) + ')');
+      root.classList.add('has-wallpaper');
+    } else {
+      root.style.removeProperty('--wallpaper');
+      root.classList.remove('has-wallpaper');
+    }
+  }
+  App.applyUiPrefs = applyUiPrefs;
 
   function applyTheme() {
     const pref = ['system', 'dark', 'light'].indexOf(S.theme) >= 0 ? S.theme : 'system';
@@ -1664,6 +1694,7 @@ function fmtTime(ms) {
 
   async function boot() {
     applyTheme();
+    applyUiPrefs();
     updateUserChip();
     bindChrome();
     bindGlobalKeys();

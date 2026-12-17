@@ -265,8 +265,54 @@
       { id: 'luogu', name: '洛谷 Luogu' },
       { id: 'nowcoder', name: '牛客 Nowcoder' },
       { id: 'jisuanke', name: '计蒜客 Jisuanke' },
-      { id: 'vjudge', name: 'Vjudge' }
+      { id: 'vjudge', name: 'Vjudge' },
+      { id: 'pintia', name: '拼题A PTA' }
     ];
+
+    function showCollection(collection, usedCookie) {
+      const items = Array.isArray(collection && collection.items) ? collection.items : [];
+      if (!items.length) {
+        App.toast('题单中没有解析到题目', 'err');
+        return;
+      }
+      const body =
+        '<div class="notice-box">已识别为牛客题单《' + esc(collection.title || '') + '》，共 ' + items.length +
+        ' 题。请选择一题继续拉取，拉取后进入「添加题目」核对题面、样例与限制。</div>' +
+        '<div class="test-rows" style="max-height:380px;overflow:auto;">' +
+        items.map(function (it, i) {
+          return '<label class="inline" style="display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line);">' +
+            '<input type="radio" name="fx_col_item" value="' + esc(it.id) + '"' + (i === 0 ? ' checked' : '') + '>' +
+            '<span><b class="mono">' + esc(it.label || ('NC' + it.id)) + '</b> · ' + esc(it.title || '') +
+            (it.tags && it.tags.length ? '<br><span class="small muted">' + it.tags.map(function (t) { return '#' + esc(t); }).join(' ') + '</span>' : '') +
+            '</span></label>';
+        }).join('') +
+        '</div>';
+      App.modal({
+        title: '牛客题单 · ' + (collection.title || collection.id || ''),
+        body: body,
+        footer: [
+          { text: '取消', onClick: function (close) { close(); } },
+          {
+            text: '拉取所选题目', cls: 'primary', onClick: async function (close) {
+              const checked = App.$('input[name="fx_col_item"]:checked');
+              if (!checked) { App.toast('请选择一道题目', 'err'); return; }
+              App.toast('正在拉取，请稍候…');
+              try {
+                const rr = await App.fetchExternal(collection.origin || 'nowcoder', checked.value);
+                if (!rr || !rr.problem) throw new Error('返回数据为空');
+                S.fetchedDraft = rr.problem;
+                close();
+                App.toast('拉取成功' + (rr.usedCookie ? '（已使用保存的 Cookie）' : '（未使用 Cookie）'), 'ok');
+                location.hash = '#/new-problem';
+              } catch (e) {
+                App.toast('拉取失败：' + e.message, 'err');
+              }
+            }
+          }
+        ]
+      });
+    }
+
     const m = App.modal({
       title: '拉取站外题目（实验性 / 大概率失败）',
       body:
@@ -276,7 +322,8 @@
         sites.map(function (s) { return '<option value="' + s.id + '">' + s.name + '</option>'; }).join('') +
         '</select></div></div>' +
         '<div class="field"><label>题号或题目 URL</label>' +
-        '<input id="fx_query" class="input" placeholder="例如 P1001 或 https://www.luogu.com.cn/problem/P1001"></div>' +
+        '<input id="fx_query" class="input" placeholder="洛谷 P1001 / 牛客 NC16710 或题单链接 / PTA 完整题目链接"></div>' +
+        '<div class="muted small">PTA 需要完整链接（/problem-sets/…/problems/…）；牛客题单链接会先列出题单中的题目供选择。</div>' +
         '<div class="muted small">拉取成功后进入「添加题目」页面，请核对题面、样例与限制后再保存。</div>',
       footer: [
         { text: '取消', onClick: function (close) { close(); } },
@@ -288,6 +335,11 @@
             App.toast('正在拉取，请稍候…');
             try {
               const r = await App.fetchExternal(site, query);
+              if (r && r.collection) {
+                close();
+                showCollection(r.collection, r.usedCookie);
+                return;
+              }
               if (!r || !r.problem) throw new Error('返回数据为空');
               S.fetchedDraft = r.problem;
               close();

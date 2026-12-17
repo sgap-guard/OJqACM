@@ -6,6 +6,7 @@
 
 :root {
   --mono: "Cascadia Code", "Cascadia Mono", Consolas, "JetBrains Mono", Menlo, "Courier New", monospace;
+  --code-font: var(--mono);
   --sans: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
   --radius: 8px;
 }
@@ -293,7 +294,7 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 .badge.acm { background: var(--accent-weak); color: var(--accent); }
 
 .muted { color: var(--text-muted); }
-.mono { font-family: var(--mono); }
+.mono, .md code, .md pre code, .sample pre, .test-row textarea, .site-row textarea { font-family: var(--code-font, var(--mono)); }
 .small { font-size: 12px; }
 .nowrap { white-space: nowrap; }
 
@@ -619,15 +620,21 @@ tr:hover .ptitle { color: var(--accent); }
 }
 .ed-gutter pre { margin: 0; font: inherit; }
 .ed-body { position: relative; flex: 1 1 auto; min-width: 0; }
+body.has-wallpaper { background-color: var(--bg); background-image: var(--wallpaper); background-size: cover; background-position: center; background-attachment: fixed; }
+body.has-wallpaper .app { position: relative; z-index: 1; }
+body.has-wallpaper .ed-body { background-image: var(--wallpaper); background-size: cover; background-position: center; }
+body.has-wallpaper .ed-body::before { content: ""; position: absolute; inset: 0; background: var(--editor-bg); opacity: .84; pointer-events: none; z-index: 0; }
+body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpaper .ed-complete { z-index: 1; }
+
 .ed-highlight {
   position: absolute;
   inset: 0;
   margin: 0;
   padding: 10px 12px;
-  font-family: var(--mono);
+  font-family: var(--code-font);
   font-size: var(--ed-font-size);
   line-height: var(--ed-line-height);
-  tab-size: 4;
+  tab-size: var(--ed-tab-size, 4);
   white-space: pre;
   color: var(--code-text);
   background: transparent;
@@ -648,10 +655,10 @@ tr:hover .ptitle { color: var(--accent); }
   background: transparent;
   color: transparent;
   caret-color: var(--text-strong);
-  font-family: var(--mono);
+  font-family: var(--code-font);
   font-size: var(--ed-font-size);
   line-height: var(--ed-line-height);
-  tab-size: 4;
+  tab-size: var(--ed-tab-size, 4);
   white-space: pre;
   overflow: auto;
 }

@@ -49,11 +49,14 @@
     App.setApp('<div class="page-head"><div><h1 class="page-title">题单 / 考试</h1>' +
       '<div class="page-sub">自由练习或模拟考试；考试支持 ACM 罚时 / 按测试点计分、封榜与答卷导出</div></div>' +
       '<span class="spacer"></span>' + (guest ? '<span class="small muted">游客只读 · 登录后可创建和管理题单</span>'
-        : '<button class="btn primary" id="newListBtn">新建题单</button>') + '</div>' +
+        : '<button class="btn" id="importListBtn">导入外部题单</button>' +
+          '<button class="btn primary" id="newListBtn">新建题单</button>') + '</div>' +
       (S.lists.length ? '<div class="list-grid">' + cards + '</div>'
         : '<div class="empty"><div class="big">还没有题单</div><div>新建一个自由练习或模拟考试题单</div></div>'));
     const newListBtn = App.$('#newListBtn');
     if (newListBtn) newListBtn.addEventListener('click', function () { openListEditor(null); });
+    const importListBtn = App.$('#importListBtn');
+    if (importListBtn) importListBtn.addEventListener('click', openImportListModal);
     App.$$('.list-grid [data-act]').forEach(function (btn) {
       btn.addEventListener('click', async function () {
         const id = btn.getAttribute('data-id');
@@ -75,6 +78,95 @@
   function fmtRange(start, end) {
     if (!start && !end) return '未设置时间';
     return App.fmtDateShort(start) + ' ~ ' + App.fmtDateShort(end);
+  }
+
+  function openImportListModal() {
+    const body =
+      '<div class="notice-box">从 PTA / 牛客 / 洛谷题单导入题面、样例和限制，并创建一个本地题单。' +
+      '需要登录权限的题集，请在「设置 → 站外 Cookie」保存对应站点 Cookie。' +
+      '公开接口通常只返回样例，隐藏测试点无法拉取。</div>' +
+      '<div class="field"><label>站点</label><select id="il_site" class="select">' +
+      '<option value="pintia">拼题A PTA</option>' +
+      '<option value="nowcoder">牛客 Nowcoder</option>' +
+      '<option value="luogu">洛谷 Luogu</option></select></div>' +
+      '<div class="field"><label>题单 / 比赛链接</label>' +
+      '<input id="il_url" class="input" placeholder="PTA：problem-sets/xxxxxxxxxxxxxxxx/exam/overview；牛客：acm/contest/xxxxxx；洛谷：training/xxxxx 或 contest/xxxxxx"></div>' +
+      '<div class="muted small">PTA 使用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；公开接口只会返回 `#1` 中的公开样例。牛客、洛谷同样只返回公开样例。' +
+      '导入前会先显示题单标题、题目数量、考试时间与总分，确认后才会写入本地题库。</div>';
+    App.modal({
+      title: '导入外部题单',
+      wide: true,
+      body: body,
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '解析题单', cls: 'primary', onClick: async function (close) {
+            const site = App.$('#il_site').value;
+            const url = App.$('#il_url').value.trim();
+            if (!url) { App.toast('请输入题单链接', 'err'); return; }
+            App.toast('正在读取题单，请稍候…');
+            try {
+              const r = await App.previewExternalList(site, url);
+              if (!r || !r.preview) throw new Error('返回数据为空');
+              close();
+              openImportPreview(r.preview, r.usedCookie, url, site);
+            } catch (e) {
+              App.toast('解析失败：' + e.message, 'err');
+            }
+          }
+        }
+      ]
+    });
+  }
+
+  function openImportPreview(preview, usedCookie, url, site) {
+    const items = Array.isArray(preview.items) ? preview.items : [];
+    if (!items.length) {
+      App.toast('题单中没有可导入的题目', 'err');
+      return;
+    }
+    const siteLabel = preview.site === 'nowcoder' ? '牛客' : preview.site === 'luogu' ? '洛谷' : 'PTA';
+    const modeLabel = preview.mode === 'exam' ? '模拟考试' : '自由练习';
+    const scoreLabel = preview.scoring === 'points' ? '按题目分值' : 'ACM 罚时';
+    const timeLabel = preview.mode === 'exam' ? fmtRange(preview.start, preview.end) : '不限时';
+    const body =
+      '<div class="notice-box">将导入《' + esc(preview.title || (siteLabel + ' 题单')) + '》：' +
+      items.length + ' 道题，总分 ' + esc(preview.totalScore || 0) + '；' +
+      esc(modeLabel) + ' · ' + esc(scoreLabel) + ' · ' + esc(timeLabel) +
+      (usedCookie ? ' · 已使用保存的 ' + esc(siteLabel) + ' Cookie' : ' · 未使用 Cookie') + '。</div>' +
+      '<div class="test-rows" style="max-height:320px;overflow:auto;">' +
+      items.map(function (it) {
+        return '<div style="display:flex;gap:8px;padding:6px 4px;border-bottom:1px solid var(--line);">' +
+          '<span class="muted small" style="min-width:28px;">' + esc(it.index) + '.</span>' +
+          '<span class="mono small" style="min-width:52px;">' + esc(it.externalId || '') + '</span>' +
+          '<span style="flex:1;">' + esc(it.title || '') + '</span>' +
+          '<b class="small">' + esc(it.score || 0) + ' 分</b></div>';
+      }).join('') + '</div>' +
+      '<div class="muted small" style="margin-top:8px;">PTA 题单采用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；PTA、牛客、洛谷的公开接口都只返回公开样例，隐藏测试点无法通过公开接口获取。' +
+      '导入时会用公开样例生成测试点。导入后可在题库中继续编辑题面和测试点。重复导入同一题集会复用已有题目，不会重复增加题库记录。</div>';
+    App.modal({
+      title: '确认导入外部题单',
+      wide: true,
+      body: body,
+      footer: [
+        { text: '取消', onClick: function (close) { close(); } },
+        {
+          text: '确认导入', cls: 'primary', onClick: async function (close) {
+            App.toast('正在导入题单，请稍候…');
+            try {
+              const r = await App.importExternalList(site, url);
+              if (!r || !r.list) throw new Error('返回数据为空');
+              close();
+              await App.ensureData(true);
+              App.toast('已导入《' + r.list.name + '》：新增 ' + (r.created || []).length + ' 题，复用 ' + (r.reused || []).length + ' 题', 'ok');
+              location.hash = '#/list/' + encodeURIComponent(r.list.id);
+            } catch (e) {
+              App.toast('导入失败：' + e.message, 'err');
+            }
+          }
+        }
+      ]
+    });
   }
 
   function openListEditor(existing) {

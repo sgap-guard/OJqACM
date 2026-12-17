@@ -28,10 +28,23 @@ for (const f of FILES) {
   html = html.replace(re, '');
 }
 
+// 离线版是公开发行物：只允许内置基础题 A0001–A0022 与算法题 B0001–B0040，
+// 以及 S0001/S0002 两个默认题单。外部导入题单属于个人数据，绝不内联。
+const publicProblems = seed.SEED_PROBLEMS.filter(function (p) {
+  return /^A\d{4}$/.test(p.id) || /^B\d{4}$/.test(p.id);
+});
+const baseCount = publicProblems.filter(function (p) { return /^A\d{4}$/.test(p.id); }).length;
+const algoCount = publicProblems.filter(function (p) { return /^B\d{4}$/.test(p.id); }).length;
+if (baseCount !== 22 || algoCount !== 40) {
+  throw new Error('公开题库数量异常：基础题 ' + baseCount + ' 道（应为 22），算法题 ' + algoCount + ' 道（应为 40）');
+}
+const publicLists = seed.SEED_LISTS.filter(function (l) { return l.id === 'S0001' || l.id === 'S0002'; });
+if (publicLists.length !== 2) throw new Error('默认公开题单数量异常：应为 S0001、S0002');
+
 const seedScript = '<script>\n' +
   'window.OJ_OFFLINE_BUILD = true;\n' +
-  'window.OJ_SEED_PROBLEMS = ' + inlineSafe(JSON.stringify(seed.SEED_PROBLEMS, null, 2)) + ';\n' +
-  'window.OJ_SEED_LISTS = ' + inlineSafe(JSON.stringify(seed.SEED_LISTS, null, 2)) + ';\n' +
+  'window.OJ_SEED_PROBLEMS = ' + inlineSafe(JSON.stringify(publicProblems, null, 2)) + ';\n' +
+  'window.OJ_SEED_LISTS = ' + inlineSafe(JSON.stringify(publicLists, null, 2)) + ';\n' +
   'window.OJ_SEED_TEMPLATES = ' + inlineSafe(JSON.stringify(seed.DEFAULT_TEMPLATES, null, 2)) + ';\n' +
   '</script>';
 

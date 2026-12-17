@@ -1240,6 +1240,10 @@
     const state = {
       lang: opts.lang || 'cpp',
       fontSize: Math.max(11, Math.min(24, Math.round(Number(opts.fontSize) || 13))),
+      tabSize: Math.max(1, Math.min(8, Math.round(Number(opts.tabSize) || 4))),
+      mode: ['default', 'vim', 'emacs'].indexOf(opts.mode) >= 0 ? opts.mode : 'default',
+      vimInsert: true,
+      vimLast: '',
       completions: [],
       compIndex: 0,
       compStart: 0,
@@ -1252,6 +1256,7 @@
     root.className = 'editor';
     root.style.setProperty('--ed-font-size', state.fontSize + 'px');
     root.style.setProperty('--ed-line-height', Math.round(state.fontSize * 1.55) + 'px');
+    root.style.setProperty('--ed-tab-size', state.tabSize);
 
     const gutter = document.createElement('div');
     gutter.className = 'ed-gutter';
@@ -1310,6 +1315,17 @@
       root.style.setProperty('--ed-font-size', state.fontSize + 'px');
       root.style.setProperty('--ed-line-height', Math.round(state.fontSize * 1.55) + 'px');
       sync();
+    }
+
+    function setTabSize(size) {
+      state.tabSize = Math.max(1, Math.min(8, Math.round(Number(size) || 4)));
+      root.style.setProperty('--ed-tab-size', state.tabSize);
+      sync();
+    }
+
+    function setEditMode(mode) {
+      state.mode = ['default', 'vim', 'emacs'].indexOf(mode) >= 0 ? mode : 'default';
+      state.vimInsert = true;
     }
 
     function focus() { ta.focus(); }
@@ -1487,8 +1503,8 @@
       const indent = (/^[ \t]*/.exec(before) || [''])[0];
       let extra = '';
       const trimmed = before.replace(/[ \t]+$/, '');
-      if (/[{(]\s*$/.test(trimmed)) extra = '    ';
-      else if (state.lang === 'python' && /:\s*$/.test(trimmed) && !/^\s*#/.test(before)) extra = '    ';
+      if (/[{(]\s*$/.test(trimmed)) extra = ' '.repeat(state.tabSize);
+      else if (state.lang === 'python' && /:\s*$/.test(trimmed) && !/^\s*#/.test(before)) extra = ' '.repeat(state.tabSize);
       e.preventDefault();
       const nextChar = val[pos];
       if (nextChar === '}' || nextChar === ')' || nextChar === ']') {
@@ -1520,11 +1536,11 @@
         // 在行首缩进区内按 Tab：对齐到下一个 4 空格制表位，而不是无脑插 4 个
         if (start > lineStart && /^[ \t]+$/.test(line.slice(0, start - lineStart))) {
           const col = start - lineStart;
-          const next = Math.floor(col / 4 + 1) * 4;
+          const next = Math.floor(col / state.tabSize + 1) * state.tabSize;
           replaceRange(start, start, ' '.repeat(next - col));
           return;
         }
-        replaceRange(start, start, '    ');
+        replaceRange(start, start, ' '.repeat(state.tabSize));
         return;
       }
       const lineStart = val.lastIndexOf('\n', start - 1) + 1;
@@ -1533,13 +1549,13 @@
       const block = val.slice(lineStart, lineEnd);
       let newBlock;
       if (!outdent) {
-        newBlock = block.split('\n').map((l) => '    ' + l).join('\n');
+        newBlock = block.split('\n').map((l) => ' '.repeat(state.tabSize) + l).join('\n');
         replaceRange(lineStart, lineEnd, newBlock);
-        ta.setSelectionRange(start + 4, end + 4);
+        ta.setSelectionRange(start + state.tabSize, end + state.tabSize);
       } else {
-        newBlock = block.split('\n').map((l) => l.replace(/^ {1,4}/, '')).join('\n');
+        newBlock = block.split('\n').map((l) => l.replace(new RegExp('^ {1,' + state.tabSize + '}'), '')).join('\n');
         replaceRange(lineStart, lineEnd, newBlock);
-        ta.setSelectionRange(Math.max(lineStart, start - 4), Math.max(lineStart, end - 4));
+        ta.setSelectionRange(Math.max(lineStart, start - state.tabSize), Math.max(lineStart, end - state.tabSize));
       }
     }
 
@@ -1575,7 +1591,58 @@
       ta.setSelectionRange(Math.min(lineStart + (newBlock.length - block.length > 0 ? marker.length : 0), newBlock.length + lineStart), end);
     }
 
+    function lineBounds(pos) {
+      const start = ta.value.lastIndexOf('\n', pos - 1) + 1;
+      let end = ta.value.indexOf('\n', pos);
+      if (end < 0) end = ta.value.length;
+      return { start: start, end: end };
+    }
+
+    function vimNormal(e) {
+      const k = e.key;
+      const pos = ta.selectionStart;
+      const b = lineBounds(pos);
+      if (k === 'i') { state.vimInsert = true; e.preventDefault(); return; }
+      if (k === 'a') { state.vimInsert = true; ta.setSelectionRange(Math.min(pos + 1, ta.value.length), Math.min(pos + 1, ta.value.length)); e.preventDefault(); return; }
+      if (k === 'h' || k === 'l' || k === 'j' || k === 'k') {
+        e.preventDefault();
+        let next = pos;
+        if (k === 'h') next = Math.max(0, pos - 1);
+        if (k === 'l') next = Math.min(ta.value.length, pos + 1);
+        if (k === 'j') next = Math.min(ta.value.length, b.end + 1 + Math.min(pos - b.start, ta.value.length - b.end - 1));
+        if (k === 'k') { const prev = ta.value.lastIndexOf('\n', b.start - 2) + 1; const prevEnd = b.start - 1; next = Math.max(prev, prev + Math.min(pos - b.start, prevEnd - prev)); }
+        ta.setSelectionRange(next, next); return;
+      }
+      if (k === '0') { e.preventDefault(); ta.setSelectionRange(b.start, b.start); return; }
+      if (k === '$') { e.preventDefault(); ta.setSelectionRange(b.end, b.end); return; }
+      if (k === 'x') { e.preventDefault(); if (pos < ta.value.length) replaceRange(pos, pos + 1, ''); return; }
+      if (k === 'd' && state.vimLast === 'd') { e.preventDefault(); const end = Math.min(ta.value.length, b.end + 1); replaceRange(b.start, end, ''); ta.setSelectionRange(b.start, b.start); state.vimLast = ''; return; }
+      if (k === 'd') { e.preventDefault(); state.vimLast = 'd'; return; }
+      if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
+    }
+
+    function emacsKey(e) {
+      if (!e.ctrlKey || e.metaKey || e.altKey) return false;
+      const pos = ta.selectionStart;
+      const b = lineBounds(pos);
+      const k = String(e.key).toLowerCase();
+      if (k === 'a') { e.preventDefault(); ta.setSelectionRange(b.start, b.start); return true; }
+      if (k === 'e') { e.preventDefault(); ta.setSelectionRange(b.end, b.end); return true; }
+      if (k === 'f') { e.preventDefault(); ta.setSelectionRange(Math.min(ta.value.length, pos + 1), Math.min(ta.value.length, pos + 1)); return true; }
+      if (k === 'b') { e.preventDefault(); ta.setSelectionRange(Math.max(0, pos - 1), Math.max(0, pos - 1)); return true; }
+      if (k === 'n') { e.preventDefault(); const next = Math.min(ta.value.length, b.end + 1); ta.setSelectionRange(next, next); return true; }
+      if (k === 'p') { e.preventDefault(); const prev = Math.max(0, b.start - 1); ta.setSelectionRange(prev, prev); return true; }
+      if (k === 'd' && pos < ta.value.length) { e.preventDefault(); replaceRange(pos, pos + 1, ''); return true; }
+      if (k === 'k') { e.preventDefault(); replaceRange(pos, b.end, ''); return true; }
+      return false;
+    }
+
     ta.addEventListener('keydown', (e) => {
+      if (state.mode === 'emacs' && emacsKey(e)) return;
+      if (state.mode === 'vim') {
+        if (e.key === 'Escape') { e.preventDefault(); state.vimInsert = false; closePopup(); return; }
+        if (!state.vimInsert) { vimNormal(e); return; }
+      }
       if (!pop.hidden) {
         if (e.key === 'ArrowDown') { e.preventDefault(); moveCompletion(1); return; }
         if (e.key === 'ArrowUp') { e.preventDefault(); moveCompletion(-1); return; }
@@ -1601,7 +1668,7 @@
         // 只删缩进时按 4 空格对齐删除，避免把一个大括号层级拆成 3 空格
         if (lead.length && /^ +$/.test(lead)) {
           e.preventDefault();
-          const remove = lead.length % 4 === 0 ? Math.min(4, lead.length) : lead.length % 4;
+          const remove = lead.length % state.tabSize === 0 ? Math.min(state.tabSize, lead.length) : lead.length % state.tabSize;
           ta.setSelectionRange(pos - remove, pos);
           try { document.execCommand('delete'); } catch (err) { /* ignore */ }
           sync();
@@ -1812,6 +1879,8 @@
       setValue,
       setLang,
       setFontSize,
+      setTabSize,
+      setEditMode,
       focus,
       closePopup,
       element: ta,

@@ -14,6 +14,7 @@ const notify = require('./lib/notify');
 const ws = require('./lib/ws');
 const clarify = require('./lib/clarify');
 const users = require('./lib/users');
+const ai = require('./lib/ai');
 const submissionId = require('./lib/submission-id');
 const crypto = require('crypto');
 
@@ -153,6 +154,68 @@ function normalizeProblem(body) {
   };
 }
 
+/** 将 PTA 题单预览导入本地题库与题单；重复导入按 externalId 复用已有题目。 */
+function importExternalSet(set, userName) {
+  const now = new Date().toISOString();
+  if (!set || !Array.isArray(set.problems) || !set.problems.length) throw new Error('题单没有可导入的题目');
+  if (set.problems.length > 200) throw new Error('题单超过 200 题，当前版本不支持一次导入');
+  const existing = new Map();
+  for (const p of store.state.problems) {
+    if (!p || !p.externalId) continue;
+    // 只复用公开题或当前用户自己的题，避免复用他人的私有导入。
+    if (p.visibility === 'private' && p.owner !== userName) continue;
+    existing.set(p.origin + '\u0000' + p.externalId, p);
+  }
+  const ids = [];
+  const created = [];
+  const reused = [];
+  for (const raw of set.problems) {
+    const data = normalizeProblem(raw);
+    if (!data.title) continue;
+    const key = data.origin + '\u0000' + data.externalId;
+    const old = existing.get(key);
+    if (old) {
+      ids.push(old.id);
+      reused.push({ id: old.id, title: old.title });
+      continue;
+    }
+    const id = store.nextProblemId();
+    const problem = { id, ...data, visibility: 'private', owner: userName, createdAt: now, updatedAt: now };
+    store.state.problems.push(problem);
+    existing.set(key, problem);
+    ids.push(id);
+    created.push({ id, title: problem.title });
+  }
+  if (!ids.length) throw new Error('题单没有可导入的有效题目');
+  const listId = store.nextListId();
+  const siteName = set.site === 'nowcoder' ? '牛客' : set.site === 'luogu' ? '洛谷' : 'PTA';
+  const list = {
+    id: listId,
+    name: set.title || (siteName + ' 题单 ' + listId),
+    description: (set.description || '') + (set.description ? '\n\n' : '') + '从 ' + siteName + ' 导入：' + set.sourceUrl,
+    mode: set.mode === 'exam' ? 'exam' : 'free',
+    scoring: set.scoring === 'points' ? 'points' : 'acm',
+    problemIds: ids,
+    start: set.start || '',
+    end: set.end || '',
+    freezeMinutes: 0,
+    visibility: 'private',
+    owner: userName,
+    createdAt: now,
+    updatedAt: now
+  };
+  store.state.lists.push(list);
+  store.save('problems');
+  store.save('lists');
+  notify.push(userName, {
+    type: 'import',
+    title: 'PTA 题单导入完成',
+    body: '《' + list.name + '》新增 ' + created.length + ' 题，复用 ' + reused.length + ' 题',
+    link: '#/list/' + list.id
+  });
+  return { list, created, reused };
+}
+
 function normalizeSpecialJudge(judgeType, raw) {
   const spec = spjLib.normalizeSpecial(raw);
   if (judgeType !== 'special') {
@@ -249,6 +312,32 @@ function publicProblem(problem) {
   return copy;
 }
 
+function isPrivateItem(item) {
+  if (!item) return false;
+  if (item.visibility === 'private') return true;
+  if (item.visibility === 'public') return false;
+  if (item.owner) return true;
+  // 兼容旧数据：早期导入没有 visibility 字段，按来源/描述识别为个人题单。
+  if (item.origin && item.origin !== 'local' && item.origin !== '内置算法题单 S0002') return true;
+  if (/^\s*从\s*(PTA|牛客|洛谷)\s*导入/.test(String(item.description || ''))) return true;
+  return false;
+}
+
+function canSeePrivate(item, me) {
+  if (!isPrivateItem(item)) return true;
+  if (!me) return false;
+  if (me.role === 'admin') return true;
+  return item.owner === me.name;
+}
+
+function visibleProblem(p, me) {
+  return canSeePrivate(p, me) ? p : null;
+}
+
+function visibleList(l, me) {
+  return canSeePrivate(l, me) ? l : null;
+}
+
 async function handleApi(req, res, url) {
   const p = url.pathname;
   const cookies = users.parseCookies(req);
@@ -305,6 +394,47 @@ async function handleApi(req, res, url) {
     return json(res, { accounts: users.listAccounts(), me: me });
   }
 
+  if (p === '/api/ai/config' && req.method === 'GET') {
+    return json(res, {
+      allowed: ai.allowed(userName),
+      providers: ai.PROVIDERS,
+      directions: ai.DIRECTIONS,
+      config: ai.maskConfig(userName)
+    });
+  }
+
+  if (p === '/api/ai/config' && req.method === 'PUT') {
+    const body = await readJSON(req);
+    try { return json(res, { ok: true, config: ai.saveConfig(userName, body) }); }
+    catch (e) { bad(e.status || 400, e.message); }
+  }
+
+  if (p === '/api/ai/test' && req.method === 'POST') {
+    const body = await readJSON(req);
+    try { return json(res, await ai.testConnection(userName, body)); }
+    catch (e) { bad(e.status || 502, e.message); }
+  }
+
+  if (p === '/api/ai/generate' && req.method === 'POST') {
+    const body = await readJSON(req, 2 * 1024 * 1024);
+    try { return json(res, await ai.generateProblem(userName, body)); }
+    catch (e) { bad(e.status || 502, e.message); }
+  }
+
+  if (p === '/api/ai/tests' && req.method === 'POST') {
+    const body = await readJSON(req, 4 * 1024 * 1024);
+    try { return json(res, await ai.generateTests(userName, body)); }
+    catch (e) { bad(e.status || 502, e.message); }
+  }
+
+  if (p === '/api/users/ai' && req.method === 'POST') {
+    if (!me || me.role !== 'admin') bad(403, '仅管理员可以调整 AI 编题权限');
+    const body = await readJSON(req);
+    const r = users.setAiAllowed(String(body.name || ''), !!body.allowed);
+    if (!r.ok) bad(400, r.error);
+    return json(res, { ok: true, user: r.user });
+  }
+
   if (p === '/api/ping' && req.method === 'GET') {
     return json(res, { ok: true, name: 'OJqACM', version: '1.1.0', port: PORT });
   }
@@ -333,7 +463,8 @@ async function handleApi(req, res, url) {
 
 
   if (p === '/api/problems' && req.method === 'GET') {
-    return json(res, me ? store.state.problems : store.state.problems.map(publicProblem));
+    const visible = store.state.problems.filter((x) => visibleProblem(x, me));
+    return json(res, me ? visible : visible.map(publicProblem));
   }
 
   if (p === '/api/problems' && req.method === 'POST') {
@@ -432,7 +563,7 @@ async function handleApi(req, res, url) {
     const problem = store.getProblem(id);
     if (m[2] === '/export') {
       if (req.method !== 'GET') bad(405, '方法不允许');
-      if (!problem) bad(404, '题目不存在');
+      if (!problem || !visibleProblem(problem, me)) bad(404, '题目不存在');
       const buf = transfer.exportPack([problem]);
       const filename = 'ojq-problem-' + problem.id + '.zip';
       res.writeHead(200, {
@@ -443,7 +574,7 @@ async function handleApi(req, res, url) {
       return res.end(buf);
     }
     if (req.method === 'GET') {
-      if (!problem) bad(404, '题目不存在');
+      if (!problem || !visibleProblem(problem, me)) bad(404, '题目不存在');
       return json(res, me ? problem : publicProblem(problem));
     }
     if (req.method === 'PUT') {
@@ -635,7 +766,7 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/lists' && req.method === 'GET') {
-    return json(res, store.state.lists);
+    return json(res, store.state.lists.filter((x) => visibleList(x, me)));
   }
 
   if (p === '/api/lists' && req.method === 'POST') {
@@ -651,7 +782,7 @@ async function handleApi(req, res, url) {
   m = /^\/api\/lists\/([A-Za-z0-9_-]+)(\/export)?$/.exec(p);
   if (m) {
     const list = store.state.lists.find((l) => l.id === m[1]);
-    if (!list) bad(404, '题单不存在');
+    if (!list || !visibleList(list, me)) bad(404, '题单不存在');
     if (req.method === 'GET' && !m[2]) {
       return json(res, list);
     }
@@ -895,6 +1026,24 @@ async function handleApi(req, res, url) {
     return json(res, { ok: true, ...result });
   }
 
+  if ((p === '/api/external/list/preview' || p === '/api/external/list/import') && req.method === 'POST') {
+    const body = await readJSON(req);
+    const site = String(body.site || 'pintia');
+    if (!['pintia', 'nowcoder', 'luogu'].includes(site)) bad(400, '外部题单导入目前支持 PTA、牛客和洛谷');
+    const cookie = external.cookieFor(site);
+    const headers = cookie ? { Cookie: cookie, Referer: external.SITE_META[site].home } : { Referer: external.SITE_META[site].home };
+    try {
+      const set = await external.fetchProblemSet(site, String(body.query || body.url || ''), headers);
+      if (p.endsWith('/preview')) {
+        return json(res, { ok: true, preview: external.previewProblemSet(set), usedCookie: !!cookie });
+      }
+      const result = importExternalSet(set, userName);
+      return json(res, { ok: true, ...result });
+    } catch (e) {
+      bad(e.status || 502, e.message || (p.endsWith('/preview') ? '题单解析失败' : '题单导入失败'));
+    }
+  }
+
   if (p === '/api/external/fetch' && req.method === 'POST') {
     const body = await readJSON(req);
     const site = String(body.site || '');
@@ -902,6 +1051,9 @@ async function handleApi(req, res, url) {
     const cookie = external.cookieFor(site);
     try {
       const data = await external.fetchProblem(site, String(body.query || ''), cookie);
+      if (data && data.collection) {
+        return json(res, { ok: true, collection: data.collection, usedCookie: !!cookie });
+      }
       return json(res, { ok: true, problem: data, usedCookie: !!cookie });
     } catch (e) {
       bad(502, e.message || '拉取失败');

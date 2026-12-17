@@ -4,6 +4,77 @@
   const S = App.S;
   const esc = App.esc;
 
+  function canUseAi() {
+    return !!(S.online && S.auth.user && (S.auth.user.role === 'admin' || S.auth.user.aiAllowed));
+  }
+
+  function openAiTests(problem, onApply) {
+    const body =
+      '<div class="notice-box">可选功能：调用已配置的 AI 为当前题目生成恰好 20 个测试点，并用参考程序实际运行验证；验证不通过不会应用。' +
+      '需要先在「设置 → AI 编题」保存 API Key。生成过程可能需要几十秒，请耐心等待。</div>' +
+      '<div class="field"><label>补充要求（可选）</label><input id="aiTestsHint" class="input" maxlength="200" placeholder="例如：多给边界值 / 字符串长度极限"></div>' +
+      '<div id="aiTestsStatus" class="muted small" style="margin-top:10px;">将生成 20 个测试点并验证参考程序。</div>' +
+      '<div id="aiTestsPreview" style="margin-top:10px;"></div>';
+    App.modal({
+      title: 'AI 生成测试样例（可选）',
+      wide: true,
+      body: body,
+      footer: [
+        { text: '取消', cls: 'ghost', onClick: function (close) { close(); } },
+        {
+          text: '生成 20 个测试点', cls: 'primary', onClick: async function (close) {
+            const status = App.$('#aiTestsStatus');
+            const preview = App.$('#aiTestsPreview');
+            const btn = document.querySelector('#modal-root .modal-foot button.primary');
+            if (btn) btn.disabled = true;
+            status.style.color = '';
+            status.textContent = '正在调用模型生成并验证 20 个测试点，请稍候…';
+            preview.innerHTML = '';
+            try {
+              const res = await App.api('/api/ai/tests', {
+                method: 'POST', body: JSON.stringify({
+                  problem: {
+                    title: problem.title || '',
+                    description: problem.description || '',
+                    inputFormat: problem.inputFormat || '',
+                    outputFormat: problem.outputFormat || '',
+                    samples: problem.samples || []
+                  },
+                  custom: App.$('#aiTestsHint').value
+                })
+              });
+              status.innerHTML = '<span style="color:var(--ok)">验证通过：' + esc(String(res.verification.count)) + ' 个测试点 · ' + esc(res.provider) + ' / ' + esc(res.model) + '</span>';
+              preview.innerHTML = '<div class="muted small">预览（前 5 个，共 ' + res.tests.length + ' 个）</div>' +
+                '<div class="test-rows" style="max-height:260px;overflow:auto;margin-top:6px;">' +
+                res.tests.slice(0, 5).map(function (t, i) {
+                  return '<div class="test-row"><div class="test-head"><b>测试点 ' + (i + 1) + '</b></div>' +
+                    '<div class="cases-grid"><div><div class="small muted">输入</div><pre>' + esc(t.input || '') + '</pre></div>' +
+                    '<div><div class="small muted">输出</div><pre>' + esc(t.output || '') + '</pre></div></div></div>';
+                }).join('') + '</div>' +
+                '<div class="actions-row" style="margin-top:8px;"><button class="btn primary small" id="aiTestsApply">应用测试点</button></div>';
+              App.$('#aiTestsApply').addEventListener('click', async function () {
+                this.disabled = true;
+                try {
+                  await onApply(res.tests, res.samples);
+                  close();
+                  App.toast('AI 生成的 20 个测试点已应用', 'ok');
+                } catch (e) {
+                  App.toast('应用失败：' + e.message, 'err');
+                  this.disabled = false;
+                }
+              });
+            } catch (e) {
+              status.textContent = '生成失败：' + e.message;
+              status.style.color = 'var(--bad)';
+            } finally {
+              if (btn) btn.disabled = false;
+            }
+          }
+        }
+      ]
+    });
+  }
+
   function stdOptions(lang) {
     const list = App.standardsFor(lang);
     let std = '';
@@ -103,6 +174,7 @@
       return;
     }
 
+    const canAi = canUseAi();
     let curLang = App.LANG_ORDER.indexOf(S.editorLang) >= 0 ? S.editorLang : 'cpp';
     let initialCode = S.codeCache[p.id + ':' + curLang];
     if (initialCode == null) {
@@ -141,7 +213,8 @@
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
       '<h1 class="page-title"><span class="mono">' + esc(p.id) + '</span> · ' + esc(p.title) + '</h1></div>' +
-      '<span class="spacer"></span><a class="btn" href="#/problem/' + esc(p.id) + '/edit">编辑题目</a>' +
+      '<span class="spacer"></span>' + (canAi ? '<button class="btn" id="aiTestsBtn">AI 生成测试</button>' : '') +
+      '<a class="btn" href="#/problem/' + esc(p.id) + '/edit">编辑题目</a>' +
       '<button class="btn" id="printProblemBtn">导出 PDF</button>' +
       '<button class="btn" id="exportProblemBtn">导出题目包</button>' +
       '<button class="btn danger" id="delProblemBtn">删除</button></div>' +
@@ -165,12 +238,8 @@
         return '<option value="' + l + '"' + (l === curLang ? ' selected' : '') + '>' + esc(App.LANGS[l].name) + '</option>';
       }).join('') + '</select>' +
       '<select id="stdSel" class="select">' + stdOptions(curLang) + '</select>' +
-      '<select id="fontSel" class="select" title="编辑器字号">' + [12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24].map(function (n) {
-        return '<option value="' + n + '"' + (n === S.editorFontSize ? ' selected' : '') + '>' + n + ' px</option>';
-      }).join('') + '</select>' +
       '<button class="btn small" id="tplBtn">模板</button>' +
-      '<select id="fmtSel" class="select" title="格式化">' +
-      '<option value="">格式化…</option><option value="kr">KR 风格</option><option value="allman">Allman 风格</option></select>' +
+      '<button class="btn small" id="formatBtn" title="按设置页的默认格式化风格格式化">格式化</button>' +
       '<span class="spacer"></span>' + compWarn +
       '<button class="btn small" id="draftBtn" data-draft-btn>存草稿</button>' +
       '</div>' +
@@ -193,13 +262,22 @@
       '</section></div>'
     );
 
+    if (canAi && App.$('#aiTestsBtn')) {
+      App.$('#aiTestsBtn').addEventListener('click', function () {
+        openAiTests(p, async function (newTests) {
+          const payload = Object.assign({}, p, { tests: newTests });
+          await App.saveProblem(payload, p.id);
+          p.tests = newTests;
+        });
+      });
+    }
+
     const ed = window.OJEditor.create(App.$('#editorHost'), {
-      lang: curLang, value: initialCode, height: 560, fontSize: S.editorFontSize
+      lang: curLang, value: initialCode, height: 560, fontSize: S.editorFontSize,
+      tabSize: S.editorTabSize, mode: S.editorMode
     });
     const langSel = App.$('#langSel');
     const stdSel = App.$('#stdSel');
-    const fontSel = App.$('#fontSel');
-    const fmtSel = App.$('#fmtSel');
     const resultHost = App.$('#resultHost');
     const submitBtn = App.$('#submitBtn');
     const runBtn = App.$('#runBtn');
@@ -321,23 +399,14 @@
     stdSel.addEventListener('change', function () {
       try { localStorage.setItem('ojq.std.' + curLang, stdSel.value); } catch (e) { /* ignore */ }
     });
-    fontSel.addEventListener('change', function () {
-      const n = Number(fontSel.value) || 13;
-      S.editorFontSize = n;
-      ed.setFontSize(n);
-      try { localStorage.setItem('ojq.fontSize', String(n)); } catch (e) { /* ignore */ }
-    });
-
     App.$('#tplBtn').addEventListener('click', function () {
       if (ed.getValue().trim() && !window.confirm('将使用代码模板覆盖当前内容，继续？')) return;
       ed.setValue(S.templates[curLang] || App.FALLBACK_TEMPLATES[curLang] || '');
     });
-    fmtSel.addEventListener('change', function () {
-      const style = fmtSel.value;
-      if (!style) return;
+    App.$('#formatBtn').addEventListener('click', function () {
+      const style = S.editorFormat === 'allman' ? 'allman' : 'kr';
       ed.setValue(window.OJEditor.format(ed.getValue(), curLang, style));
       App.toast(style === 'kr' ? '已格式化为 KR 风格' : '已格式化为 Allman 风格', 'ok');
-      fmtSel.value = '';
     });
     App.$('#draftBtn').addEventListener('click', async function () {
       this.disabled = true;
@@ -480,12 +549,15 @@
     const tests = (Array.isArray(base.tests) ? base.tests : []).map(function (t) {
       return { input: t.input || '', output: t.output || '', points: typeof t.points === 'number' ? t.points : null };
     });
+    const canAi = !!(S.online && S.auth.user && (S.auth.user.role === 'admin' || S.auth.user.aiAllowed));
 
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
       '<h1 class="page-title">' + (id ? '编辑题目 ' + esc(id) : '添加题目') + '</h1>' +
       '<div class="page-sub">题面支持 Markdown 渲染 · 测试点为空时自动使用样例判题</div></div>' +
-      '<span class="spacer"></span><button class="btn" id="cancelEdit">取消</button>' +
+      '<span class="spacer"></span>' + (canAi ? '<button class="btn" id="aiProblemBtn">AI 编题</button>' +
+        '<button class="btn" id="aiTestsBtn">AI 生成测试</button>' : '') +
+      '<button class="btn" id="cancelEdit">取消</button>' +
       '<button class="btn primary" id="saveProblem">保存题目</button></div>' +
       (fetched ? '<div class="notice-box">已从站外拉取题目草稿（实验性功能，可能不完整）。来源：' + esc(base.source || '') + '，请核对题面、样例与限制后保存。</div>' : '') +
       '<div class="settings-card"><div class="form-grid">' +
@@ -660,6 +732,87 @@
     }
     renderSamples();
     renderTests();
+
+    if (canAi && App.$('#aiProblemBtn')) {
+      App.$('#aiProblemBtn').addEventListener('click', function () {
+        App.modal({
+          title: 'AI 编题',
+          wide: true,
+          body: '<div class="notice-box">AI 会生成题面、样例和 20 个测试点，并用参考程序实际验证；验证通过后才能填入表单。</div>' +
+            '<div class="form-grid">' +
+            '<div class="field"><label>出题方向</label><select id="aiDirection" class="select">' +
+            ['基础语法','数据结构','基础算法','图论','动态规划','字符串','数学','搜索','高级数据结构','综合','自定义'].map(function (x) { return '<option>' + x + '</option>'; }).join('') +
+            '</select></div>' +
+            '<div class="field"><label>自定义方向（可选）</label><input id="aiCustomDirection" class="input" maxlength="100" placeholder="例如：带修莫队 / 树上问题"></div>' +
+            '<div class="field"><label>难度</label><select id="aiStars" class="select">' +
+            [0,1,2,3,4,5].map(function (n) { return '<option value="' + n + '"' + (n === 3 ? ' selected' : '') + '>' + (n ? '★'.repeat(n) + '（' + n + ' 星）' : '0 星（最简单）') + '</option>'; }).join('') +
+            '</select></div></div>' +
+            '<div id="aiGenStatus" class="muted small" style="margin-top:10px;">选择方向和难度后点击「生成并验证」。</div>' +
+            '<div id="aiGenPreview" style="margin-top:10px;"></div>',
+          footer: [
+            { text: '取消', cls: 'ghost', onClick: function (close) { close(); } },
+            { text: '生成并验证', cls: 'primary', onClick: async function (close) {
+              const status = App.$('#aiGenStatus');
+              const preview = App.$('#aiGenPreview');
+              const btn = document.querySelector('#modal-root .modal-foot button.primary');
+              if (btn) btn.disabled = true;
+              status.textContent = '正在调用模型并运行参考程序验证 20 个测试点，请稍候…';
+              preview.innerHTML = '';
+              try {
+                const res = await App.api('/api/ai/generate', {
+                  method: 'POST', body: JSON.stringify({
+                    direction: App.$('#aiDirection').value,
+                    customDirection: App.$('#aiCustomDirection').value,
+                    difficultyStars: Number(App.$('#aiStars').value) || 0
+                  })
+                });
+                const p = res.problem;
+                status.innerHTML = '<span style="color:var(--ok)">验证通过：' + esc(String(res.verification.count)) + ' 个测试点 · ' + esc(res.provider) + ' / ' + esc(res.model) + '</span>';
+                preview.innerHTML = '<div class="test-row"><b>' + esc(p.title) + '</b>' +
+                  '<div class="small" style="margin-top:6px;">' + App.md(p.description || '') + '</div>' +
+                  '<div class="muted small" style="margin-top:6px;">测试点：' + p.tests.length + ' 个，每个 5 分；样例 2 个</div>' +
+                  '<div class="actions-row"><button class="btn small primary" id="aiApplyBtn">确认并填入表单</button></div></div>';
+                App.$('#aiApplyBtn').addEventListener('click', function () {
+                  App.$('#pf_title').value = p.title || '';
+                  if (!App.$('#pf_source').value.trim()) App.$('#pf_source').value = 'AI 编题';
+                  App.$('#pf_difficulty').value = String(p.difficultyStars || 0);
+                  App.$('#pf_stars').value = String(p.difficultyStars || 0);
+                  App.$('#pf_tags').value = (p.tags || []).join(', ');
+                  App.$('#pf_knowledge').value = (p.knowledge || []).join(', ');
+                  App.$('#pf_desc').value = p.description || '';
+                  App.$('#pf_input').value = p.inputFormat || '';
+                  App.$('#pf_output').value = p.outputFormat || '';
+                  App.$('#pf_hint').value = p.hint || '';
+                  samples.length = 0; (p.samples || []).forEach(function (s) { samples.push({ input: s.input || '', output: s.output || '' }); });
+                  tests.length = 0; (p.tests || []).forEach(function (t) { tests.push({ input: t.input || '', output: t.output || '', points: 5 }); });
+                  renderSamples(); renderTests(); updatePreview(); close(); App.toast('AI 题目已填入表单，请核对后保存', 'ok');
+                });
+              } catch (e) {
+                status.textContent = '生成失败：' + e.message;
+                status.style.color = 'var(--bad)';
+              } finally { if (btn) btn.disabled = false; }
+            }}
+          ]
+        });
+      });
+    }
+
+    if (canAi && App.$('#aiTestsBtn')) {
+      App.$('#aiTestsBtn').addEventListener('click', function () {
+        const problem = {
+          title: App.$('#pf_title').value,
+          description: App.$('#pf_desc').value,
+          inputFormat: App.$('#pf_input').value,
+          outputFormat: App.$('#pf_output').value,
+          samples: samples.slice()
+        };
+        openAiTests(problem, function (newTests) {
+          tests.length = 0;
+          newTests.forEach(function (t) { tests.push({ input: t.input, output: t.output, points: t.points || 5 }); });
+          renderTests();
+        });
+      });
+    }
 
     function bindRows(box) {
       box.addEventListener('input', function (e) {

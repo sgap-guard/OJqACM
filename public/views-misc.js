@@ -102,7 +102,8 @@
     { id: 'luogu', name: '洛谷 Luogu' },
     { id: 'nowcoder', name: '牛客 Nowcoder' },
     { id: 'jisuanke', name: '计蒜客 Jisuanke' },
-    { id: 'vjudge', name: 'Vjudge' }
+    { id: 'vjudge', name: 'Vjudge' },
+    { id: 'pintia', name: '拼题A PTA' }
   ];
 
   function envHTML() {
@@ -190,6 +191,41 @@
       '<button class="btn small danger" id="accLogoutBtn">退出登录</button></div></div>';
   }
 
+  /* AI 编题：每用户模型配置 + 管理员授权 */
+  function aiCardHTML(info) {
+    if (!S.online) {
+      return '<div class="settings-card"><div class="settings-title">AI 编题</div><div class="notice-box">离线单文件版不连接外部模型。</div></div>';
+    }
+    if (!info) return '<div class="settings-card"><div class="settings-title">AI 编题</div><div class="muted small">配置读取失败，请刷新页面重试。</div></div>';
+    const c = info.config || {};
+    const isAdmin = !!(S.auth.user && S.auth.user.role === 'admin');
+    const allowed = !!info.allowed;
+    const providers = (info.providers || []).map(function (p) {
+      return '<option value="' + esc(p.id) + '"' + (p.id === (c.provider || 'doubao') ? ' selected' : '') + '>' + esc(p.name) + '</option>';
+    }).join('');
+    const accounts = S.auth.accounts || [];
+    const permRows = isAdmin && accounts.length ? accounts.map(function (u) {
+      return '<label class="small" style="display:flex;gap:6px;align-items:center;"><input type="checkbox" data-ai-user="' + esc(u.name) + '"' + (u.aiAllowed || u.role === 'admin' ? ' checked' : '') + (u.role === 'admin' ? ' disabled' : '') + '> ' + esc(u.name) + (u.role === 'admin' ? '（管理员）' : '') + '</label>';
+    }).join('') : '<span class="muted small">仅管理员可分配权限。</span>';
+    const body = allowed ? (
+      '<div class="form-grid">' +
+      '<div class="field"><label>模型平台</label><select id="aiProvider" class="select">' + providers + '</select></div>' +
+      '<div class="field"><label>模型名</label><input id="aiModel" class="input" value="' + esc(c.model || '') + '"></div>' +
+      '<div class="field"><label>BaseURL</label><input id="aiBase" class="input" value="' + esc(c.baseUrl || '') + '"></div>' +
+      '<div class="field"><label>温度（0–2）</label><input id="aiTemp" class="input" type="number" min="0" max="2" step="0.1" value="' + esc(c.temperature == null ? 0.3 : c.temperature) + '"></div>' +
+      '</div>' +
+      '<div class="field" style="margin-top:10px;"><label>API Key（加密保存，不回显明文）</label><input id="aiKey" class="input" type="password" autocomplete="off" placeholder="' + (c.hasKey ? '已保存 ' + esc(c.keyHint || '') + '，留空保持不变' : '输入 API Key') + '"></div>' +
+      '<div class="actions-row"><button class="btn small primary" id="aiSaveBtn">保存模型配置</button>' +
+      '<button class="btn small" id="aiTestBtn">测试连接</button>' +
+      '<button class="btn small danger" id="aiClearKeyBtn">清除 Key</button>' +
+      '<span class="small muted">Key 只存在本机账号数据中，使用 AES-GCM 加密；主密钥在环境变量或 data/ai-master.key。</span></div>'
+    ) : '<div class="notice-box">当前账号没有 AI 编题权限，请联系管理员在下方授权。</div>';
+    return '<div class="settings-card"><div class="settings-title">AI 编题</div>' +
+      '<div class="muted small" style="margin-bottom:8px;">选择平台与模型后，可在「添加题目」页使用 AI 编题。六家均按 OpenAI 兼容接口调用。</div>' +
+      body +
+      '<div style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"><b class="small">授权用户</b><div class="actions-row" style="margin-top:6px;">' + permRows + '</div></div></div>';
+  }
+
   /* 数据维护卡片：清空做题记录（两步确认，题库不动） */
   function dangerCardHTML() {
     const all = (S.submissions || []).length;
@@ -206,6 +242,8 @@
   App.route('settings', async function () {
     if (S.online) { try { await App.loadCookies(); } catch (e) { S.cookies = S.cookies || {}; } }
     if (S.online) { try { await App.loadSandbox(); } catch (e) { S.sandbox = S.sandbox || null; } }
+    let aiInfo = null;
+    if (S.online) { try { aiInfo = await App.api('/api/ai/config'); } catch (e) { aiInfo = null; } }
     const env = S.env || {};
     const siteRows = SITES.map(function (site) {
       return '<div class="site-row" data-site="' + site.id + '">' +
@@ -223,6 +261,7 @@
       '<div class="page-head"><div><h1 class="page-title">设置</h1>' +
       '<div class="page-sub">个人偏好、编译器路径、站外 Cookie 与每语言代码模板</div></div></div>' +
       accountCardHTML() +
+      aiCardHTML(aiInfo) +
 
       '<div class="settings-card"><div class="settings-title">外观</div>' +
       '<div class="form-grid"><div class="field"><label>主题</label><select id="setTheme" class="select">' +
@@ -230,6 +269,26 @@
       '<option value="dark"' + (S.theme === 'dark' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
       '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div></div>' +
       '<div class="muted small">跟随系统时，随操作系统深浅色自动切换；也可固定为深色或浅色。</div></div>' +
+
+      '<div class="settings-card"><div class="settings-title">编辑器与界面</div>' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>Tab 长度</label><select id="setTabSize" class="select">' +
+      [2,4,8].map(function(n){return '<option value="'+n+'"'+(n===S.editorTabSize?' selected':'')+'>'+n+' 空格</option>';}).join('') + '</select></div>' +
+      '<div class="field"><label>默认编辑模式</label><select id="setEditorMode" class="select">' +
+      '<option value="default"'+(S.editorMode==='default'?' selected':'')+'>默认（普通文本）</option>' +
+      '<option value="vim"'+(S.editorMode==='vim'?' selected':'')+'>Vim（基础按键）</option>' +
+      '<option value="emacs"'+(S.editorMode==='emacs'?' selected':'')+'>Emacs（基础按键）</option></select></div>' +
+      '<div class="field"><label>代码字体</label><select id="setCodeFont" class="select">' +
+      [['','默认等宽'],['"Fira Code", monospace','Fira Code'],['"JetBrains Mono", monospace','JetBrains Mono'],['"Cascadia Code", monospace','Cascadia Code'],['Consolas, monospace','Consolas'],['"Source Code Pro", monospace','Source Code Pro']].map(function(x){return '<option value="'+x[0]+'"'+(S.editorFontFamily===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('') +
+      '</select></div>' +
+      '<div class="field"><label>代码字号</label><select id="setFontSize" class="select">' +
+      [12,13,14,15,16,17,18,19,20,22,24].map(function(n){return '<option value="'+n+'"'+(n===S.editorFontSize?' selected':'')+'>'+n+' px</option>';}).join('') + '</select></div>' +
+      '<div class="field"><label>默认格式化</label><select id="setFormat" class="select">' +
+      '<option value="kr"'+(S.editorFormat==='kr'?' selected':'')+'>KR 风格</option><option value="allman"'+(S.editorFormat==='allman'?' selected':'')+'>Allman 风格</option></select></div>' +
+      '<div class="field"><label>壁纸背景</label><input type="file" id="wallpaperFile" class="input" accept="image/*"></div>' +
+      '</div>' +
+      '<div class="actions-row"><button class="btn small" id="wallpaperClearBtn">清除壁纸</button><span class="small muted">壁纸只保存在本机浏览器；代码框会裁取壁纸的一部分作为背景。图片过大会自动压缩。</span></div>' +
+      '<div id="wallpaperPreview" class="muted small" style="margin-top:6px;">' + (S.wallpaper ? '已设置壁纸' : '未设置壁纸') + '</div></div>' +
 
       '<div class="settings-card"><div class="settings-title">编译器环境</div>' +
       (S.online ? '' : '<div class="notice-box">当前为离线单文件版，只能编辑代码，不能编译 / 判题。运行 <span class="mono">node server.js</span> 后访问 http://localhost:28500 使用完整功能。</div>') +
@@ -302,6 +361,70 @@
       App.applyTheme();
     });
 
+    const tabSizeSel = App.$('#setTabSize');
+    if (tabSizeSel) tabSizeSel.addEventListener('change', function () {
+      S.editorTabSize = Number(this.value) || 4;
+      try { localStorage.setItem('ojq.tabSize', String(S.editorTabSize)); } catch (e) { /* ignore */ }
+      document.documentElement.style.setProperty('--ed-tab-size', S.editorTabSize);
+    });
+    const modeSel = App.$('#setEditorMode');
+    if (modeSel) modeSel.addEventListener('change', function () {
+      S.editorMode = ['default','vim','emacs'].indexOf(this.value) >= 0 ? this.value : 'default';
+      try { localStorage.setItem('ojq.editorMode', S.editorMode); } catch (e) { /* ignore */ }
+    });
+    const codeFontSel = App.$('#setCodeFont');
+    if (codeFontSel) codeFontSel.addEventListener('change', function () {
+      S.editorFontFamily = this.value;
+      try { localStorage.setItem('ojq.codeFont', S.editorFontFamily); } catch (e) { /* ignore */ }
+      App.applyUiPrefs();
+    });
+    const setFontSel = App.$('#setFontSize');
+    if (setFontSel) setFontSel.addEventListener('change', function () {
+      S.editorFontSize = Number(this.value) || 13;
+      try { localStorage.setItem('ojq.fontSize', String(S.editorFontSize)); } catch (e) { /* ignore */ }
+    });
+    const formatSel = App.$('#setFormat');
+    if (formatSel) formatSel.addEventListener('change', function () {
+      S.editorFormat = this.value === 'allman' ? 'allman' : 'kr';
+      try { localStorage.setItem('ojq.format', S.editorFormat); } catch (e) { /* ignore */ }
+    });
+    const wallFile = App.$('#wallpaperFile');
+    if (wallFile) wallFile.addEventListener('change', function () {
+      const file = this.files && this.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const max = 1800;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            S.wallpaper = canvas.toDataURL('image/jpeg', 0.82);
+            localStorage.setItem('ojq.wallpaper', S.wallpaper);
+            App.applyUiPrefs();
+            const prev = App.$('#wallpaperPreview');
+            if (prev) prev.textContent = '已设置壁纸';
+            App.toast('壁纸已应用', 'ok');
+          } catch (e) { App.toast('壁纸保存失败（可能超出浏览器存储限制）', 'err'); }
+        };
+        img.src = String(reader.result || '');
+      };
+      reader.readAsDataURL(file);
+    });
+    const wallClear = App.$('#wallpaperClearBtn');
+    if (wallClear) wallClear.addEventListener('click', function () {
+      S.wallpaper = '';
+      try { localStorage.removeItem('ojq.wallpaper'); } catch (e) { /* ignore */ }
+      App.applyUiPrefs();
+      const prev = App.$('#wallpaperPreview');
+      if (prev) prev.textContent = '未设置壁纸';
+      App.toast('壁纸已清除', 'ok');
+    });
+
     async function doSavePaths(clear) {
       const btn = App.$('#savePathsBtn');
       btn.disabled = true;
@@ -356,6 +479,65 @@
         }
       });
     }
+
+    function aiFormBody(extra) {
+      const body = Object.assign({
+        provider: App.$('#aiProvider').value,
+        model: App.$('#aiModel').value.trim(),
+        baseUrl: App.$('#aiBase').value.trim(),
+        temperature: Number(App.$('#aiTemp').value) || 0
+      }, extra || {});
+      const key = App.$('#aiKey').value.trim();
+      if (key) body.apiKey = key;
+      return body;
+    }
+    function fillAiProvider(p) {
+      const cur = (info.providers || []).find(function (x) { return x.id === p; });
+      if (!cur) return;
+      if (!App.$('#aiModel').value.trim() || App.$('#aiModel').value === '') App.$('#aiModel').value = cur.model;
+      if (!App.$('#aiBase').value.trim() || App.$('#aiBase').value === '') App.$('#aiBase').value = cur.baseUrl;
+    }
+    if (App.$('#aiProvider')) {
+      App.$('#aiProvider').addEventListener('change', function () { fillAiProvider(this.value); });
+    }
+    if (App.$('#aiSaveBtn')) {
+      App.$('#aiSaveBtn').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+          await App.api('/api/ai/config', { method: 'PUT', body: JSON.stringify(aiFormBody()) });
+          App.toast('AI 配置已加密保存', 'ok');
+          App.onRoute();
+        } catch (e) { App.toast('保存失败：' + e.message, 'err'); this.disabled = false; }
+      });
+    }
+    if (App.$('#aiTestBtn')) {
+      App.$('#aiTestBtn').addEventListener('click', async function () {
+        this.disabled = true;
+        try {
+          const r = await App.api('/api/ai/test', { method: 'POST', body: JSON.stringify(aiFormBody()) });
+          App.toast('连接成功：' + (r.reply || 'OK'), 'ok');
+        } catch (e) { App.toast('连接失败：' + e.message, 'err'); }
+        finally { this.disabled = false; }
+      });
+    }
+    if (App.$('#aiClearKeyBtn')) {
+      App.$('#aiClearKeyBtn').addEventListener('click', async function () {
+        if (!confirm('确定清除已保存的 API Key？')) return;
+        try {
+          await App.api('/api/ai/config', { method: 'PUT', body: JSON.stringify({ clearKey: true, provider: App.$('#aiProvider').value, model: App.$('#aiModel').value.trim(), baseUrl: App.$('#aiBase').value.trim(), temperature: Number(App.$('#aiTemp').value) || 0 }) });
+          App.toast('API Key 已清除', 'ok');
+          App.onRoute();
+        } catch (e) { App.toast('清除失败：' + e.message, 'err'); }
+      });
+    }
+    App.$$('[data-ai-user]').forEach(function (chk) {
+      chk.addEventListener('change', async function () {
+        try {
+          await App.api('/api/users/ai', { method: 'POST', body: JSON.stringify({ name: this.getAttribute('data-ai-user'), allowed: this.checked }) });
+          App.toast('AI 权限已更新', 'ok');
+        } catch (e) { this.checked = !this.checked; App.toast('权限更新失败：' + e.message, 'err'); }
+      });
+    });
 
     const clearBtn = App.$('#clearRecordsBtn');
     if (clearBtn) {
