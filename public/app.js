@@ -968,10 +968,14 @@ function fmtTime(ms) {
   }
   App.computeProblemMeta = computeProblemMeta;
 
-  function problemsTableHTML(problems, meta) {
+  function problemsTableHTML(problems, meta, opts) {
     if (!problems.length) return '<div class="empty-state">没有符合条件的题目</div>';
     meta = meta || {};
-    const head = '<div class="table-wrap"><table class="tbl compact"><thead><tr><th>题目</th>' +
+    opts = opts || {};
+    const selectable = !!opts.selectable;
+    const head = '<div class="table-wrap"><table class="tbl compact"><thead><tr>' +
+      (selectable ? '<th class="select-th"><input type="checkbox" id="selectAllProblems" title="全选当前筛选"></th>' : '') +
+      '<th>题目</th>' +
       App.LANG_ORDER.map(function (l) { return '<th class="lang-th">' + LANGS[l].name + '</th>'; }).join('') +
       '<th class="right">运行时间</th><th class="right">内存</th><th class="right">最后提交时间</th><th class="right">提交代码</th></tr></thead><tbody>';
     const rows = problems.map(function (p) {
@@ -991,6 +995,7 @@ function fmtTime(ms) {
       }).join('');
       const latestDone = latest && (!latest.phase || latest.phase === 'done');
       return '<tr data-id="' + esc(p.id) + '">' +
+        (selectable ? '<td class="select-cell"><input type="checkbox" class="row-select" value="' + esc(p.id) + '" title="选择此题"></td>' : '') +
         '<td><div><a class="ptitle" href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a>' +
           (starText ? ' <span class="stars" title="难度指数 ' + esc(p.difficultyStars) + ' / 5">' + starText + '</span>' : '') + '</div>' +
         '<div class="ptags">' + tags + '<span class="src-sm">' + esc(p.source || '') + '</span></div></td>' +

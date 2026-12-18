@@ -301,6 +301,22 @@ textarea.input { min-height: 90px; resize: vertical; line-height: 1.6; }
 hr.soft { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 
 /* ---------- 表格 ---------- */
+/* ── 题库批量选择 ───────────────────────────────────────────────── */
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 8px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+.batch-bar span { color: var(--muted); }
+.select-th, .select-cell { width: 34px; text-align: center; }
+.select-th input, .select-cell input { width: 15px; height: 15px; cursor: pointer; }
+
 .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
 .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tbl th {
@@ -858,6 +874,7 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
 .site-row textarea { width: 100%; min-height: 54px; font-family: var(--mono); font-size: 11.5px; }
 .cookie-status { font-size: 11.5px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
 .kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--bg-soft); }
+#tplText { width: 100%; display: block; box-sizing: border-box; }
 .template-tabs { display: flex; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
 .template-tabs .tab { border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; font-size: 12px; }
 .template-tabs .tab.active { border-color: var(--accent); background: var(--accent-weak); }

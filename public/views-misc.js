@@ -191,6 +191,28 @@
       '<button class="btn small danger" id="accLogoutBtn">退出登录</button></div></div>';
   }
 
+  /* 个人信息：导出/导入 JSON（提交、题单、私有题目、草稿与进度） */
+  function profileCardHTML() {
+    if (!S.online) {
+      return '<div class="settings-card"><div class="settings-title">个人信息备份</div>' +
+        '<div class="notice-box">离线单文件版不连接账号数据，导出/导入需在完整版中使用。</div></div>';
+    }
+    const mySubs = (S.submissions || []).filter(function (s) { return s.user === S.user; });
+    const solved = new Set();
+    mySubs.forEach(function (s) { if (s.status === 'ac' && s.phase === 'done') solved.add(s.problemId); });
+    const myLists = (S.lists || []).filter(function (l) { return l && l.owner === S.user; });
+    return '<div class="settings-card"><div class="settings-title">个人信息备份</div>' +
+      '<div class="muted small">导出当前账号的做题提交、个人题单、私有导入题目、草稿与题单进度为 JSON。' +
+      '不包含密码、会话、API Key 等敏感凭据；导入为合并模式，不会覆盖已有账号数据。</div>' +
+      '<div class="muted small" style="margin-top:6px;">当前：' + mySubs.length + ' 条提交 · ' + solved.size +
+      ' 道已通过 · ' + myLists.length + ' 个个人题单</div>' +
+      '<div class="actions-row" style="margin-top:10px;">' +
+      '<button class="btn small primary" id="profileExportBtn">导出个人信息 JSON</button>' +
+      '<button class="btn small" id="profileImportBtn">导入个人信息</button>' +
+      '<input type="file" id="profileFile" accept=".json,application/json" style="display:none;">' +
+      '<span class="small muted" id="profileImportHint">导入前建议先导出一份当前数据留档。</span></div></div>';
+  }
+
   /* AI 编题：每用户模型配置 + 管理员授权 */
   function aiCardHTML(info) {
     if (!S.online) {
@@ -261,6 +283,7 @@
       '<div class="page-head"><div><h1 class="page-title">设置</h1>' +
       '<div class="page-sub">个人偏好、编译器路径、站外 Cookie 与每语言代码模板</div></div></div>' +
       accountCardHTML() +
+      profileCardHTML() +
       aiCardHTML(aiInfo) +
 
       '<div class="settings-card"><div class="settings-title">外观</div>' +
@@ -354,6 +377,48 @@
     if (accPass) accPass.addEventListener('click', function () { App.openChangePasswordModal(); });
     const accLogout = App.$('#accLogoutBtn');
     if (accLogout) accLogout.addEventListener('click', function () { App.doLogout(); });
+
+    const profileExport = App.$('#profileExportBtn');
+    if (profileExport) profileExport.addEventListener('click', async function () {
+      this.disabled = true;
+      try {
+        const data = await App.api('/api/profile/export');
+        const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15);
+        App.downloadJSON(data, 'ojq-profile-' + S.user + '-' + stamp + '.json');
+        App.toast('个人信息已导出', 'ok');
+      } catch (e) {
+        App.toast('导出失败：' + e.message, 'err');
+      } finally { this.disabled = false; }
+    });
+    const profileImport = App.$('#profileImportBtn');
+    const profileFile = App.$('#profileFile');
+    if (profileImport && profileFile) {
+      profileImport.addEventListener('click', function () { profileFile.click(); });
+      profileFile.addEventListener('change', async function () {
+        const file = this.files && this.files[0];
+        this.value = '';
+        if (!file) return;
+        if (!confirm('将把文件中的做题记录、题单与草稿合并到当前账号「' + S.user + '」，不会覆盖已有数据。继续导入？')) return;
+        profileImport.disabled = true;
+        const hint = App.$('#profileImportHint');
+        if (hint) hint.textContent = '正在导入…';
+        try {
+          const text = await file.text();
+          let payload;
+          try { payload = JSON.parse(text); } catch (e) { throw new Error('JSON 格式错误'); }
+          const r = await App.api('/api/profile/import', { method: 'POST', body: JSON.stringify(payload) });
+          const m = (r && r.summary) || {};
+          const msg = '导入完成：提交 ' + (m.submissionsImported || 0) + ' 条（跳过 ' + (m.submissionsSkipped || 0) +
+            '），题单 ' + (m.listsCreated || 0) + ' 个，私有题目 ' + (m.problemsCreated || 0) + ' 道，草稿 ' + (m.draftsImported || 0) + ' 条';
+          App.toast(msg, 'ok');
+          if (hint) hint.textContent = msg;
+          App.onRoute();
+        } catch (e) {
+          App.toast('导入失败：' + e.message, 'err');
+          if (hint) hint.textContent = '导入失败：' + e.message;
+        } finally { profileImport.disabled = false; }
+      });
+    }
     const themeSel = App.$('#setTheme');
     if (themeSel) themeSel.addEventListener('change', function () {
       S.theme = this.value;

@@ -175,15 +175,72 @@
       '<option value="tried"' + (listFilters.status === 'tried' ? ' selected' : '') + '>有提交未通过</option>' +
       '<option value="ac"' + (listFilters.status === 'ac' ? ' selected' : '') + '>已通过</option>' +
       '</select></div>' +
+      '<div id="batchBar" class="batch-bar" style="display:none;">' +
+      '<span>已选 <b id="batchCount">0</b> 题</span>' +
+      '<button class="btn small" id="batchAddList">加入现有题单</button>' +
+      '<button class="btn small" id="batchNewList">新建题单并加入</button>' +
+      '<button class="btn danger small" id="batchDelete">批量删除</button>' +
+      '<button class="btn ghost small" id="batchClear">取消选择</button></div>' +
       '<div id="problemTableBox"></div>' +
       '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
     );
     const box = App.$('#problemTableBox');
     const countInfo = App.$('#countInfo');
+    const selected = new Set();
+
+    function selectedIds() {
+      return Array.from(selected).filter(function (id) {
+        return S.problems.some(function (p) { return p.id === id; });
+      });
+    }
+
+    function syncBatchBar() {
+      const bar = App.$('#batchBar');
+      const count = App.$('#batchCount');
+      if (!bar || !count) return;
+      count.textContent = selectedIds().length;
+      bar.style.display = selectedIds().length ? 'flex' : 'none';
+    }
+
+    function bindSelection(rows) {
+      const all = App.$('#selectAllProblems');
+      if (all) {
+        const visible = rows.map(function (p) { return p.id; });
+        const chosen = visible.filter(function (id) { return selected.has(id); }).length;
+        all.checked = !!visible.length && chosen === visible.length;
+        all.indeterminate = chosen > 0 && chosen < visible.length;
+        all.addEventListener('change', function () {
+          visible.forEach(function (id) {
+            if (all.checked) selected.add(id);
+            else selected.delete(id);
+          });
+          App.$$('.row-select', box).forEach(function (input) { input.checked = all.checked; });
+          syncBatchBar();
+        });
+      }
+      App.$$('.row-select', box).forEach(function (input) {
+        input.checked = selected.has(input.value);
+        input.addEventListener('change', function () {
+          if (input.checked) selected.add(input.value);
+          else selected.delete(input.value);
+          const allBox = App.$('#selectAllProblems');
+          if (allBox) {
+            const visible = rows.map(function (p) { return p.id; });
+            const chosen = visible.filter(function (id) { return selected.has(id); }).length;
+            allBox.checked = !!visible.length && chosen === visible.length;
+            allBox.indeterminate = chosen > 0 && chosen < visible.length;
+          }
+          syncBatchBar();
+        });
+      });
+      syncBatchBar();
+    }
+
     function render() {
       const rows = filtered();
-      box.innerHTML = App.problemsTableHTML(rows, meta);
+      box.innerHTML = App.problemsTableHTML(rows, meta, { selectable: true });
       App.bindProblemsTable(box);
+      bindSelection(rows);
       countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 状态按当前用户「' + S.user + '」统计';
     }
     render();
@@ -194,6 +251,81 @@
     App.$('#fTag').addEventListener('change', function (e) { listFilters.tag = e.target.value; render(); });
     App.$('#fStatus').addEventListener('change', function (e) { listFilters.status = e.target.value; render(); });
     App.$('#fetchBtn').addEventListener('click', openFetchModal);
+    App.$('#batchClear').addEventListener('click', function () {
+      selected.clear();
+      App.$$('.row-select', box).forEach(function (input) { input.checked = false; });
+      syncBatchBar();
+    });
+    App.$('#batchDelete').addEventListener('click', async function () {
+      const ids = selectedIds();
+      if (!ids.length) { App.toast('请先选择题目', 'err'); return; }
+      if (!window.confirm('确定删除选中的 ' + ids.length + ' 道题？此操作不可撤销。')) return;
+      this.disabled = true;
+      let deleted = 0;
+      const failed = [];
+      for (const id of ids) {
+        try { await App.deleteProblem(id); deleted++; }
+        catch (e) { failed.push(id + '：' + e.message); }
+      }
+      await App.ensureData(true);
+      selected.clear();
+      App.onRoute();
+      if (failed.length) App.toast('已删除 ' + deleted + ' 题，失败 ' + failed.length + ' 题：' + failed[0], 'err');
+      else App.toast('已删除 ' + deleted + ' 道题', 'ok');
+    });
+    App.$('#batchAddList').addEventListener('click', function () {
+      const ids = selectedIds();
+      if (!ids.length) { App.toast('请先选择题目', 'err'); return; }
+      if (!S.lists.length) { App.toast('还没有题单，请先新建题单', 'err'); return; }
+      const body = '<div class="notice-box">将选中的 ' + ids.length + ' 道题加入现有题单；已在题单中的题目不会重复添加。</div>' +
+        '<div class="field"><label>目标题单</label><select id="batchListTarget" class="select">' +
+        S.lists.map(function (l) {
+          return '<option value="' + esc(l.id) + '">' + esc(l.name) + '（' + (l.problemIds || []).length + ' 题）</option>';
+        }).join('') + '</select></div>';
+      App.modal({
+        title: '加入现有题单', body: body,
+        footer: [
+          { text: '取消', onClick: function (close) { close(); } },
+          { text: '加入', cls: 'primary', onClick: async function (close) {
+            const target = S.lists.find(function (l) { return l.id === App.$('#batchListTarget').value; });
+            if (!target) { App.toast('题单不存在', 'err'); return; }
+            const merged = Array.from(new Set((target.problemIds || []).concat(ids)));
+            try {
+              await App.saveList(Object.assign({}, target, { problemIds: merged }), target.id);
+              selected.clear();
+              close();
+              await App.ensureData(true);
+              App.onRoute();
+              App.toast('已将 ' + ids.length + ' 道题加入「' + target.name + '」', 'ok');
+            } catch (e) { App.toast('加入失败：' + e.message, 'err'); }
+          } }
+        ]
+      });
+    });
+    App.$('#batchNewList').addEventListener('click', function () {
+      const ids = selectedIds();
+      if (!ids.length) { App.toast('请先选择题目', 'err'); return; }
+      const body = '<div class="notice-box">将选中的 ' + ids.length + ' 道题加入一个新题单（自由练习）。</div>' +
+        '<div class="field"><label>题单名称</label><input id="batchListName" class="input" maxlength="100" placeholder="例如：我的练习集合"></div>';
+      App.modal({
+        title: '新建题单并加入', body: body,
+        footer: [
+          { text: '取消', onClick: function (close) { close(); } },
+          { text: '创建并加入', cls: 'primary', onClick: async function (close) {
+            const name = App.$('#batchListName').value.trim();
+            if (!name) { App.toast('请输入题单名称', 'err'); return; }
+            try {
+              const list = await App.saveList({ name: name, description: '从题库批量加入', mode: 'free', scoring: 'acm', problemIds: ids });
+              selected.clear();
+              close();
+              await App.ensureData(true);
+              App.toast('已创建题单「' + list.name + '」并加入 ' + ids.length + ' 题', 'ok');
+              location.hash = '#/list/' + encodeURIComponent(list.id);
+            } catch (e) { App.toast('创建失败：' + e.message, 'err'); }
+          } }
+        ]
+      });
+    });
 
     const importInput = document.createElement('input');
     importInput.type = 'file';

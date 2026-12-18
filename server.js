@@ -179,7 +179,7 @@ function importExternalSet(set, userName) {
       reused.push({ id: old.id, title: old.title });
       continue;
     }
-    const id = store.nextProblemId();
+    const id = store.nextProblemId(problemIdPrefix(set.site));
     const problem = { id, ...data, visibility: 'private', owner: userName, createdAt: now, updatedAt: now };
     store.state.problems.push(problem);
     existing.set(key, problem);
@@ -214,6 +214,13 @@ function importExternalSet(set, userName) {
     link: '#/list/' + list.id
   });
   return { list, created, reused };
+}
+
+function problemIdPrefix(origin) {
+  if (origin === 'luogu') return 'L';
+  if (origin === 'nowcoder') return 'N';
+  if (origin === 'pintia') return 'P';
+  return 'A';
 }
 
 function normalizeSpecialJudge(judgeType, raw) {
@@ -256,6 +263,217 @@ function generateSid() {
 function codeLimitKB(problem) {
   return Math.max(1, Number(problem && problem.codeLimitKB) || 600);
 }
+
+/** 个人数据导出：帐号公开信息、做题提交、个人题单、私有题目、草稿与题单进度。 */
+function buildProfileExport(me) {
+  const userName = me.name;
+  const now = new Date().toISOString();
+  const mySubs = store.state.submissions.filter((s) => s && s.user === userName);
+  const myProblems = store.state.problems.filter((p) =>
+    p && p.owner === userName && p.visibility === 'private');
+  const myLists = store.state.lists.filter((l) => {
+    if (!l) return false;
+    if (l.owner === userName) return true;
+    // 兼容早期自建题单（没有 owner 字段）；内置 S0001/S0002 不重复导出。
+    return !l.owner && l.visibility !== 'private' && l.id !== 'S0001' && l.id !== 'S0002';
+  });
+  const draftKeys = Object.keys(store.state.drafts || {}).filter((key) => key.indexOf(userName + '|') === 0);
+  const drafts = {};
+  for (const key of draftKeys) {
+    const item = store.state.drafts[key];
+    if (item) drafts[key] = { code: String(item.code || ''), updatedAt: item.updatedAt || '' };
+  }
+  const solved = new Set();
+  for (const s of mySubs) if (s.status === 'ac' && s.phase === 'done') solved.add(s.problemId);
+  const listProgress = myLists.map((l) => {
+    const ids = Array.isArray(l.problemIds) ? l.problemIds : [];
+    const listSubs = mySubs.filter((s) => s.listId === l.id);
+    const listSolved = new Set();
+    for (const s of listSubs) if (s.status === 'ac' && s.phase === 'done') listSolved.add(s.problemId);
+    return {
+      id: l.id,
+      name: l.name,
+      problemCount: ids.length,
+      submissionCount: listSubs.length,
+      solvedCount: listSolved.size
+    };
+  });
+  return {
+    format: 'ojqacm-profile',
+    version: 1,
+    exportedAt: now,
+    account: { name: me.name, role: me.role || 'user', aiAllowed: !!me.aiAllowed, createdAt: me.createdAt || null },
+    summary: {
+      submissions: mySubs.length,
+      accepted: mySubs.filter((s) => s.status === 'ac' && s.phase === 'done').length,
+      solvedProblems: solved.size,
+      lists: myLists.length,
+      privateProblems: myProblems.length,
+      drafts: draftKeys.length
+    },
+    problems: myProblems.map((p) => JSON.parse(JSON.stringify(p))),
+    lists: myLists.map((l) => JSON.parse(JSON.stringify(l))),
+    listProgress: listProgress,
+    submissions: mySubs.map((s) => JSON.parse(JSON.stringify(s))),
+    drafts: drafts
+  };
+}
+
+/** 导入个人数据：题目缺失时先恢复私有题，再恢复题单、提交与草稿；不导入密码和 AI Key。 */
+function importProfile(me, payload) {
+  const userName = me.name;
+  if (!payload || payload.format !== 'ojqacm-profile') throw new HttpError(400, '不是有效的 OJqACM 个人信息文件（缺少 format=ojqacm-profile）');
+  if (Number(payload.version) > 1) throw new HttpError(400, '个人信息文件版本过新，请升级后再导入');
+  const now = new Date().toISOString();
+  const summary = { problemsCreated: 0, problemsReused: 0, listsCreated: 0, listsReused: 0, submissionsImported: 0, submissionsSkipped: 0, draftsImported: 0 };
+  const problemMap = new Map();
+  const usedProblemIds = new Set(store.state.problems.map((p) => p.id));
+
+  // 1) 私有题目：同 ID 的公开题/自己的题直接复用；他人的私有题或 ID 冲突时新建 ID。
+  for (const raw of Array.isArray(payload.problems) ? payload.problems.slice(0, 5000) : []) {
+    const oldId = safeString(raw && raw.id, 20);
+    const existing = oldId ? store.getProblem(oldId) : null;
+    if (existing) {
+      if (!existing.owner || existing.owner === userName || existing.visibility !== 'private') {
+        if (oldId) problemMap.set(oldId, existing.id);
+        summary.problemsReused++;
+        continue;
+      }
+    }
+    const data = normalizeProblem(raw || {});
+    if (!data.title) continue;
+    let id = oldId && !usedProblemIds.has(oldId) ? oldId : '';
+    if (!id) id = store.nextProblemId(problemIdPrefix(data.origin));
+    while (usedProblemIds.has(id)) id = store.nextProblemId(problemIdPrefix(data.origin));
+    const problem = {
+      id,
+      ...data,
+      visibility: 'private',
+      owner: userName,
+      createdAt: raw && raw.createdAt ? String(raw.createdAt).slice(0, 40) : now,
+      updatedAt: now
+    };
+    store.state.problems.push(problem);
+    usedProblemIds.add(id);
+    if (oldId) problemMap.set(oldId, id);
+    summary.problemsCreated++;
+  }
+  if (summary.problemsCreated) store.save('problems');
+
+  // 2) 题单：按题目 ID 映射重建私有题单；同名且题目集合相同视为已存在。
+  const listMap = new Map();
+  for (const raw of Array.isArray(payload.lists) ? payload.lists.slice(0, 5000) : []) {
+    const oldId = safeString(raw && raw.id, 20);
+    const sourceIds = Array.isArray(raw && raw.problemIds) ? raw.problemIds : [];
+    const ids = [];
+    for (const pid of sourceIds) {
+      const mapped = problemMap.get(String(pid)) || String(pid);
+      if (store.getProblem(mapped) && ids.indexOf(mapped) < 0) ids.push(mapped);
+    }
+    if (!ids.length) continue;
+    const name = safeString(raw && raw.name, 100).trim() || '导入的题单';
+    const same = store.state.lists.find((l) => l && l.owner === userName && l.name === name &&
+      Array.isArray(l.problemIds) && l.problemIds.length === ids.length &&
+      ids.every((id) => l.problemIds.indexOf(id) >= 0));
+    if (same) {
+      if (oldId) listMap.set(oldId, same.id);
+      summary.listsReused++;
+      continue;
+    }
+    const list = {
+      id: store.nextListId(),
+      name: name,
+      description: safeString(raw && raw.description, 20000),
+      mode: raw && raw.mode === 'exam' ? 'exam' : 'free',
+      scoring: raw && raw.scoring === 'points' ? 'points' : 'acm',
+      problemIds: ids,
+      start: safeString(raw && raw.start, 40),
+      end: safeString(raw && raw.end, 40),
+      freezeMinutes: clampInt(raw && raw.freezeMinutes, 0, 100000, 0),
+      visibility: 'private',
+      owner: userName,
+      createdAt: raw && raw.createdAt ? String(raw.createdAt).slice(0, 40) : now,
+      updatedAt: now
+    };
+    store.state.lists.push(list);
+    if (oldId) listMap.set(oldId, list.id);
+    summary.listsCreated++;
+  }
+  if (summary.listsCreated) store.save('lists');
+
+  // 3) 提交记录：只恢复目标库中已有（或本次恢复）的题目，保留代码与测试点明细。
+  const usedSids = new Set(store.state.submissions.map((s) => s && s.sid));
+  for (const raw of Array.isArray(payload.submissions) ? payload.submissions.slice(0, 50000) : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const problemId = problemMap.get(String(raw.problemId || '')) || String(raw.problemId || '');
+    if (!store.getProblem(problemId)) { summary.submissionsSkipped++; continue; }
+    const lang = String(raw.lang || '');
+    if (!judge.LANGS[lang]) { summary.submissionsSkipped++; continue; }
+    const oldSid = submissionId.isSubmissionCode(raw.sid) ? raw.sid : '';
+    if (oldSid && store.state.submissions.some((s) => s.sid === oldSid)) {
+      const old = store.state.submissions.find((s) => s.sid === oldSid);
+      if (old && old.user === userName && old.problemId === problemId && String(old.createdAt) === String(raw.createdAt || '')) {
+        summary.submissionsSkipped++;
+        continue;
+      }
+    }
+    let sid = oldSid && !usedSids.has(oldSid) ? oldSid : generateSid().sid;
+    while (usedSids.has(sid)) sid = generateSid().sid;
+    const listId = listMap.get(String(raw.listId || '')) || (store.state.lists.some((l) => l.id === raw.listId && visibleList(l, me)) ? raw.listId : '');
+    const sub = {
+      sid,
+      problemId,
+      user: userName,
+      lang,
+      std: safeString(raw.std, 20),
+      o2: !!raw.o2,
+      code: safeString(raw.code, 2 * 1024 * 1024),
+      listId,
+      phase: safeString(raw.phase, 20) || 'done',
+      status: safeString(raw.status, 10),
+      timeMs: clampInt(raw.timeMs, 0, 3600000, 0),
+      memoryKB: clampInt(raw.memoryKB, 0, 1024 * 1024, 0),
+      score: clampInt(raw.score, 0, 1000000, 0),
+      maxScore: clampInt(raw.maxScore, 0, 1000000, 0),
+      passCount: clampInt(raw.passCount, 0, 100000, 0),
+      totalCount: clampInt(raw.totalCount, 0, 100000, 0),
+      cases: Array.isArray(raw.cases) ? raw.cases.slice(0, 100).map((c) => ({
+        status: safeString(c && c.status, 10),
+        timeMs: clampInt(c && c.timeMs, 0, 3600000, 0),
+        memoryKB: clampInt(c && c.memoryKB, 0, 1024 * 1024, 0),
+        score: clampInt(c && c.score, 0, 1000000, 0),
+        message: safeString(c && c.message, 1000)
+      })) : [],
+      createdAt: raw.createdAt ? String(raw.createdAt).slice(0, 40) : now
+    };
+    store.state.submissions.push(sub);
+    usedSids.add(sid);
+    summary.submissionsImported++;
+  }
+  if (summary.submissionsImported) store.save('submissions');
+
+  // 4) 草稿：按新题目 ID 与当前账号重写 key，较新的草稿优先。
+  if (payload.drafts && typeof payload.drafts === 'object') {
+    const drafts = store.state.drafts || (store.state.drafts = {});
+    for (const [oldKey, item] of Object.entries(payload.drafts)) {
+      const parts = String(oldKey).split('|');
+      if (parts.length !== 3) continue;
+      const problemId = problemMap.get(parts[1]) || parts[1];
+      const lang = parts[2];
+      if (!store.getProblem(problemId) || !judge.LANGS[lang] || !item || typeof item.code !== 'string') continue;
+      const key = userName + '|' + problemId + '|' + lang;
+      const nextAt = String(item.updatedAt || '');
+      const nextCode = String(item.code).slice(0, 2 * 1024 * 1024);
+      if (drafts[key] && String(drafts[key].updatedAt || '') > nextAt) continue;
+      if (drafts[key] && String(drafts[key].code || '') === nextCode && String(drafts[key].updatedAt || '') === nextAt) continue;
+      drafts[key] = { code: nextCode, updatedAt: nextAt || now };
+      summary.draftsImported++;
+    }
+    if (summary.draftsImported) store.save('drafts');
+  }
+  return summary;
+}
+
 
 /** 按 UTF-8 字节数检查代码长度；超过题目上限时返回可直接展示的中文错误。 */
 function checkCodeLimit(problem, code) {
@@ -394,6 +612,20 @@ async function handleApi(req, res, url) {
     return json(res, { accounts: users.listAccounts(), me: me });
   }
 
+  if (p === '/api/profile/export' && req.method === 'GET') {
+    return json(res, buildProfileExport(me));
+  }
+
+  if (p === '/api/profile/import' && req.method === 'POST') {
+    const body = await readJSON(req, 32 * 1024 * 1024);
+    try {
+      return json(res, { ok: true, summary: importProfile(me, body) });
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      bad(400, '个人信息导入失败：' + e.message);
+    }
+  }
+
   if (p === '/api/ai/config' && req.method === 'GET') {
     return json(res, {
       allowed: ai.allowed(userName),
@@ -472,7 +704,7 @@ async function handleApi(req, res, url) {
     const data = normalizeProblem(body);
     if (!data.title) bad(400, '题目标题不能为空');
     const now = new Date().toISOString();
-    const problem = { id: store.nextProblemId(), ...data, createdAt: now, updatedAt: now };
+    const problem = { id: store.nextProblemId(problemIdPrefix(data.origin)), ...data, createdAt: now, updatedAt: now };
     store.state.problems.push(problem);
     store.save('problems');
     return json(res, { problem }, 201);
@@ -542,7 +774,7 @@ async function handleApi(req, res, url) {
         created.push({ id: item.id, title: data.title });
         continue;
       }
-      const id = store.nextProblemId();
+      const id = store.nextProblemId(problemIdPrefix(data.origin));
       store.state.problems.push({ id, ...data, createdAt: now, updatedAt: now });
       created.push({ id, title: data.title });
     }
@@ -1148,6 +1380,9 @@ function sandboxLine() {
 
 function main() {
   store.init();
+  try {
+    if (external.cleanLegacyPtaProblems()) console.log('[store] 已清理旧 PTA 题面中的 <br> 与重复样例段');
+  } catch (e) { console.error('[store] 清理旧 PTA 题面失败:', e.message); }
   users.ensureSeed();
   ENV = detectEnv();
   judge.init(ENV);
