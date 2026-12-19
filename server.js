@@ -150,8 +150,26 @@ function normalizeProblem(body) {
     judgeType: body.judgeType === 'special' ? 'special' : 'normal',
     specialJudge: normalizeSpecialJudge(body.judgeType, body.specialJudge),
     origin: safeString(body.origin, 20) || 'local',
-    externalId: safeString(body.externalId, 100)
+    externalId: safeString(body.externalId, 100),
+    officialId: safeString(body.officialId, 20)
   };
+}
+
+/**
+ * 新导入题目的编号：洛谷、计蒜客优先用官方题号；冲突时才加 -2/-3 兜底。
+ * 只影响新导入，既有题目 ID 不会被改写。
+ */
+function chooseProblemId(data, site) {
+  const origin = site || data.origin || 'local';
+  const official = String(data.officialId || '').trim();
+  if ((origin === 'luogu' || origin === 'jisuanke') && /^[A-Za-z0-9_-]{1,20}$/.test(official)) {
+    if (!store.getProblem(official)) return official;
+    for (let i = 2; i < 1000; i++) {
+      const candidate = official + '-' + i;
+      if (!store.getProblem(candidate)) return candidate;
+    }
+  }
+  return store.nextProblemId(problemIdPrefix(origin));
 }
 
 /** 将 PTA 题单预览导入本地题库与题单；重复导入按 externalId 复用已有题目。 */
@@ -179,7 +197,7 @@ function importExternalSet(set, userName) {
       reused.push({ id: old.id, title: old.title });
       continue;
     }
-    const id = store.nextProblemId(problemIdPrefix(set.site));
+    const id = chooseProblemId(data, set.site);
     const problem = { id, ...data, visibility: 'private', owner: userName, createdAt: now, updatedAt: now };
     store.state.problems.push(problem);
     existing.set(key, problem);
@@ -188,7 +206,8 @@ function importExternalSet(set, userName) {
   }
   if (!ids.length) throw new Error('题单没有可导入的有效题目');
   const listId = store.nextListId();
-  const siteName = set.site === 'nowcoder' ? '牛客' : set.site === 'luogu' ? '洛谷' : 'PTA';
+  const siteName = set.site === 'nowcoder' ? '牛客' : set.site === 'luogu' ? '洛谷' :
+    set.site === 'vjudge' ? 'VJudge' : set.site === 'jisuanke' ? '计蒜客' : 'PTA';
   const list = {
     id: listId,
     name: set.title || (siteName + ' 题单 ' + listId),
@@ -209,7 +228,7 @@ function importExternalSet(set, userName) {
   store.save('lists');
   notify.push(userName, {
     type: 'import',
-    title: 'PTA 题单导入完成',
+    title: siteName + ' 题单导入完成',
     body: '《' + list.name + '》新增 ' + created.length + ' 题，复用 ' + reused.length + ' 题',
     link: '#/list/' + list.id
   });
@@ -220,6 +239,8 @@ function problemIdPrefix(origin) {
   if (origin === 'luogu') return 'L';
   if (origin === 'nowcoder') return 'N';
   if (origin === 'pintia') return 'P';
+  if (origin === 'jisuanke') return 'T';
+  if (origin === 'vjudge') return 'V';
   return 'A';
 }
 
@@ -704,7 +725,7 @@ async function handleApi(req, res, url) {
     const data = normalizeProblem(body);
     if (!data.title) bad(400, '题目标题不能为空');
     const now = new Date().toISOString();
-    const problem = { id: store.nextProblemId(problemIdPrefix(data.origin)), ...data, createdAt: now, updatedAt: now };
+    const problem = { id: chooseProblemId(data, data.origin), ...data, createdAt: now, updatedAt: now };
     store.state.problems.push(problem);
     store.save('problems');
     return json(res, { problem }, 201);
@@ -1261,7 +1282,7 @@ async function handleApi(req, res, url) {
   if ((p === '/api/external/list/preview' || p === '/api/external/list/import') && req.method === 'POST') {
     const body = await readJSON(req);
     const site = String(body.site || 'pintia');
-    if (!['pintia', 'nowcoder', 'luogu'].includes(site)) bad(400, '外部题单导入目前支持 PTA、牛客和洛谷');
+    if (!['pintia', 'nowcoder', 'luogu', 'vjudge'].includes(site)) bad(400, '外部题单导入目前支持 PTA、牛客、洛谷和 VJudge');
     const cookie = external.cookieFor(site);
     const headers = cookie ? { Cookie: cookie, Referer: external.SITE_META[site].home } : { Referer: external.SITE_META[site].home };
     try {

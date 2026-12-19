@@ -36,6 +36,7 @@
         else host.innerHTML = App.resultHTML(sub);
       } catch (e) { /* ignore render race */ }
       if (sub.phase === 'done') {
+        if (App.showLimitWarning) App.showLimitWarning(sub);
         if (sub.status === 'ac') {
           if (opts.confetti !== false) App.confetti();
           if (!opts.silent) App.toast('恭喜 AC！', 'ok');
@@ -454,7 +455,7 @@
         sites.map(function (s) { return '<option value="' + s.id + '">' + s.name + '</option>'; }).join('') +
         '</select></div></div>' +
         '<div class="field"><label>题号或题目 URL</label>' +
-        '<input id="fx_query" class="input" placeholder="洛谷 P1001 / 牛客 NC16710 或题单链接 / PTA 完整题目链接"></div>' +
+        '<input id="fx_query" class="input" placeholder="洛谷 P/B/CF/AT 等官方题号或链接 / 牛客 NCxxxx / PTA / 计蒜客完整题目链接"></div>' +
         '<div class="muted small">PTA 需要完整链接（/problem-sets/…/problems/…）；牛客题单链接会先列出题单中的题目供选择。</div>' +
         '<div class="muted small">拉取成功后进入「添加题目」页面，请核对题面、样例与限制后再保存。</div>',
       footer: [
@@ -502,7 +503,7 @@
       users.map(function (u) { return '<option value="' + esc(u) + '"' + (u === S.user ? ' data-me="1"' : '') + '>' + esc(u) + '</option>'; }).join('') +
       '</select>' +
       '<select id="sfStatus" class="select"><option value="all">全部状态</option>' +
-      ['ac', 'wa', 'pe', 'ce', 're', 'tle', 'mle', 'se'].map(function (st) {
+      ['ac', 'wa', 'pe', 'ce', 're', 'tle', 'mle', 'ole', 'se'].map(function (st) {
         return '<option value="' + st + '">' + App.stLabel(st) + ' · ' + (App.STATUS_INFO[st] || {}).desc + '</option>';
       }).join('') +
       '</select>' +

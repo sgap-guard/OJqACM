@@ -562,7 +562,7 @@
       (fetched ? '<div class="notice-box">已从站外拉取题目草稿（实验性功能，可能不完整）。来源：' + esc(base.source || '') + '，请核对题面、样例与限制后保存。</div>' : '') +
       '<div class="settings-card"><div class="form-grid">' +
       '<div class="field"><label>标题 *</label><input id="pf_title" class="input" maxlength="200"></div>' +
-      '<div class="field"><label>来源</label><input id="pf_source" class="input" maxlength="100" placeholder="本地题库 / 洛谷 P1001"></div>' +
+      '<div class="field"><label>来源</label><input id="pf_source" class="input" maxlength="100" placeholder="本地题库 / 洛谷 Pxxxx"></div>' +
       '<div class="field"><label>难度</label><input id="pf_difficulty" class="input" maxlength="20" placeholder="入门 / 简单 / 中等 / 困难"></div>' +
       '<div class="field"><label>难度指数（可选）</label><select id="pf_stars" class="select">' +
       '<option value="0">无星（最简单 / 未设置）</option>' +
@@ -899,7 +899,8 @@
           code: App.$('#pf_specCode').value
         },
         origin: base.origin || 'local',
-        externalId: base.externalId || ''
+        externalId: base.externalId || '',
+        officialId: base.officialId || ''
       };
       this.disabled = true;
       try {

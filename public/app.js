@@ -58,6 +58,7 @@
     re: { label: 'RE', desc: '运行错误' },
     tle: { label: 'TLE', desc: '运行超时' },
     mle: { label: 'MLE', desc: '内存超限' },
+    ole: { label: 'OLE', desc: '输出超限' },
     se: { label: 'SE', desc: '系统错误' }
   };
   const STD_FALLBACK = App.STD_FALLBACK = {
@@ -140,6 +141,39 @@ function fmtTime(ms) {
     return '';
   };
   App.stLabel = function (s) { return (STATUS_INFO[s] || {}).label || (s ? String(s).toUpperCase() : '—'); };
+
+  /** TLE / MLE / OLE 完成后弹窗提示，并列出判题器给出的错误信息。 */
+  App.showLimitWarning = function (sub) {
+    if (!sub || !['tle', 'mle', 'ole'].includes(sub.status)) return;
+    const p = (S.problems || []).find(function (x) { return x && x.id === sub.problemId; }) || {};
+    const detail = [];
+    if (sub.msg) detail.push(String(sub.msg));
+    (sub.cases || []).forEach(function (c) {
+      if (c && c.status === sub.status && c.msg) detail.push('测试点 #' + (c.idx || '?') + '：' + c.msg);
+    });
+    let title = '代码运行超出限制';
+    let advice = '请优化你的代码后重新提交。';
+    if (sub.status === 'tle') {
+      title = '代码超过最大时间限制';
+      advice = '你的代码超过最大时间限制（' + (p.timeLimit || '?') + ' ms），请优化算法或减少循环/递归。';
+    } else if (sub.status === 'mle') {
+      title = '代码超过最大内存限制';
+      advice = '你的代码超过最大内存限制（' + (p.memoryLimit || '?') + ' MB），请减少数组/容器占用或及时释放内存。';
+    } else if (sub.status === 'ole') {
+      title = '代码输出超限';
+      advice = '你的代码输出超过系统允许的最大大小，请检查是否死循环输出、调试输出过多或输出格式异常。';
+    }
+    const body = '<div class="notice-box">' + esc(advice) + '</div>' +
+      '<div class="result-meta"><span>提交号 <b class="mono">' + esc(sub.sid || '') + '</b></span>' +
+      '<span>状态 ' + esc(App.stLabel(sub.status)) + '</span>' +
+      '<span>用时 ' + fmtTime(sub.timeMs) + ' · 内存 ' + fmtMem(sub.memoryKB) + '</span></div>' +
+      (detail.length ? '<div class="muted small" style="margin-top:8px;">判题信息</div><pre class="output-pre">' + esc(detail.slice(0, 8).join('\n')) + '</pre>' : '');
+    App.modal({
+      title: title,
+      body: body,
+      footer: [{ text: '知道了', cls: 'primary', onClick: function (close) { close(); } }]
+    });
+  };
   App.phaseText = function (ph) { return ({ queued: '排队中', compiling: '编译中', running: '运行中' })[ph] || ''; };
 
   App.addTimer = function (cancelFn) { S.timers.push(cancelFn); };

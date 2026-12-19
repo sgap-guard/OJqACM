@@ -82,16 +82,17 @@
 
   function openImportListModal() {
     const body =
-      '<div class="notice-box">从 PTA / 牛客 / 洛谷题单导入题面、样例和限制，并创建一个本地题单。' +
+      '<div class="notice-box">从 PTA / 牛客 / 洛谷 / VJudge 题单导入题面、样例和限制，并创建一个本地题单。' +
       '需要登录权限的题集，请在「设置 → 站外 Cookie」保存对应站点 Cookie。' +
       '公开接口通常只返回样例，隐藏测试点无法拉取。</div>' +
       '<div class="field"><label>站点</label><select id="il_site" class="select">' +
       '<option value="pintia">拼题A PTA</option>' +
       '<option value="nowcoder">牛客 Nowcoder</option>' +
-      '<option value="luogu">洛谷 Luogu</option></select></div>' +
+      '<option value="luogu">洛谷 Luogu</option>' +
+      '<option value="vjudge">VJudge</option></select></div>' +
       '<div class="field"><label>题单 / 比赛链接</label>' +
-      '<input id="il_url" class="input" placeholder="PTA：problem-sets/xxxxxxxxxxxxxxxx/exam/overview；牛客：acm/contest/xxxxxx；洛谷：training/xxxxx 或 contest/xxxxxx"></div>' +
-      '<div class="muted small">PTA 使用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；公开接口只会返回 `#1` 中的公开样例。牛客、洛谷同样只返回公开样例。' +
+      '<input id="il_url" class="input" placeholder="PTA：problem-sets/xxxxxxxxxxxxxxxx/exam/overview；牛客：acm/contest/xxxxxx；洛谷：training/xxxxx 或 contest/xxxxxx；VJudge：contest/xxxxxx"></div>' +
+      '<div class="muted small">PTA 使用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；公开接口只会返回 `#1` 中的公开样例。牛客、洛谷、VJudge 同样只返回公开样例。' +
       '导入前会先显示题单标题、题目数量、考试时间与总分，确认后才会写入本地题库。</div>';
     App.modal({
       title: '导入外部题单',
@@ -125,7 +126,8 @@
       App.toast('题单中没有可导入的题目', 'err');
       return;
     }
-    const siteLabel = preview.site === 'nowcoder' ? '牛客' : preview.site === 'luogu' ? '洛谷' : 'PTA';
+    const siteLabel = preview.site === 'nowcoder' ? '牛客' : preview.site === 'luogu' ? '洛谷' :
+      preview.site === 'vjudge' ? 'VJudge' : 'PTA';
     const modeLabel = preview.mode === 'exam' ? '模拟考试' : '自由练习';
     const scoreLabel = preview.scoring === 'points' ? '按题目分值' : 'ACM 罚时';
     const timeLabel = preview.mode === 'exam' ? fmtRange(preview.start, preview.end) : '不限时';
@@ -142,7 +144,7 @@
           '<span style="flex:1;">' + esc(it.title || '') + '</span>' +
           '<b class="small">' + esc(it.score || 0) + ' 分</b></div>';
       }).join('') + '</div>' +
-      '<div class="muted small" style="margin-top:8px;">PTA 题单采用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；PTA、牛客、洛谷的公开接口都只返回公开样例，隐藏测试点无法通过公开接口获取。' +
+      '<div class="muted small" style="margin-top:8px;">PTA 题单采用 `#0`（全部测试用例）与 `#1`（AI 生成的 20 个样例）两组评判用例；PTA、牛客、洛谷、VJudge 的公开接口都只返回公开样例，隐藏测试点无法通过公开接口获取。' +
       '导入时会用公开样例生成测试点。导入后可在题库中继续编辑题面和测试点。重复导入同一题集会复用已有题目，不会重复增加题库记录。</div>';
     App.modal({
       title: '确认导入外部题单',
@@ -282,6 +284,7 @@
 
     let hidden = 0;
     const map = new Map();
+    const firstByProblem = new Map();
     for (const s of subs) {
       const v = vmap.get(s.user);
       // 虚拟参赛者以虚拟开始时间作为计时基准，只统计虚拟时间窗内的提交
@@ -291,21 +294,25 @@
       if (base && t < base) continue;
       if (limit && t > limit) continue;
       if (!v && freezeActive && t > freezeAt) { hidden++; continue; }
+      if (s.status === 'ac' && !firstByProblem.has(s.problemId)) firstByProblem.set(s.problemId, s.user);
 
       let u = map.get(s.user);
       if (!u) { u = { user: s.user, probs: new Map(), solved: 0, penalty: 0, score: 0, virtual: !!v }; map.set(s.user, u); }
       let pm = u.probs.get(s.problemId);
-      if (!pm) { pm = { attempts: 0, solved: false, acMin: 0, best: 0, ac: false }; u.probs.set(s.problemId, pm); }
+      if (!pm) { pm = { attempts: 0, nonAc: 0, ce: 0, solved: false, acMin: 0, best: 0, ac: false }; u.probs.set(s.problemId, pm); }
       if (list.scoring === 'points') {
         pm.best = Math.max(pm.best, Number(s.score) || 0);
         if (s.status === 'ac') pm.ac = true;
+        else { pm.nonAc++; if (s.status === 'ce') pm.ce++; }
       } else {
         if (pm.solved) continue;
         if (s.status === 'ac') {
           pm.solved = true;
           pm.acMin = Math.max(0, Math.floor((t - (base || t)) / 60000));
-        } else if (s.status !== 'ce') {
-          pm.attempts++;
+        } else {
+          pm.nonAc++;
+          if (s.status === 'ce') pm.ce++;
+          else pm.attempts++;
         }
       }
     }
@@ -325,7 +332,7 @@
       if (list.scoring === 'points') return (b.score - a.score) || (b.solved - a.solved);
       return (b.solved - a.solved) || (a.penalty - b.penalty);
     });
-    return { rows: rows, hidden: hidden, freezeActive: freezeActive, freezeAt: freezeAt, start: start, end: end };
+    return { rows: rows, firstByProblem: firstByProblem, hidden: hidden, freezeActive: freezeActive, freezeAt: freezeAt, start: start, end: end };
   }
   App.computeStandings = computeStandings;
 
@@ -353,13 +360,25 @@
       for (const id of pids) {
         const pm = u.probs.get(id);
         if (!pm) { cells += '<td class="lb-cell"></td>'; continue; }
+        const first = !!(data.firstByProblem && data.firstByProblem.get(id) === u.user);
+        const firstMark = first ? '<span class="lb-first-mark" title="本题一血">★</span>' : '';
+        const cellCls = 'lb-cell' + (first ? ' lb-first' : '');
         if (list.scoring === 'points') {
-          cells += '<td class="lb-cell">' + (pm.best != null && pm.best > 0
-            ? '<span class="' + (pm.ac ? 'lb-ac' : '') + '">' + pm.best + '</span>' : '') + '</td>';
+          const onlyCe = pm.nonAc > 0 && pm.ce === pm.nonAc;
+          let inner = '';
+          if (pm.best > 0) inner = '<span class="' + (pm.ac ? 'lb-ac' : 'lb-fail') + '">' + pm.best + '</span>';
+          else if (pm.nonAc) inner = '<span class="' + (onlyCe ? 'lb-ce' : 'lb-fail') + '">' + (onlyCe ? 'CE ' : '✗ ') + pm.nonAc + '</span>';
+          if (pm.nonAc > 0) inner += '<small class="lb-nonac">非AC ' + pm.nonAc + '</small>';
+          cells += '<td class="' + cellCls + '">' + inner + firstMark + '</td>';
         } else if (pm.solved) {
-          cells += '<td class="lb-cell"><span class="lb-ac">✓ ' + pm.acMin + '′' + (pm.attempts ? ' <small>-' + pm.attempts + '</small>' : '') + '</span></td>';
+          const nonAc = pm.nonAc ? '<small class="lb-nonac">非AC ' + pm.nonAc + '</small>' : '';
+          cells += '<td class="' + cellCls + '"><span class="lb-ac">✓ ' + pm.acMin + '′</span>' + nonAc + firstMark + '</td>';
         } else {
-          cells += '<td class="lb-cell">' + (pm.attempts ? '<span class="lb-fail">✗ ' + pm.attempts + '</span>' : '') + '</td>';
+          const onlyCe = pm.nonAc > 0 && pm.ce === pm.nonAc;
+          const content = pm.nonAc
+            ? '<span class="' + (onlyCe ? 'lb-ce' : 'lb-fail') + '">' + (onlyCe ? 'CE ' : '✗ ') + pm.nonAc + '</span>'
+            : '';
+          cells += '<td class="' + cellCls + '">' + content + firstMark + '</td>';
         }
       }
       return '<tr class="' + rankCls.trim() + '"><td>' + (i + 1) + '</td><td class="lbp">' + esc(u.user) + '</td>' +
@@ -373,7 +392,10 @@
       (list.scoring === 'points'
         ? '按测试点计分：每题取历史最高分，总分最高者胜。'
         : 'ACM：解出题数多者胜；同题数按罚时（AC 用时 + 20×首次 AC 前非 CE 失败次数）升序。') +
-      ' 仅统计考试时间内的提交。</div>';
+      ' 仅统计考试时间内的提交。' +
+      ' <span class="lb-legend lb-ac">AC</span> <span class="lb-legend lb-ce">CE</span>' +
+      ' <span class="lb-legend lb-fail">其他非 AC</span> <span class="lb-first-mark">★</span> 一血；' +
+      ' “非AC n”为该题首次 AC 前的非 AC 次数（含 CE），ACM 罚时仍只计非 CE。</div>';
     return html;
   }
 
