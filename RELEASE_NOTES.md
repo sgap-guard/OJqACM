@@ -30,6 +30,7 @@
 - **Node.js 最低版本**：调整为 20；`node:sqlite` 自动读取 Cookie 仍建议 22.5+，低于该版本可手动粘贴 Cookie，不影响服务与判题。
 - **非 root 权限修复**：`tools/isolate-setup.sh --repair` 只重做 ACL / isolate 组 / setuid 验签；普通用户服务不需要以 root 运行，安装与授权仍需一次 sudo。
 - **README 安装指南**：34 门语言逐门使用 `<details>` 给出 apt、dnf、Windows 安装方式，并包含 Node.js 安装与一键检查命令。
+- **依赖补齐**：3.1.3 的 Linux 命令补齐各语言的构建工具、开发库与运行时依赖（如 C/C++ 的 build-essential/binutils、Python 的 dev 包、JDK、Rust/Swift 链接工具、Crystal/Vala/Nim 开发库）；章节开头补充 Windows 通用依赖（7-Zip、Git、Visual Studio Build Tools + Windows SDK、MSYS2）。
 - **许可证**：README 新增语言运行时许可证表；`third-party.md` 新增 34 种语言运行时许可证、版权归属与来源。
 
 ### 验证与限制

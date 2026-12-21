@@ -196,7 +196,7 @@ Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\$FILE`"" -Wait
 
 ```bash
 sudo apt update
-sudo apt install -y nodejs npm
+sudo apt install -y nodejs npm ca-certificates
 node -v
 ```
 
@@ -236,7 +236,7 @@ export PATH=/usr/local/bin:$PATH
 先使用 Fedora 官方源安装：
 
 ```bash
-sudo dnf install -y nodejs npm
+sudo dnf install -y nodejs npm ca-certificates
 node -v
 ```
 
@@ -304,8 +304,8 @@ Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。�
 
 ```bash
 sudo apt update
-sudo apt install -y gcc g++ gdb python3 golang-go
-sudo apt install -y openjdk-27-jdk
+sudo apt install -y build-essential gcc g++ gdb python3 python3-dev python3-pip golang-go binutils libc6-dev
+sudo apt install -y ca-certificates-java openjdk-27-jdk
 ```
 
 `openjdk-27-jdk` 是否在源中取决于发行版版本。若 apt 提示找不到该包，先查源内可用的 JDK：
@@ -333,8 +333,8 @@ go version
 #### 3.1.2.2 Fedora（优先 dnf 官方源）
 
 ```bash
-sudo dnf install -y gcc gcc-c++ gdb python3 golang
-sudo dnf install -y java-27-openjdk-devel
+sudo dnf install -y gcc gcc-c++ gdb python3 python3-devel python3-pip golang binutils glibc-devel
+sudo dnf install -y ca-certificates java-27-openjdk-devel
 ```
 
 如果 dnf 找不到 `java-27-openjdk-devel`，先查看源内可用版本：
@@ -479,21 +479,23 @@ java -version
 
 > **必装语言只有 C、C++、Python**；其余语言只检测、不强制安装。未安装的语言会在提交页显示为不可用，设置页会标出“未检测到”，不会阻止服务启动。
 >
-> 下表按语言给出 Debian/Ubuntu（apt）、Fedora（dnf）与 Windows 的安装方式。Linux 优先使用发行版官方源；官方源没有对应包时，使用文末给出的官方安装器或 snap。Windows 请使用官方安装包，并把 `bin` 目录加入系统 `PATH`。安装后在设置页点“仅重新检测”，或在终端确认命令能找到。
+> 下表按语言给出 Debian/Ubuntu（apt）、Fedora（dnf）与 Windows 的安装方式。**Linux 命令已把该语言运行/编译所需的依赖一起列出**；apt / dnf 会自动解析二级依赖，但不会自动安装未写出的构建工具或开发库。Linux 优先使用发行版官方源；官方源没有对应包时，使用文末给出的官方安装器或 snap。Windows 请使用官方安装包，并把 `bin` 目录加入系统 `PATH`。
+>
+> **Windows 通用依赖**：7-Zip（解压工具）、Git for Windows（SDKMAN / opam / MSYS2 入口）、**Visual Studio Build Tools + Windows 10/11 SDK**（Rust MSVC、Swift、OCaml/opam 等原生链接所需）、MSYS2（Objective-C、AWK、Vala、部分 binutils）。Kotlin / Scala 还需要 JDK，TypeScript 需要 Node.js；这些会在对应条目中写明。安装后在设置页点“仅重新检测”，或在终端确认命令能找到。
 
 <details>
 <summary><b>C</b>（必装）</summary>
 
-- **apt（Debian/Ubuntu）**：`sudo apt update && sudo apt install -y gcc gdb`，验证 `gcc --version`。
-- **dnf（Fedora）**：`sudo dnf install -y gcc gdb`，验证 `gcc --version`。
+- **apt（Debian/Ubuntu）**：`sudo apt update && sudo apt install -y build-essential gcc gdb binutils libc6-dev make`，验证 `gcc --version`。
+- **dnf（Fedora）**：`sudo dnf install -y gcc gdb glibc-devel binutils make`，验证 `gcc --version`。
 - **Windows**：安装 SDU MinGW（含 gcc、gdb），把 `D:\mingw64\bin` 加入系统 `Path`；验证 `gcc --version`。
 </details>
 
 <details>
 <summary><b>C++</b>（必装）</summary>
 
-- **apt（Debian/Ubuntu）**：`sudo apt install -y g++ gdb`，验证 `g++ --version`。
-- **dnf（Fedora）**：`sudo dnf install -y gcc-c++ gdb`，验证 `g++ --version`。
+- **apt（Debian/Ubuntu）**：`sudo apt install -y build-essential g++ gdb binutils libc6-dev make`，验证 `g++ --version`。
+- **dnf（Fedora）**：`sudo dnf install -y gcc-c++ gdb glibc-devel libstdc++-devel binutils make`，验证 `g++ --version`。
 - **Windows**：安装 SDU MinGW（含 g++、gdb），把 `D:\mingw64\bin` 加入系统 `Path`；验证 `g++ --version`。
 </details>
 
@@ -503,13 +505,13 @@ java -version
 - **apt**
   ```bash
   sudo apt update
-  sudo apt install -y openjdk-21-jdk
+  sudo apt install -y ca-certificates-java openjdk-21-jdk
   javac -version && java -version
   ```
   需要 27 时使用发行版源内最新 JDK；本项目会在设置页分别实测 17/21/27 的 `javac --release` 能力。
 - **dnf**
   ```bash
-  sudo dnf install -y java-25-openjdk-devel
+  sudo dnf install -y ca-certificates java-25-openjdk-devel
   javac -version && java -version
   ```
 - **Windows**：安装最新 OpenJDK（如 Temurin / Oracle JDK），把 `...\bin` 加入系统 `Path`；验证 `javac -version`、`java -version`。
@@ -521,12 +523,12 @@ java -version
 - **apt**
   ```bash
   sudo apt update
-  sudo apt install -y python3 python3-pip
+  sudo apt install -y python3 python3-pip python3-dev build-essential
   python3 --version
   ```
 - **dnf**
   ```bash
-  sudo dnf install -y python3 python3-pip
+  sudo dnf install -y python3 python3-pip python3-devel gcc
   python3 --version
   ```
 - **Windows**：从 NJU 镜像安装 Python 3.15：<https://mirrors.nju.edu.cn/python/3.15.0/python-3.15.0-amd64.exe>，建议安装到 `D:\Program Files\Python315`，把该目录加入系统 `Path`。验证 `python --version`。
@@ -535,8 +537,8 @@ java -version
 <details>
 <summary><b>PyPy3</b></summary>
 
-- **apt**：`sudo apt install -y pypy3`，验证 `pypy3 --version`。
-- **dnf**：`sudo dnf install -y pypy3`，验证 `pypy3 --version`。
+- **apt**：`sudo apt install -y pypy3 pypy3-dev libffi-dev`，验证 `pypy3 --version`。
+- **dnf**：`sudo dnf install -y pypy3 pypy3-devel libffi-devel`，验证 `pypy3 --version`。
 - **Windows**：从 <https://www.pypy.org/download.html> 下载 64 位 PyPy3，解压后把目录加入 `Path`，验证 `pypy3 --version`。
 </details>
 
@@ -546,10 +548,10 @@ java -version
 - **apt / dnf**（使用 Microsoft 官方源，固定 10.0 LTS）
   ```bash
   # Debian/Ubuntu 先按 Microsoft 文档添加 packages.microsoft.com 源，然后：
-  sudo apt install -y dotnet-sdk-10.0
+  sudo apt install -y ca-certificates curl gnupg apt-transport-https dotnet-sdk-10.0
   dotnet --list-sdks
   # Fedora：
-  sudo dnf install -y dotnet-sdk-10.0
+  sudo dnf install -y ca-certificates curl dotnet-sdk-10.0
   dotnet --list-sdks
   ```
 - **Windows**：安装 .NET 10.0 SDK（LTS）：<https://dotnet.microsoft.com/download/dotnet/10.0>，验证 `dotnet --list-sdks` 输出 10.x。项目只把 10.x SDK 视为可用。
@@ -558,16 +560,16 @@ java -version
 <details>
 <summary><b>Kotlin</b></summary>
 
-- **apt**：优先 `sudo apt install -y kotlin`；源内没有时用 SDKMAN：`curl -s https://get.sdkman.io | bash && sdk install kotlin`。
-- **dnf**：Fedora 无官方 kotlin 包时用 snap：`sudo dnf install -y snapd && sudo snap install kotlin --classic`。
+- **apt**：优先 `sudo apt install -y default-jdk unzip curl kotlin`；源内没有时用 SDKMAN：`curl -s https://get.sdkman.io | bash && sdk install kotlin`。
+- **dnf**：Fedora 无官方 kotlin 包时用 snap：`sudo dnf install -y java-25-openjdk-devel unzip curl snapd && sudo snap install kotlin --classic`。
 - **Windows**：用 SDKMAN（Git Bash）`sdk install kotlin`，或从 <https://kotlinlang.org/docs/command-line.html> 下载编译器。验证 `kotlinc -version`。
 </details>
 
 <details>
 <summary><b>Scala</b></summary>
 
-- **apt**：`sudo apt install -y scala`（源内没有时用 coursier：<https://get-coursier.io>）。
-- **dnf**：`sudo dnf install -y scala`；没有包时用 coursier 或 SDKMAN。
+- **apt**：`sudo apt install -y default-jdk curl scala`（源内没有时用 coursier：<https://get-coursier.io>）。
+- **dnf**：`sudo dnf install -y java-25-openjdk-devel curl scala`；没有包时用 coursier 或 SDKMAN。
 - **Windows**：SDKMAN `sdk install scala`，或 coursier。验证 `scalac -version` 与 `scala -version`。
 </details>
 
@@ -582,48 +584,48 @@ java -version
 <details>
 <summary><b>Rust</b></summary>
 
-- **apt**：`sudo apt install -y rustc cargo`，验证 `rustc --version`。
-- **dnf**：`sudo dnf install -y rust cargo`，验证 `rustc --version`。
+- **apt**：`sudo apt install -y rustc cargo build-essential`，验证 `rustc --version`。
+- **dnf**：`sudo dnf install -y rust cargo gcc`，验证 `rustc --version`。
 - **Windows**：安装 rustup <https://rustup.rs>，验证 `rustc --version`。
 </details>
 
 <details>
 <summary><b>Swift</b></summary>
 
-- **apt**：Ubuntu 26.04 使用 `sudo apt install -y swiftlang`；源内没有时使用 swift.org 官方 Linux tarball。
-- **dnf**：`sudo dnf install -y swift-lang`。
+- **apt**：Ubuntu 26.04 使用 `sudo apt install -y clang libicu-dev swiftlang`；源内没有时使用 swift.org 官方 Linux tarball。
+- **dnf**：`sudo dnf install -y clang libicu-devel swift-lang`。
 - **Windows**：从 <https://www.swift.org/install/windows/> 安装 Swift for Windows。验证 `swiftc --version`。
 </details>
 
 <details>
 <summary><b>Objective-C</b></summary>
 
-- **apt**：`sudo apt install -y gobjc`，验证 `gcc -x objective-c --version`。
-- **dnf**：`sudo dnf install -y gcc-objc`。
+- **apt**：`sudo apt install -y gcc gobjc binutils libc6-dev`，验证 `gcc -x objective-c --version`。
+- **dnf**：`sudo dnf install -y gcc gcc-objc binutils glibc-devel`。
 - **Windows**：MinGW-w64 的 Objective-C 支持不完整，建议在 WSL 内按 apt 安装；原生 Windows 只做检测。
 </details>
 
 <details>
 <summary><b>D</b></summary>
 
-- **apt**：`sudo apt install -y ldc`（或 `gdc`），验证 `ldc2 --version`。
-- **dnf**：`sudo dnf install -y ldc`。
+- **apt**：`sudo apt install -y ldc gcc binutils`（或 `gdc`），验证 `ldc2 --version`。
+- **dnf**：`sudo dnf install -y ldc gcc binutils`。
 - **Windows**：从 <https://dlang.org/download.html> 安装 DMD/LDC，验证 `dmd --version`。
 </details>
 
 <details>
 <summary><b>Pascal</b></summary>
 
-- **apt**：`sudo apt install -y fp-compiler`，验证 `fpc -iV`。
-- **dnf**：`sudo dnf install -y fpc`。
+- **apt**：`sudo apt install -y fp-compiler binutils`，验证 `fpc -iV`。
+- **dnf**：`sudo dnf install -y fpc binutils`。
 - **Windows**：从 <https://www.freepascal.org/download.html> 安装 Free Pascal，验证 `fpc -iV`。
 </details>
 
 <details>
 <summary><b>Ruby</b></summary>
 
-- **apt**：`sudo apt install -y ruby`，验证 `ruby --version`。
-- **dnf**：`sudo dnf install -y ruby`。
+- **apt**：`sudo apt install -y ruby ruby-dev build-essential`，验证 `ruby --version`。
+- **dnf**：`sudo dnf install -y ruby ruby-devel gcc`。
 - **Windows**：使用 RubyInstaller <https://rubyinstaller.org>，验证 `ruby --version`。
 </details>
 
@@ -638,8 +640,8 @@ java -version
 <details>
 <summary><b>JavaScript / Node.js</b></summary>
 
-- **apt**：`sudo apt install -y nodejs npm`，验证 `node --version`。
-- **dnf**：`sudo dnf install -y nodejs npm`。
+- **apt**：`sudo apt install -y nodejs npm ca-certificates`，验证 `node --version`。
+- **dnf**：`sudo dnf install -y nodejs npm ca-certificates`。
 - **Windows**：安装 Node.js LTS <https://nodejs.org>，验证 `node --version`。项目要求 Node 20 及以上；自动读取 Cookie 建议 Node 22.5+，推荐 26 LTS。
 </details>
 
@@ -669,8 +671,8 @@ java -version
 <details>
 <summary><b>Haskell（GHC）</b></summary>
 
-- **apt**：`sudo apt install -y ghc`，验证 `ghc --version`。
-- **dnf**：`sudo dnf install -y ghc`。
+- **apt**：`sudo apt install -y ghc build-essential`，验证 `ghc --version`。
+- **dnf**：`sudo dnf install -y ghc gcc`。
 - **Windows**：使用 GHCup <https://www.haskell.org/ghcup/>，验证 `ghc --version`。
 </details>
 
@@ -685,8 +687,8 @@ java -version
 <details>
 <summary><b>Lua</b></summary>
 
-- **apt**：`sudo apt install -y lua5.4`，验证 `lua5.4 -v`。
-- **dnf**：`sudo dnf install -y lua`。
+- **apt**：`sudo apt install -y lua5.4 liblua5.4-dev`，验证 `lua5.4 -v`。
+- **dnf**：`sudo dnf install -y lua lua-devel`。
 - **Windows**：从 <https://www.lua.org/download.html> 下载或使用 LuaBinaries，验证 `lua -v`。
 </details>
 
@@ -717,16 +719,16 @@ java -version
 <details>
 <summary><b>R</b></summary>
 
-- **apt**：`sudo apt install -y r-base`，验证 `Rscript --version`。
-- **dnf**：`sudo dnf install -y R`。
+- **apt**：`sudo apt install -y r-base r-base-dev`，验证 `Rscript --version`。
+- **dnf**：`sudo dnf install -y R R-devel`。
 - **Windows**：从 <https://cran.r-project.org/bin/windows/base/> 安装，验证 `Rscript --version`。
 </details>
 
 <details>
 <summary><b>Ada（GNAT）</b></summary>
 
-- **apt**：`sudo apt install -y gnat`，验证 `gnatmake --version`。
-- **dnf**：`sudo dnf install -y gcc-gnat`。
+- **apt**：`sudo apt install -y gnat gcc binutils`，验证 `gnatmake --version`。
+- **dnf**：`sudo dnf install -y gcc-gnat gcc binutils`。
 - **Windows**：使用 GNAT Community / Alire <https://alire.ada.dev>，验证 `gnatmake --version`。
 </details>
 
@@ -734,14 +736,14 @@ java -version
 <summary><b>Nim</b></summary>
 
 - **apt**：`sudo apt install -y nim`，验证 `nim --version`。
-- **dnf**：Fedora 源无 nim 包时使用 choosenim：`curl https://nim-lang.org/choosenim/init.sh -sSf | sh`。
+- **dnf**：Fedora 源无 nim 包时先安装 `gcc`，再使用 choosenim：`sudo dnf install -y gcc curl && curl https://nim-lang.org/choosenim/init.sh -sSf | sh`。
 - **Windows**：从 <https://nim-lang.org/install.html> 安装，验证 `nim --version`。
 </details>
 
 <details>
 <summary><b>Prolog（SWI-Prolog）</b></summary>
 
-- **apt**：`sudo apt install -y swi-prolog`，验证 `swipl --version`。
+- **apt**：`sudo apt install -y swi-prolog-nox`，验证 `swipl --version`。
 - **dnf**：`sudo dnf install -y swi-prolog`。
 - **Windows**：从 <https://www.swi-prolog.org/download/stable> 安装，验证 `swipl --version`。
 </details>
@@ -749,32 +751,32 @@ java -version
 <details>
 <summary><b>Mono</b></summary>
 
-- **apt**：`sudo apt install -y mono-devel`，验证 `mcs --version` 与 `mono --version`。
-- **dnf**：`sudo dnf install -y mono-devel`。
+- **apt**：`sudo apt install -y mono-devel mono-runtime`，验证 `mcs --version` 与 `mono --version`。
+- **dnf**：`sudo dnf install -y mono-devel mono-runtime`。
 - **Windows**：从 <https://www.mono-project.com/download/stable/> 安装，验证 `mcs --version`、`mono --version`。
 </details>
 
 <details>
 <summary><b>Crystal</b></summary>
 
-- **apt**：按 Crystal 官方仓库安装：<https://crystal-lang.org/install/>，验证 `crystal --version`。
-- **dnf**：Fedora 无官方包时用 snap：`sudo dnf install -y snapd && sudo snap install crystal --classic`。
+- **apt**：先按 Crystal 官方仓库添加源，再执行 `sudo apt install -y build-essential git curl gcc libgc-dev libevent-dev libssl-dev libxml2-dev libyaml-dev libgmp-dev zlib1g-dev libpcre2-dev crystal`，验证 `crystal --version`。
+- **dnf**：Fedora 无官方包时用 snap：`sudo dnf install -y gcc libgc-devel libevent-devel openssl-devel libxml2-devel libyaml-devel gmp-devel zlib-devel pcre2-devel snapd && sudo snap install crystal --classic`。
 - **Windows**：Crystal 官方不支持原生 Windows，建议 WSL；原生只检测。
 </details>
 
 <details>
 <summary><b>Vala</b></summary>
 
-- **apt**：`sudo apt install -y valac`，验证 `valac --version`。
-- **dnf**：`sudo dnf install -y vala`。
+- **apt**：`sudo apt install -y valac libglib2.0-dev gcc`，验证 `valac --version`。
+- **dnf**：`sudo dnf install -y vala glib2-devel gcc`。
 - **Windows**：使用 MSYS2 的 mingw-w64-vala，验证 `valac --version`。
 </details>
 
 <details>
 <summary><b>汇编（NASM）</b></summary>
 
-- **apt**：`sudo apt install -y nasm binutils`，验证 `nasm -v` 与 `ld --version`。
-- **dnf**：`sudo dnf install -y nasm binutils`。
+- **apt**：`sudo apt install -y nasm binutils gcc libc6-dev`，验证 `nasm -v` 与 `ld --version`。
+- **dnf**：`sudo dnf install -y nasm binutils gcc glibc-devel`。
 - **Windows**：安装 NASM <https://www.nasm.us/> 与 MinGW binutils，验证 `nasm -v`。
 </details>
 
