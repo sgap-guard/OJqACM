@@ -1,12 +1,12 @@
 # OJqACM · 本地 Online Judge
 
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
-支持 C / C++ / Python / Java / Go，在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
+支持 34 种编程语言（C/C++/Python 为必装，其余只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
 - 在线版：`start-local.bat`（Windows）/ `./start-local.sh`（Linux / macOS / Git Bash），或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
 - 不需要 `npm install`，只需要 Node.js 和本机编译器
-- 许可证：**GPL-3.0-or-later**，全文见 [`LICENSE`](LICENSE)；第三方组件与版权归属见 [`third-party.md`](third-party.md)
+- 许可证：**GPL-3.0-or-later**，全文见 [`LICENSE`](LICENSE)；第三方组件与版权归属见 [`third-party.md`](third-party.md)，各依赖许可证原文见 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)
 
 > **服务管理速查**：双击 `start-local.bat` 启动（Linux / macOS / Git Bash 用 `./start-local.sh`），双击 `stop.bat`（或 `./stop.sh`）**一次性结束全部服务**。服务默认只监听 `127.0.0.1`；局域网需自行修改监听并承担全部风险，禁止部署到公网。详见第 3 节与 `SECURITY.md`。
 
@@ -51,8 +51,8 @@
 
 ## 1. 功能一览
 
-- **题库**：紧凑表格展示 题目 / C / C++ / Python / Java / Go / 运行时间 / 内存 / 最后一次提交时间 / 提交代码；按来源、标签/知识点、完成状态、关键词筛选。
-- **判题语言**：C、C++、Python、Java、Go；每种语言独立记录 AC 状态与提交记录。C / C++ 提交旁边提供 O2 优化开关（默认开启，可关闭）。
+- **题库 / 题单 / 考试**：紧凑表格展示 编号 / 题目 / 首页所选语言状态（最多 8 个）/ 运行时间 / 内存 / 最后一次提交时间 / 提交代码；编号、题目、提交列固定，语言列可左右滑动。首页、题单详情和模拟考试共用设置页选择的语言列（最多 8 个），最后提交时间列始终保留。
+- **判题语言**：C、C++、Python、Java、PyPy3、C#、Kotlin、Scala、Go、Rust、Swift、Objective-C、D、Pascal、Ruby、PHP、JavaScript、TypeScript、Racket、Common Lisp、Haskell、OCaml、Lua、Perl、AWK、Octave、R、Ada、Nim、Prolog、Mono、Crystal、Vala、汇编，共 34 种；每种独立记录 AC 状态。C/C++/Python 为必装，其余只检测不强制；新增语言走本机进程（isolate 仅覆盖原有 5 门）。C / C++ 提交旁边提供 O2 优化开关。
 - **提交状态**：AC、WA、PE、CE、RE、TLE、MLE、OLE、SE，共 9 种。
 - **宽松比对**（默认）：忽略 CRLF 差异、每行末尾空格、文件末尾多余空行；若内容等价但排版不同则判 PE；否则 WA 并展示首个不同行的对比。题目可开启“严格比对”。
 - **自测**：运行全部样例，或输入自定义数据运行，不产生提交记录。提交结果为 TLE / MLE / OLE 时会弹窗提示超时、内存或输出超限，并附判题器信息。
@@ -71,7 +71,8 @@
 - **AI 编题与 AI 测试点（实验性 / 可选）**：添加题目页可按方向与 0–5 星难度调用豆包、千问、元宝、DeepSeek、千帆或 Kimi 生成题面、样例和 20 个测试点，并先运行参考程序验证；题目页与编辑页也可手动点击「AI 生成测试」，为当前题目生成 20 个测试点并验证。**这是可选操作，不点击不会影响题目保存**；生成时会显示进度，失败会显示错误，不会静默无响应，也不会填入未验证数据。设置页按用户独立配置模型、BaseURL、Key 与温度，Key 用 AES-GCM 加密保存，主密钥来自 `OJ_AI_MASTER_KEY` 或 `data/ai-master.key`。管理员可在设置页给普通用户授权。
 - **题单 / 考试**：自由练习或模拟考试；内置「基本算法与拔高算法（40 题）」题单，覆盖排序、前缀和、二分、动态规划、图论、莫队、BFS/DFS、记忆化搜索、最小生成树、红黑树、面向对象与数位 DP 等；每题 20 个测试点、每个 5 分；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON；可在题单页从 PTA / 牛客 / 洛谷 / VJudge 导入整份题单/考试。
 - **题库批量管理**：题库表格支持勾选题目，批量删除、加入现有题单，或创建新题单并加入；题单内题目顺序按选择顺序追加。
-- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（代码框裁取壁纸局部）、可折叠代码大纲（struct/class 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、五种语言补全（关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；含 Python 常用方法与 C++ 万能头等）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
+- **题库 / 题单 / 考试语言列**：设置 →「题库 / 题单 / 考试语言列（最多 8 个）」勾选并保存；设置同时作用于首页题库、题单详情和模拟考试表格的语言列，题目详情、提交页和设置页仍支持全部 34 门语言。
+- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（代码框裁取壁纸局部）、可折叠代码大纲（struct/class 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、主要语言补全（C/C++/Python/Java/Go 的关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；其余语言使用通用高亮回退）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
 - **站外拉题（实验性）**：尝试从 洛谷 / 牛客 / 计蒜客 / VJudge / 拼题A PTA 拉取题目与样例，支持手动 Cookie / Token 和自动读取浏览器 Cookie。**该功能经常失效**，界面上已明确标注“实验性”。
@@ -93,6 +94,7 @@ D:\OJqACM
 ├─ stop.ps1                # 停止逻辑的 PowerShell 实现（由上面两个调用）
 ├─ build-offline.js        # 生成 dist/OJqACM-offline.html
 ├─ LICENSE                 # GNU GPL v3 全文（本项目许可证，未改写条款）
+├─ THIRD_PARTY_NOTICE      # 第三方依赖许可证原文
 ├─ third-party.md          # 第三方组件与版权清单（运行时依赖 / 未使用的库 / 版权归属）
 ├─ tools/
 │  └─ isolate-setup.sh     # Debian / Ubuntu 一次性安装 isolate 沙箱（需 root，见 12.3）
@@ -108,6 +110,7 @@ D:\OJqACM
 │  └─ views-misc.js        # 统计、设置
 ├─ lib/
 │  ├─ env.js               # 编译器/标准探测
+│  ├─ languages.js         # 34 门语言元数据（名称、扩展名、必装、路径键、时间倍率）
 │  ├─ judge.js             # 编译运行调度、后端分流（isolate / 本机）、结果比对、特殊评判汇总
 │  ├─ isolate.js           # isolate 沙箱执行层（仅 Linux：探测、box 池、沙箱内编译运行、meta 解析）
 │  ├─ spj.js               # 特殊评判（浮点误差比较 / 自定义校验器）
@@ -472,6 +475,317 @@ java -version
 版本或路径不符合时，不必修改项目代码：启动服务后进入「设置 → 编译器路径」，填写 gcc / g++ / python / javac / java 的绝对路径并保存，或点“仅重新检测”。GDB 不在判题路径中，项目设置页也没有 gdb 覆盖项。
 
 
+### 3.1.3 34 种语言安装方式（apt / dnf / Windows）
+
+> **必装语言只有 C、C++、Python**；其余语言只检测、不强制安装。未安装的语言会在提交页显示为不可用，设置页会标出“未检测到”，不会阻止服务启动。
+>
+> 下表按语言给出 Debian/Ubuntu（apt）、Fedora（dnf）与 Windows 的安装方式。Linux 优先使用发行版官方源；官方源没有对应包时，使用文末给出的官方安装器或 snap。Windows 请使用官方安装包，并把 `bin` 目录加入系统 `PATH`。安装后在设置页点“仅重新检测”，或在终端确认命令能找到。
+
+<details>
+<summary><b>C</b>（必装）</summary>
+
+- **apt（Debian/Ubuntu）**：`sudo apt update && sudo apt install -y gcc gdb`，验证 `gcc --version`。
+- **dnf（Fedora）**：`sudo dnf install -y gcc gdb`，验证 `gcc --version`。
+- **Windows**：安装 SDU MinGW（含 gcc、gdb），把 `D:\mingw64\bin` 加入系统 `Path`；验证 `gcc --version`。
+</details>
+
+<details>
+<summary><b>C++</b>（必装）</summary>
+
+- **apt（Debian/Ubuntu）**：`sudo apt install -y g++ gdb`，验证 `g++ --version`。
+- **dnf（Fedora）**：`sudo dnf install -y gcc-c++ gdb`，验证 `g++ --version`。
+- **Windows**：安装 SDU MinGW（含 g++、gdb），把 `D:\mingw64\bin` 加入系统 `Path`；验证 `g++ --version`。
+</details>
+
+<details>
+<summary><b>Java 17 / 21 / 27</b></summary>
+
+- **apt**
+  ```bash
+  sudo apt update
+  sudo apt install -y openjdk-21-jdk
+  javac -version && java -version
+  ```
+  需要 27 时使用发行版源内最新 JDK；本项目会在设置页分别实测 17/21/27 的 `javac --release` 能力。
+- **dnf**
+  ```bash
+  sudo dnf install -y java-25-openjdk-devel
+  javac -version && java -version
+  ```
+- **Windows**：安装最新 OpenJDK（如 Temurin / Oracle JDK），把 `...\bin` 加入系统 `Path`；验证 `javac -version`、`java -version`。
+</details>
+
+<details>
+<summary><b>Python 3</b>（必装）</summary>
+
+- **apt**
+  ```bash
+  sudo apt update
+  sudo apt install -y python3 python3-pip
+  python3 --version
+  ```
+- **dnf**
+  ```bash
+  sudo dnf install -y python3 python3-pip
+  python3 --version
+  ```
+- **Windows**：从 NJU 镜像安装 Python 3.15：<https://mirrors.nju.edu.cn/python/3.15.0/python-3.15.0-amd64.exe>，建议安装到 `D:\Program Files\Python315`，把该目录加入系统 `Path`。验证 `python --version`。
+</details>
+
+<details>
+<summary><b>PyPy3</b></summary>
+
+- **apt**：`sudo apt install -y pypy3`，验证 `pypy3 --version`。
+- **dnf**：`sudo dnf install -y pypy3`，验证 `pypy3 --version`。
+- **Windows**：从 <https://www.pypy.org/download.html> 下载 64 位 PyPy3，解压后把目录加入 `Path`，验证 `pypy3 --version`。
+</details>
+
+<details>
+<summary><b>C# / .NET 10.0 LTS</b></summary>
+
+- **apt / dnf**（使用 Microsoft 官方源，固定 10.0 LTS）
+  ```bash
+  # Debian/Ubuntu 先按 Microsoft 文档添加 packages.microsoft.com 源，然后：
+  sudo apt install -y dotnet-sdk-10.0
+  dotnet --list-sdks
+  # Fedora：
+  sudo dnf install -y dotnet-sdk-10.0
+  dotnet --list-sdks
+  ```
+- **Windows**：安装 .NET 10.0 SDK（LTS）：<https://dotnet.microsoft.com/download/dotnet/10.0>，验证 `dotnet --list-sdks` 输出 10.x。项目只把 10.x SDK 视为可用。
+</details>
+
+<details>
+<summary><b>Kotlin</b></summary>
+
+- **apt**：优先 `sudo apt install -y kotlin`；源内没有时用 SDKMAN：`curl -s https://get.sdkman.io | bash && sdk install kotlin`。
+- **dnf**：Fedora 无官方 kotlin 包时用 snap：`sudo dnf install -y snapd && sudo snap install kotlin --classic`。
+- **Windows**：用 SDKMAN（Git Bash）`sdk install kotlin`，或从 <https://kotlinlang.org/docs/command-line.html> 下载编译器。验证 `kotlinc -version`。
+</details>
+
+<details>
+<summary><b>Scala</b></summary>
+
+- **apt**：`sudo apt install -y scala`（源内没有时用 coursier：<https://get-coursier.io>）。
+- **dnf**：`sudo dnf install -y scala`；没有包时用 coursier 或 SDKMAN。
+- **Windows**：SDKMAN `sdk install scala`，或 coursier。验证 `scalac -version` 与 `scala -version`。
+</details>
+
+<details>
+<summary><b>Go</b></summary>
+
+- **apt**：`sudo apt install -y golang-go`，验证 `go version`。
+- **dnf**：`sudo dnf install -y golang`，验证 `go version`。
+- **Windows**：安装官方 MSI <https://go.dev/dl/>，默认 `C:\Program Files\Go\bin` 加入 `Path`，验证 `go version`。
+</details>
+
+<details>
+<summary><b>Rust</b></summary>
+
+- **apt**：`sudo apt install -y rustc cargo`，验证 `rustc --version`。
+- **dnf**：`sudo dnf install -y rust cargo`，验证 `rustc --version`。
+- **Windows**：安装 rustup <https://rustup.rs>，验证 `rustc --version`。
+</details>
+
+<details>
+<summary><b>Swift</b></summary>
+
+- **apt**：Ubuntu 26.04 使用 `sudo apt install -y swiftlang`；源内没有时使用 swift.org 官方 Linux tarball。
+- **dnf**：`sudo dnf install -y swift-lang`。
+- **Windows**：从 <https://www.swift.org/install/windows/> 安装 Swift for Windows。验证 `swiftc --version`。
+</details>
+
+<details>
+<summary><b>Objective-C</b></summary>
+
+- **apt**：`sudo apt install -y gobjc`，验证 `gcc -x objective-c --version`。
+- **dnf**：`sudo dnf install -y gcc-objc`。
+- **Windows**：MinGW-w64 的 Objective-C 支持不完整，建议在 WSL 内按 apt 安装；原生 Windows 只做检测。
+</details>
+
+<details>
+<summary><b>D</b></summary>
+
+- **apt**：`sudo apt install -y ldc`（或 `gdc`），验证 `ldc2 --version`。
+- **dnf**：`sudo dnf install -y ldc`。
+- **Windows**：从 <https://dlang.org/download.html> 安装 DMD/LDC，验证 `dmd --version`。
+</details>
+
+<details>
+<summary><b>Pascal</b></summary>
+
+- **apt**：`sudo apt install -y fp-compiler`，验证 `fpc -iV`。
+- **dnf**：`sudo dnf install -y fpc`。
+- **Windows**：从 <https://www.freepascal.org/download.html> 安装 Free Pascal，验证 `fpc -iV`。
+</details>
+
+<details>
+<summary><b>Ruby</b></summary>
+
+- **apt**：`sudo apt install -y ruby`，验证 `ruby --version`。
+- **dnf**：`sudo dnf install -y ruby`。
+- **Windows**：使用 RubyInstaller <https://rubyinstaller.org>，验证 `ruby --version`。
+</details>
+
+<details>
+<summary><b>PHP</b></summary>
+
+- **apt**：`sudo apt install -y php-cli`，验证 `php --version`。
+- **dnf**：`sudo dnf install -y php-cli`。
+- **Windows**：从 <https://windows.php.net/download/> 下载 PHP CLI，把目录加入 `Path`，验证 `php --version`。
+</details>
+
+<details>
+<summary><b>JavaScript / Node.js</b></summary>
+
+- **apt**：`sudo apt install -y nodejs npm`，验证 `node --version`。
+- **dnf**：`sudo dnf install -y nodejs npm`。
+- **Windows**：安装 Node.js LTS <https://nodejs.org>，验证 `node --version`。项目要求 Node 22 及以上，推荐 26 LTS。
+</details>
+
+<details>
+<summary><b>TypeScript</b></summary>
+
+- **apt / dnf**：先安装 Node.js，再执行 `sudo npm install -g typescript`，验证 `tsc --version`。
+- **Windows**：安装 Node.js 后执行 `npm install -g typescript`，验证 `tsc --version`。
+</details>
+
+<details>
+<summary><b>Racket</b></summary>
+
+- **apt**：`sudo apt install -y racket`，验证 `racket --version`。
+- **dnf**：`sudo dnf install -y racket`。
+- **Windows**：从 <https://racket-lang.org/download/> 安装，验证 `racket --version`。
+</details>
+
+<details>
+<summary><b>Common Lisp（SBCL）</b></summary>
+
+- **apt**：`sudo apt install -y sbcl`，验证 `sbcl --version`。
+- **dnf**：`sudo dnf install -y sbcl`。
+- **Windows**：从 <https://www.sbcl.org/platform-table.html> 下载 Windows 版，验证 `sbcl --version`。
+</details>
+
+<details>
+<summary><b>Haskell（GHC）</b></summary>
+
+- **apt**：`sudo apt install -y ghc`，验证 `ghc --version`。
+- **dnf**：`sudo dnf install -y ghc`。
+- **Windows**：使用 GHCup <https://www.haskell.org/ghcup/>，验证 `ghc --version`。
+</details>
+
+<details>
+<summary><b>OCaml</b></summary>
+
+- **apt**：`sudo apt install -y ocaml`，验证 `ocamlc -version`。
+- **dnf**：`sudo dnf install -y ocaml`。
+- **Windows**：使用 opam <https://opam.ocaml.org>，验证 `ocamlc -version`。
+</details>
+
+<details>
+<summary><b>Lua</b></summary>
+
+- **apt**：`sudo apt install -y lua5.4`，验证 `lua5.4 -v`。
+- **dnf**：`sudo dnf install -y lua`。
+- **Windows**：从 <https://www.lua.org/download.html> 下载或使用 LuaBinaries，验证 `lua -v`。
+</details>
+
+<details>
+<summary><b>Perl</b></summary>
+
+- **apt**：`sudo apt install -y perl`，验证 `perl -v`。
+- **dnf**：`sudo dnf install -y perl`。
+- **Windows**：使用 Strawberry Perl <https://strawberryperl.com>，验证 `perl -v`。
+</details>
+
+<details>
+<summary><b>AWK（gawk）</b></summary>
+
+- **apt**：`sudo apt install -y gawk`，验证 `awk --version`。
+- **dnf**：`sudo dnf install -y gawk`。
+- **Windows**：使用 Gawk for Windows <https://www.gnu.org/software/gawk/> 或 MSYS2 的 gawk，验证 `awk --version`。
+</details>
+
+<details>
+<summary><b>Octave</b></summary>
+
+- **apt**：`sudo apt install -y octave`，验证 `octave --version`。
+- **dnf**：`sudo dnf install -y octave`。
+- **Windows**：从 <https://octave.org/download> 安装，验证 `octave --version`。
+</details>
+
+<details>
+<summary><b>R</b></summary>
+
+- **apt**：`sudo apt install -y r-base`，验证 `Rscript --version`。
+- **dnf**：`sudo dnf install -y R`。
+- **Windows**：从 <https://cran.r-project.org/bin/windows/base/> 安装，验证 `Rscript --version`。
+</details>
+
+<details>
+<summary><b>Ada（GNAT）</b></summary>
+
+- **apt**：`sudo apt install -y gnat`，验证 `gnatmake --version`。
+- **dnf**：`sudo dnf install -y gcc-gnat`。
+- **Windows**：使用 GNAT Community / Alire <https://alire.ada.dev>，验证 `gnatmake --version`。
+</details>
+
+<details>
+<summary><b>Nim</b></summary>
+
+- **apt**：`sudo apt install -y nim`，验证 `nim --version`。
+- **dnf**：Fedora 源无 nim 包时使用 choosenim：`curl https://nim-lang.org/choosenim/init.sh -sSf | sh`。
+- **Windows**：从 <https://nim-lang.org/install.html> 安装，验证 `nim --version`。
+</details>
+
+<details>
+<summary><b>Prolog（SWI-Prolog）</b></summary>
+
+- **apt**：`sudo apt install -y swi-prolog`，验证 `swipl --version`。
+- **dnf**：`sudo dnf install -y swi-prolog`。
+- **Windows**：从 <https://www.swi-prolog.org/download/stable> 安装，验证 `swipl --version`。
+</details>
+
+<details>
+<summary><b>Mono</b></summary>
+
+- **apt**：`sudo apt install -y mono-devel`，验证 `mcs --version` 与 `mono --version`。
+- **dnf**：`sudo dnf install -y mono-devel`。
+- **Windows**：从 <https://www.mono-project.com/download/stable/> 安装，验证 `mcs --version`、`mono --version`。
+</details>
+
+<details>
+<summary><b>Crystal</b></summary>
+
+- **apt**：按 Crystal 官方仓库安装：<https://crystal-lang.org/install/>，验证 `crystal --version`。
+- **dnf**：Fedora 无官方包时用 snap：`sudo dnf install -y snapd && sudo snap install crystal --classic`。
+- **Windows**：Crystal 官方不支持原生 Windows，建议 WSL；原生只检测。
+</details>
+
+<details>
+<summary><b>Vala</b></summary>
+
+- **apt**：`sudo apt install -y valac`，验证 `valac --version`。
+- **dnf**：`sudo dnf install -y vala`。
+- **Windows**：使用 MSYS2 的 mingw-w64-vala，验证 `valac --version`。
+</details>
+
+<details>
+<summary><b>汇编（NASM）</b></summary>
+
+- **apt**：`sudo apt install -y nasm binutils`，验证 `nasm -v` 与 `ld --version`。
+- **dnf**：`sudo dnf install -y nasm binutils`。
+- **Windows**：安装 NASM <https://www.nasm.us/> 与 MinGW binutils，验证 `nasm -v`。
+</details>
+
+> 一键检查（在项目目录执行）：
+>
+> ```bash
+> for c in gcc g++ python3 javac java pypy3 dotnet kotlinc scalac go rustc swiftc gcc dmd fpc ruby php node tsc racket sbcl ghc ocamlc lua perl awk octave Rscript gnatmake nim swipl mcs crystal valac nasm; do
+>   command -v "$c" >/dev/null 2>&1 && echo "OK   $c" || echo "MISS $c"
+> done
+> ```
+
 ### 3.2 启动服务
 
 本项目默认只提供本机运行方式：服务默认监听 `127.0.0.1`，局域网设备与公网默认无法访问。Windows 双击 `start-local.bat`，Linux / macOS / Git Bash 运行 `./start-local.sh`。脚本会自动切换到自身所在目录、检查 Node.js，并用**绝对路径**启动 `server.js`（这样停止脚本能准确识别本项目的服务）。如自行修改监听地址用于局域网，网络隔离、访问控制、防火墙、备份和审计均由部署者负责，维护者不保证安全性或可行性；禁止公网部署。
@@ -564,13 +878,15 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 | --- | --- | --- |
 | C | `gnu23` / `gnu17` / `gnu11` | 使用 gcc 实际测试可用性后展示 |
 | C++ | `gnu++26` / `gnu++23` / `gnu++20` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 从高到低实际测试，自动使用本机最高可用标准 |
-| Python | 当前解释器版本，如 `3.15` | 直接调用检测到的 `python.exe` |
+| Python / PyPy3 | 当前解释器版本 | PyPy3 使用 `pypy3 Main.py` |
 | Java | `Java 17` / `Java 21` / `Java 27` | 通过 `javac --release 17/21/27` 编译 |
+| C# | `.NET 10.0 LTS` | 只检测 10.x SDK，使用 `dotnet build` |
 | Go | 本机安装版本，如 `1.26.8` | 使用 `go build` 编译，提交文件固定为 `Main.go` |
+| 其余 28 门 | 本机检测到的最新版本 | 按语言使用 `gcc/g++/javac/kotlinc/scalac/go/rustc/...` 或解释器执行；详见 3.1.3 |
 
 - C++ 启动时按 `gnu++26` → `gnu++23` → `gnu++20` → `gnu++17` → `gnu++14` → `gnu++11` 实际测试；最高标准不可用时，页面默认值和提交/自测都会自动降级到下一档可用标准。
-- 时间限制：C / C++ 为 1×，Python 为 3×，Java 为 2×，Go 为 2×（题目设置的时间限制会自动换算）。
-- 内存限制：Python 额外放宽 96 MB；Java 使用 `-Xmx` 限制堆内存。
+- 时间限制：编译型语言（C/C++/Go/Rust/Swift/ObjC/D/Pascal/Haskell/OCaml/Ada/Nim/Crystal/Vala/汇编）为 1×；JVM/.NET/Mono 与 Racket/Common Lisp/Prolog 等为 2×；Python/PyPy3/Ruby/PHP/JavaScript/TypeScript/Lua/Perl/AWK/Octave/R 为 3×。
+- 内存限制：Python/PyPy3 额外放宽 96 MB；Java/Kotlin/Scala 使用 `-Xmx`，C#/Mono 由运行时自身管理；其余语言使用进程级 rss 兜底。
 - O2 优化：C / C++ 提交与自测默认带 `-O2`，可在提交按钮旁关闭；关闭后按无优化编译，便于对比调试。Go 由 `go build` 自身优化，不提供该开关。
 - 代码长度：题目可设置上限（默认 600 KB），提交与自测都按 UTF-8 字节数校验，超限直接拒绝。
 - 栈限制：题目可设置（0 = 不限制）；isolate 使用 `--stack`，本机进程使用 `prlimit --stack`；Java 用 `-Xss` 设置线程栈，Windows 下 C/C++ 用 `-Wl,--stack` 链接参数。
@@ -579,6 +895,42 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - 每个测试点独立进程运行，输出大小有上限；超时、超内存、异常退出会被强制结束进程树。
 
 ---
+
+#### 4.1 语言运行时许可证
+
+| 语言/工具 | 许可证（SPDX） | 版权归属 |
+| --- | --- | --- |
+| GCC / G++ / GDB / Objective-C / Ada / Pascal / AWK / Octave | GPL-3.0-or-later（GCC 含 Runtime Library Exception） | Free Software Foundation 及各项目作者 |
+| OpenJDK（Java/Kotlin/Scala 运行时） | GPL-2.0-or-later WITH Classpath-exception-2.0 | Oracle 与 OpenJDK 贡献者 |
+| Python | PSF-2.0 | Python Software Foundation |
+| PyPy3 | MIT | PyPy 项目贡献者 |
+| .NET / C# | MIT | .NET Foundation 与 Microsoft |
+| Kotlin | Apache-2.0 | JetBrains s.r.o. |
+| Scala | Apache-2.0 | Scala 项目贡献者 |
+| Go | BSD-3-Clause | The Go Authors |
+| Rust | MIT OR Apache-2.0 | Rust 项目贡献者 |
+| Swift | Apache-2.0 | Swift 项目贡献者 |
+| D | BSL-1.0 | D 语言基金会 |
+| Ruby | Ruby OR BSD-2-Clause | Ruby 项目贡献者 |
+| PHP | PHP-3.01 | The PHP Group |
+| Node.js | MIT | OpenJS Foundation |
+| TypeScript | Apache-2.0 | Microsoft |
+| Racket | MIT OR Apache-2.0 | Racket 项目贡献者 |
+| SBCL | Public Domain OR BSD-2-Clause | SBCL 贡献者 |
+| GHC / Haskell | BSD-3-Clause | GHC 贡献者 |
+| OCaml | LGPL-2.1-or-later | OCaml 贡献者 |
+| Lua | MIT | Lua.org / PUC-Rio |
+| Perl | Artistic-1.0-Perl OR GPL-1.0-or-later | Perl 贡献者 |
+| R | GPL-2.0-or-later | R Foundation |
+| Nim | MIT | Nim 贡献者 |
+| SWI-Prolog | BSD-2-Clause | SWI-Prolog 贡献者 |
+| Mono | MIT | .NET Foundation |
+| Crystal | Apache-2.0 | Crystal 贡献者 |
+| Vala | LGPL-2.1-or-later | GNOME 基金会 |
+| NASM | BSD-2-Clause | NASM 贡献者 |
+
+> 以上均为**运行时外部依赖**，不随本项目源码包分发；各许可证原文与完整清单见 [`third-party.md`](third-party.md) 与 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)。若你把编译器/运行时打进自己的发行包，必须同时履行对应许可证。
+
 
 ## 5. 判题规则
 
@@ -713,7 +1065,7 @@ int main(int argc, char** argv) {
 
 ### 6.2.1 公开题库与个人导入隔离
 
-- **公开范围**：仓库与离线发行版只包含内置的基础 22 题（A0001–A0022）和算法 40 题（B0001–B0040），以及 S0001、S0002 两个默认题单。
+- **公开范围**：仓库中的公开种子与用户自行生成的离线构建只包含内置的基础 22 题（A0001–A0022）和算法 40 题（B0001–B0040），以及 S0001、S0002 两个默认题单。
 - **个人数据**：外部拉取的题目、题单标记为 `private` 并记录 `owner`，属于个人相关数据；仅导入者（管理员可审计）可见，不会进入公开题库。
 - **不入公开仓库**：运行数据在 `data/`（已在 `.gitignore` 中整体忽略），离线构建只内联 `lib/seed*.json` 的 62 道公开题，不读取 `data/`。不要提交 `data/`、外部题单导出包或包含导入题目的离线文件；公开仓库只保留源码、公开种子和文档。
 - **导出提醒**：从题库导出题目包/题面时，如果包含个人导入题，仅应个人留存，不要提交到公开仓库或公开分发。
@@ -790,7 +1142,7 @@ int main(int argc, char** argv) {
 
 ## 7. 编辑器与快捷键
 
-- 语法高亮：C / C++ / Python / Java / Go，跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
+- 语法高亮：C / C++ / Python / Java / Go 为完整高亮，其余 29 门语言使用通用高亮回退；跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
 - 代码补全：输入时弹出候选，`Ctrl+Space` 主动触发。**优先列出你在当前代码里声明的名字**，并带类型提示：
   - 基础变量与常量：`int a,b;`、`const int MAXN=1005;`、`long long sum=0;`（单字符名也支持）；
   - 数组：静态多维数组 `int mat[100][100];` 提示「数组 · int[…]」，动态数组 `vector<int> v(n);` 提示「变量 · vector<int>」；
@@ -826,7 +1178,7 @@ int main(int argc, char** argv) {
   - 编译器检测结果与 6 个路径覆盖输入框（gcc / g++ / python / javac / java / go）；
   - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），固定策略为 isolate 可用时始终用沙箱，只有「重新检测 isolate」按钮；
   - 站外 Cookie 管理（手动粘贴或自动读取）；
-  - 五种语言（C / C++ / Python / Java / Go）的代码模板编辑与保存；
+  - 34 种语言的代码模板编辑与保存（每种语言独立模板；未填写的语言回退为空模板）；
   - 数据维护：清空做题记录（两步确认，见第 11 章）。
 - **统计**：
   - 个人已解决题目数、总题数、AC 率、连续解题天数；
@@ -862,6 +1214,8 @@ node build-offline.js
 ```
 
 输出：`dist/OJqACM-offline.html`（约 300 KB，随功能变化）。直接双击用浏览器打开。
+
+> `README.md` 是仓库文档，不随可执行发行包分发；`dist/OJqACM-offline.html` 由用户自行运行 `node build-offline.js` 生成，本项目在任何情况下都不随发行版分发该文件。
 
 特点：
 
@@ -1171,14 +1525,14 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 
 - 可以自由使用、学习、修改、分发本项目，包括用于商业目的；
 - 分发（无论源码还是二进制）必须附带完整对应源码，保留版权与许可声明，并以 GPLv3 或更高版本授权你的衍生作品；
-- 修改后若以网络服务形式对外提供，须按 GPLv3 第 13 条向使用者提供对应源码的获取方式；
+- **GPLv3 仅在分发/convey 时触发源码义务；纯本地使用或局域网内部使用不触发该义务。**
 - 本程序按 GPLv3 第 15、16 条**不提供任何担保**；
 - 版权声明：`Copyright (C) 2026 OJqACM SGAP`。**分发前请把年份与名称改成你自己的**（例如 `Copyright (C) 2026 张三`）；
 - 如需闭源分发等其它许可安排，须先与作者另行协商——GPLv3 不允许在衍生作品中追加额外限制。
 
 ## 17. 第三方组件
 
-完整清单（组件用途、版本、许可证、版权归属、来源链接、GPL 兼容性说明）见 **[`third-party.md`](third-party.md)**。摘要：
+完整清单（组件用途、版本、许可证、版权归属、来源链接、GPL 兼容性说明）见 **[`third-party.md`](third-party.md)**；各依赖许可证原文见 **[`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)**。摘要：
 
 | 组件 | 作用 | 许可证 | 是否随本项目分发 |
 | --- | --- | --- | --- |

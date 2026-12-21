@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 /* ============================================================
    OJEditor — 轻量自研代码编辑器内核
    - 语法高亮（VS Code 主题变量）

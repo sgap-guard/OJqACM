@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 'use strict';
 
 const http = require('http');
@@ -6,6 +9,7 @@ const path = require('path');
 const store = require('./lib/store');
 const { detect: detectEnv } = require('./lib/env');
 const judge = require('./lib/judge');
+const { PATH_KEYS } = require('./lib/languages');
 const external = require('./lib/external');
 const spjLib = require('./lib/spj');
 const transfer = require('./lib/transfer');
@@ -704,7 +708,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/config' && req.method === 'PUT') {
     const body = await readJSON(req);
     const paths = {};
-    for (const k of ['gcc', 'gpp', 'python', 'javac', 'java', 'go']) {
+    for (const k of PATH_KEYS) {
       if (typeof body[k] === 'string' && body[k].trim()) paths[k] = body[k].trim();
     }
     store.state.config = { ...(store.state.config || {}), paths };

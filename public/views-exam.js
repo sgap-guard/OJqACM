@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 'use strict';
 (function () {
   const App = window.App;
@@ -529,7 +532,7 @@
       (isExam && !guest && list.scoring !== 'points' ? '<button class="tab" data-tab="balloons">气球</button>' : '') + '</div>' +
       '<section id="tabProblems">' +
       (isExam ? '<div class="notice-box">考试模式：从本页题目链接进入后提交，且只有考试时间内提交才计入题单。' + esc(scoringLabel(list)) + '</div>' : '') +
-      App.problemsTableHTML(problems, meta) +
+      App.problemsTableHTML(problems, meta, { langs: App.homeLangs() }) +
       '</section>' +
       (isExam && !guest ? '<section id="tabBoard" hidden>' + leaderboardHTML(list, board) + '</section>' : '') +
       (!guest ? '<section id="tabClarify" hidden>' +

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 /**
  * OJLatex —— 极简 LaTeX 子集 → MathML 转换器（零依赖，浏览器原生渲染）。
  *

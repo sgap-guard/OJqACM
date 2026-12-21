@@ -1,4 +1,7 @@
-﻿# 停止全部 OJqACM 服务：所有实例、所有端口
+﻿# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) SGAP
+
+# 停止全部 OJqACM 服务：所有实例、所有端口
 # 由 stop.bat 和 Git Bash 下的 stop.sh 调用，也可直接运行：
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\stop.ps1
 

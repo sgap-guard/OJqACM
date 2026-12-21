@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 'use strict';
 (function () {
   const App = window.App;
@@ -109,10 +112,12 @@
   function envHTML() {
     const env = S.env;
     if (!env) return '<div class="muted small">环境未检测。</div>';
-    const names = { c: 'C', cpp: 'C++', python: 'Python', java: 'Java', go: 'Go', gdb: 'GDB' };
-    const order = ['c', 'cpp', 'python', 'java', 'go', 'gdb'];
-    return '<div class="env-grid">' + order.map(function (k) {
+    const names = { gdb: 'GDB' };
+    App.LANG_ORDER.forEach(function (k) { names[k] = App.langName(k); });
+    const order = App.LANG_ORDER.concat(['gdb']);
+    return '<div class="env-scroll"><div class="env-grid">' + order.map(function (k) {
       const c = env.compilers[k] || {};
+      const req = c.required ? ' <span class="badge free">必装</span>' : '';
       const badge = c.ok ? '<span class="badge free">已就绪</span>' : '<span class="badge exam">未检测到</span>';
       const standards = Array.isArray(c.standards) && c.standards.length
         ? c.standards.map(function (s) {
@@ -124,7 +129,7 @@
         '<div class="ver">' + esc(c.version || '') + '</div>' +
         (standards ? '<div style="margin-top:5px;">' + standards + '</div>' : '') +
         '</div>';
-    }).join('') + '</div>';
+    }).join('') + '</div></div>';
   }
 
   /* 判题执行方式卡片：Linux 显示 isolate 状态与模式选择，Windows 固定本机进程。 */
@@ -313,17 +318,28 @@
       '<div class="actions-row"><button class="btn small" id="wallpaperClearBtn">清除壁纸</button><span class="small muted">壁纸只保存在本机浏览器；代码框会裁取壁纸的一部分作为背景。图片过大会自动压缩。</span></div>' +
       '<div id="wallpaperPreview" class="muted small" style="margin-top:6px;">' + (S.wallpaper ? '已设置壁纸' : '未设置壁纸') + '</div></div>' +
 
+      '<div class="settings-card"><div class="settings-title">题库 / 题单 / 考试语言列（最多 8 个）</div>' +
+      '<div class="home-lang-scroll">' + App.LANG_ORDER.map(function (l) {
+        return '<label class="home-lang-item"><input type="checkbox" name="homeLang" value="' + esc(l) + '"' +
+          (S.homeLangs.indexOf(l) >= 0 ? ' checked' : '') + '> ' + esc(App.LANGS[l].name) + '</label>';
+      }).join('') + '</div>' +
+      '<div class="actions-row"><button class="btn small primary" id="saveHomeLangsBtn">保存首页语言</button>' +
+      '<span class="small muted" id="homeLangHint">已选 ' + S.homeLangs.length + ' / 8</span></div>' +
+      '<div class="muted small">首页题库、题单详情与模拟考试表格只显示所选语言；「最后提交时间」列始终保留，不受选择影响。</div></div>' +
+
       '<div class="settings-card"><div class="settings-title">编译器环境</div>' +
       (S.online ? '' : '<div class="notice-box">当前为离线单文件版，只能编辑代码，不能编译 / 判题。运行 <span class="mono">node server.js</span> 后访问 http://localhost:28500 使用完整功能。</div>') +
       envHTML() +
-      '<div class="form-grid" style="margin-top:10px;">' +
-      '<div class="field"><label>gcc 路径</label><input id="path_gcc" class="input" placeholder="自动检测，如 D:\\mingw64\\bin\\gcc.exe"></div>' +
-      '<div class="field"><label>g++ 路径</label><input id="path_gpp" class="input" placeholder="自动检测"></div>' +
-      '<div class="field"><label>python 路径</label><input id="path_python" class="input" placeholder="自动检测"></div>' +
-      '<div class="field"><label>javac 路径</label><input id="path_javac" class="input" placeholder="自动检测"></div>' +
-      '<div class="field"><label>java 路径</label><input id="path_java" class="input" placeholder="自动检测"></div>' +
-      '<div class="field"><label>go 路径</label><input id="path_go" class="input" placeholder="自动检测，如 /usr/local/go/bin/go"></div>' +
-      '</div>' +
+      '<div class="path-scroll"><div class="form-grid path-grid" style="margin-top:10px;">' +
+      App.LANG_ORDER.map(function (l) {
+        const it = App.LANGS[l];
+        const key = it.pathKey;
+        const cur = (env.pathsConfigured || {})[key] || '';
+        return '<div class="field"><label>' + esc(it.name) + ' 路径（' + esc(key) + '）</label>' +
+          '<input id="path_' + esc(key) + '" class="input" value="' + esc(cur) + '" placeholder="自动检测' + (l === 'go' ? '，如 /usr/local/go/bin/go' : '') + '"></div>';
+      }).join('') +
+      '<div class="field"><label>GDB 路径（gdb）</label><input id="path_gdb" class="input" value="' + esc((env.pathsConfigured || {}).gdb || '') + '" placeholder="自动检测"></div>' +
+      '</div></div>' +
       '<div class="actions-row"><button class="btn small primary" id="savePathsBtn"' + (S.online ? '' : ' disabled') + '>保存路径并重新检测</button>' +
       '<button class="btn small" id="redetectBtn"' + (S.online ? '' : ' disabled') + '>仅重新检测（清空自定义路径）</button>' +
       '<span class="small muted">平台：' + esc(env.platform || '') + ' ' + esc(env.arch || '') + ' · Linux 默认使用 /usr/bin/gcc、g++、python3 等。</span></div></div>' +
@@ -426,6 +442,28 @@
       App.applyTheme();
     });
 
+    const homeChecks = App.$$('input[name="homeLang"]');
+    const homeHint = App.$('#homeLangHint');
+    function updateHomeLangHint() {
+      if (homeHint) homeHint.textContent = '已选 ' + App.$$('input[name="homeLang"]:checked').length + ' / 8';
+    }
+    homeChecks.forEach(function (el) {
+      el.addEventListener('change', function () {
+        if (App.$$('input[name="homeLang"]:checked').length > 8) {
+          this.checked = false;
+          App.toast('首页/题单/考试语言最多选择 8 个', 'err');
+        }
+        updateHomeLangHint();
+      });
+    });
+    const saveHomeLangsBtn = App.$('#saveHomeLangsBtn');
+    if (saveHomeLangsBtn) saveHomeLangsBtn.addEventListener('click', function () {
+      const list = App.$$('input[name="homeLang"]:checked').map(function (el) { return el.value; });
+      App.setHomeLangs(list);
+      updateHomeLangHint();
+      App.toast('题库/题单/考试语言列已保存', 'ok');
+    });
+
     const tabSizeSel = App.$('#setTabSize');
     if (tabSizeSel) tabSizeSel.addEventListener('change', function () {
       S.editorTabSize = Number(this.value) || 4;
@@ -496,9 +534,13 @@
       try {
         const paths = {};
         if (!clear) {
-          const map = { gcc: '#path_gcc', gpp: '#path_gpp', python: '#path_python', javac: '#path_javac', java: '#path_java', go: '#path_go' };
-          Object.keys(map).forEach(function (k) {
-            const v = App.$(map[k]).value.trim();
+          const keys = {};
+          App.LANG_ORDER.forEach(function (l) { keys[App.LANGS[l].pathKey] = true; });
+          keys.gdb = true;
+          Object.keys(keys).forEach(function (k) {
+            const el = App.$('#path_' + k);
+            if (!el) return;
+            const v = el.value.trim();
             if (v) paths[k] = v;
           });
           if (!Object.keys(paths).length) { App.toast('请输入至少一个路径，或使用「仅重新检测」', 'err'); return; }

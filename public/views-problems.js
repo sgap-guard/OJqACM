@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 'use strict';
 (function () {
   const App = window.App;
@@ -97,7 +100,7 @@
     const countInfo = App.$('#countInfo');
     function render() {
       const rows = filtered();
-      box.innerHTML = App.problemsTableHTML(rows, {});
+      box.innerHTML = App.problemsTableHTML(rows, {}, { langs: App.homeLangs() });
       App.bindProblemsTable(box);
       countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 游客只读';
     }
@@ -239,7 +242,7 @@
 
     function render() {
       const rows = filtered();
-      box.innerHTML = App.problemsTableHTML(rows, meta, { selectable: true });
+      box.innerHTML = App.problemsTableHTML(rows, meta, { selectable: true, langs: App.homeLangs() });
       App.bindProblemsTable(box);
       bindSelection(rows);
       countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 状态按当前用户「' + S.user + '」统计';

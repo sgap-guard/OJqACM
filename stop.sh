@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) SGAP
 # 停止全部 OJqACM 服务：所有实例、所有端口
 set -u
 

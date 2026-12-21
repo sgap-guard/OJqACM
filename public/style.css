@@ -1,3 +1,6 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+/* Copyright (C) SGAP */
+
 /* ============================================================
    OJqACM · 简约风格 · VS Code 2026 浅色 / 深色
    ============================================================ */
@@ -1008,3 +1011,49 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
 .auth-reg { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--border-strong); }
 .account-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; color: var(--text-strong); }
 .account-line .badge { font-size: 11px; }
+
+/* 34 门语言：首页固定编号/题目/提交列，语言列横向滚动 */
+.tbl.sticky-problems { min-width: max-content; }
+.tbl.sticky-problems th.lang-th { min-width: 62px; }
+.tbl.sticky-problems .stick-col,
+.tbl.sticky-problems .stick-right {
+  position: sticky;
+  background: var(--bg);
+  z-index: 2;
+}
+.tbl.sticky-problems thead .stick-col,
+.tbl.sticky-problems thead .stick-right { background: var(--bg-soft); z-index: 5; }
+.tbl.sticky-problems .stick-pid { left: 0; min-width: 92px; width: 92px; }
+.tbl.sticky-problems .stick-title { left: 92px; min-width: 240px; max-width: 380px; box-shadow: 2px 0 5px rgba(0, 0, 0, .10); }
+.tbl.sticky-problems.has-select .stick-select { left: 0; min-width: 34px; width: 34px; }
+.tbl.sticky-problems.has-select .stick-pid { left: 34px; }
+.tbl.sticky-problems.has-select .stick-title { left: 126px; }
+.tbl.sticky-problems .stick-right { right: 0; min-width: 120px; box-shadow: -2px 0 5px rgba(0, 0, 0, .10); }
+.tbl.sticky-problems tbody tr:hover .stick-col,
+.tbl.sticky-problems tbody tr:hover .stick-right { background: var(--bg-soft); }
+
+/* 设置页：语言配置与模板列表限高滚动，避免占满整页 */
+.env-scroll { max-height: 300px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.path-scroll { max-height: 260px; overflow-y: auto; padding-right: 4px; }
+.form-grid.path-grid { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.template-tabs { max-height: 88px; overflow-y: auto; padding-right: 4px; }
+
+/* 首页语言列选择：最多 8 个，列表限高滚动 */
+.home-lang-scroll {
+  max-height: 170px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 6px 12px;
+}
+.home-lang-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+  user-select: none;
+}

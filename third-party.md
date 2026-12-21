@@ -1,6 +1,6 @@
 # 第三方组件与版权清单
 
-本文件列出 OJqACM 使用到的第三方组件、它们各自的权利人与许可证，并说明与本项目 GPLv3 的关系。
+本文件列出 OJqACM 使用到的第三方组件、它们各自的权利人与许可证，并说明与本项目 GPLv3 的关系。**各依赖的完整许可证原文见 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)。**
 
 **一句话结论**：本仓库的源代码为本项目原创，**不内置任何第三方 JavaScript 库**（无 `package.json`、无 `node_modules`、页面不引用任何 CDN）；下面列出的组件都由系统在**运行时**提供，不随本项目的压缩包分发，**版权各归其作者/组织所有**。
 
@@ -19,6 +19,45 @@
 | **systemd** | 仅 Linux：`isolate.service`（cg-keeper）提供 cgroup 委托，实现内存与进程数限额 | 本机实测 255 | LGPL-2.1-or-later | © systemd 贡献者 | <https://systemd.io> |
 | **系统工具**：bash、coreutils、curl、gpg、apt/dpkg、systemd | `tools/isolate-setup.sh` 在 Debian / Ubuntu 上安装 isolate 时调用（导入签名 key、写入 apt 源、装包、启停服务） | 随发行版 | 各自许可证（GPL 系列等） | 各自作者 | 发行版软件源 |
 | **浏览器** | 运行前端页面（MathML 原生渲染公式、Canvas 绘制彩带） | Chrome / Edge / Firefox 最新版 | 各自许可证 | 各自作者 | 浏览器厂商 |
+
+### 1.1 34 种判题语言运行时
+
+| 组件 | 作用 | 许可证（SPDX） | 版权归属 | 来源 |
+| --- | --- | --- | --- | --- |
+| GCC / G++ / GDB | C、C++、Objective-C 编译与调试 | GPL-3.0-or-later（GCC 含 Runtime Library Exception） | © Free Software Foundation, Inc. | <https://gcc.gnu.org> |
+| OpenJDK（javac / java） | Java、Kotlin、Scala 编译与运行 | GPL-2.0-or-later WITH Classpath-exception-2.0 | © Oracle 与 OpenJDK 贡献者 | <https://openjdk.org> |
+| Python 3 | Python 解释执行 | PSF-2.0 | © Python Software Foundation | <https://www.python.org> |
+| PyPy3 | PyPy3 解释执行 | MIT | © PyPy 项目贡献者 | <https://www.pypy.org> |
+| .NET 10.0 LTS（dotnet） | C# 编译与运行 | MIT | © .NET Foundation / Microsoft | <https://dotnet.microsoft.com> |
+| Kotlin（kotlinc） | Kotlin 编译 | Apache-2.0 | © JetBrains s.r.o. | <https://kotlinlang.org> |
+| Scala（scalac / scala） | Scala 编译与运行 | Apache-2.0 | © Scala 项目贡献者 | <https://www.scala-lang.org> |
+| Go 工具链 | Go 编译 | BSD-3-Clause | © The Go Authors | <https://go.dev> |
+| Rust（rustc） | Rust 编译 | MIT OR Apache-2.0 | © Rust 项目贡献者 | <https://www.rust-lang.org> |
+| Swift（swiftc） | Swift 编译 | Apache-2.0 | © Swift 项目贡献者 | <https://www.swift.org> |
+| D（dmd / ldc2 / gdc） | D 编译 | BSL-1.0 | © D 语言基金会 | <https://dlang.org> |
+| Free Pascal（fpc） | Pascal 编译 | GPL-2.0-or-later | © Free Pascal 团队 | <https://www.freepascal.org> |
+| Ruby | Ruby 解释执行 | Ruby OR BSD-2-Clause | © Ruby 项目贡献者 | <https://www.ruby-lang.org> |
+| PHP CLI | PHP 解释执行 | PHP-3.01 | © The PHP Group | <https://www.php.net> |
+| Node.js | JavaScript 运行、TypeScript 运行 | MIT | © OpenJS Foundation | <https://nodejs.org> |
+| TypeScript（tsc） | TypeScript 编译 | Apache-2.0 | © Microsoft | <https://www.typescriptlang.org> |
+| Racket | Racket 解释执行 | MIT OR Apache-2.0 | © Racket 项目贡献者 | <https://racket-lang.org> |
+| SBCL | Common Lisp 解释执行 | Public Domain OR BSD-2-Clause | © SBCL 贡献者 | <https://www.sbcl.org> |
+| GHC | Haskell 编译 | BSD-3-Clause | © GHC 贡献者 | <https://www.haskell.org/ghc> |
+| OCaml（ocamlc） | OCaml 编译 | LGPL-2.1-or-later | © OCaml 贡献者 | <https://ocaml.org> |
+| Lua | Lua 解释执行 | MIT | © Lua.org / PUC-Rio | <https://www.lua.org> |
+| Perl | Perl 解释执行 | Artistic-1.0-Perl OR GPL-1.0-or-later | © Perl 贡献者 | <https://www.perl.org> |
+| GNU AWK（gawk） | AWK 解释执行 | GPL-3.0-or-later | © Free Software Foundation | <https://www.gnu.org/software/gawk> |
+| GNU Octave | Octave 解释执行 | GPL-3.0-or-later | © Octave 贡献者 | <https://octave.org> |
+| R（Rscript） | R 解释执行 | GPL-2.0-or-later | © R Foundation | <https://www.r-project.org> |
+| GNAT（gnatmake） | Ada 编译 | GPL-3.0-or-later | © AdaCore / FSF | <https://www.gnu.org/software/gnat> |
+| Nim | Nim 编译 | MIT | © Nim 贡献者 | <https://nim-lang.org> |
+| SWI-Prolog（swipl） | Prolog 解释执行 | BSD-2-Clause | © SWI-Prolog 贡献者 | <https://www.swi-prolog.org> |
+| Mono（mcs / mono） | Mono C# 编译与运行 | MIT | © .NET Foundation | <https://www.mono-project.com> |
+| Crystal | Crystal 编译 | Apache-2.0 | © Crystal 贡献者 | <https://crystal-lang.org> |
+| Vala（valac） | Vala 编译 | LGPL-2.1-or-later | © GNOME Foundation | <https://vala.dev> |
+| NASM / GNU binutils | 汇编与链接 | BSD-2-Clause / GPL-3.0-or-later | © NASM 贡献者 / FSF | <https://www.nasm.us> |
+
+> 这些组件均由系统在运行时提供，不随本项目源码包分发。若你在自己的发行包中打包编译器或运行时，必须保留其版权与许可声明，并履行对应许可证（尤其是 GPL 系列）的源码提供义务。
 
 > 上表的版本是本项目验证时的实测值，不是硬性绑定；更高版本一般同样可用（`isolate` 需 2.x）。
 
@@ -65,11 +104,10 @@
 
 - `isolate` 是**独立可执行程序**，本项目通过 `child_process` 调用其命令行，不链接、不复制、不修改其代码，因此不构成衍生作品；本项目采用 GPLv3 与调用 GPL-2.0+ 程序并不冲突。
 - Node.js（MIT）、Python（PSF-2.0）、OpenJDK（GPL-2.0+ 例外）、Go（BSD-3-Clause）与本项目 GPLv3 组合属于常见且兼容的搭配。
-- 本项目以 **GPL-3.0-or-later** 发布：你可以再分发与修改，但分发时必须
+- 本项目以 **GPL-3.0-or-later** 发布。**GPLv3 仅在分发/convey 时触发源码义务；纯本地使用或局域网内部使用不触发该义务。** 发生分发时：
   1. 附上完整对应源码（含你对本项目所做的修改），
   2. 保留版权声明与 `LICENSE`，
-  3. 以同一许可证（GPLv3 或更高版本）授权你的衍生作品，
-  4. 若提供网络服务，按 GPLv3 第 13 条向用户提供对应源码的获取方式。
+  3. 以同一许可证（GPLv3 或更高版本）授权你的衍生作品。
 
 ## 6. 许可证文本与校验
 
@@ -79,4 +117,4 @@
 
 ---
 
-最后更新：2026-12-16。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。
+最后更新：2026-12-20。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。

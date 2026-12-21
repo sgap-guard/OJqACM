@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) SGAP
 # OJqACM · Linux（Debian / Ubuntu）判题沙箱（isolate）安装脚本
 #
 # 支持范围：仅 Debian / Ubuntu 系（apt 与 Debian 包布局）。Fedora、Arch、RHEL 等

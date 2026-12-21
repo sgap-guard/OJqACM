@@ -1,4 +1,6 @@
 #!/usr/bin/env sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) SGAP
 set -e
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)

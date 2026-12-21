@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) SGAP
+
 'use strict';
 (function () {
   const App = window.App = {};
@@ -42,13 +45,74 @@
   App.isGuest = function () { return !!S.online && !S.auth.user; };
 
   const LANGS = App.LANGS = {
-    c: { name: 'C', digit: 1 },
-    cpp: { name: 'C++', digit: 2 },
-    python: { name: 'Python', digit: 3 },
-    java: { name: 'Java', digit: 4 },
-    go: { name: 'Go', digit: 5 }
+    c: { name: 'C', ext: 'c', digit: 1, required: true, pathKey: 'gcc' },
+    cpp: { name: 'C++', ext: 'cpp', digit: 2, required: true, pathKey: 'gpp' },
+    java: { name: 'Java', ext: 'java', digit: 3, required: false, pathKey: 'javac' },
+    python: { name: 'Python', ext: 'py', digit: 4, required: true, pathKey: 'python' },
+    pypy3: { name: 'PyPy3', ext: 'py', digit: 5, required: false, pathKey: 'pypy3' },
+    csharp: { name: 'C#', ext: 'cs', digit: 6, required: false, pathKey: 'dotnet' },
+    kotlin: { name: 'Kotlin', ext: 'kt', digit: 7, required: false, pathKey: 'kotlinc' },
+    scala: { name: 'Scala', ext: 'scala', digit: 8, required: false, pathKey: 'scalac' },
+    go: { name: 'Go', ext: 'go', digit: 9, required: false, pathKey: 'go' },
+    rust: { name: 'Rust', ext: 'rs', digit: 10, required: false, pathKey: 'rustc' },
+    swift: { name: 'Swift', ext: 'swift', digit: 11, required: false, pathKey: 'swiftc' },
+    objc: { name: 'Objective-C', ext: 'm', digit: 12, required: false, pathKey: 'objc' },
+    d: { name: 'D', ext: 'd', digit: 13, required: false, pathKey: 'd' },
+    pascal: { name: 'Pascal', ext: 'pas', digit: 14, required: false, pathKey: 'fpc' },
+    ruby: { name: 'Ruby', ext: 'rb', digit: 15, required: false, pathKey: 'ruby' },
+    php: { name: 'PHP', ext: 'php', digit: 16, required: false, pathKey: 'php' },
+    javascript: { name: 'JavaScript', ext: 'js', digit: 17, required: false, pathKey: 'node' },
+    typescript: { name: 'TypeScript', ext: 'ts', digit: 18, required: false, pathKey: 'tsc' },
+    racket: { name: 'Racket', ext: 'rkt', digit: 19, required: false, pathKey: 'racket' },
+    commonlisp: { name: 'Common Lisp', ext: 'lisp', digit: 20, required: false, pathKey: 'sbcl' },
+    haskell: { name: 'Haskell', ext: 'hs', digit: 21, required: false, pathKey: 'ghc' },
+    ocaml: { name: 'OCaml', ext: 'ml', digit: 22, required: false, pathKey: 'ocamlc' },
+    lua: { name: 'Lua', ext: 'lua', digit: 23, required: false, pathKey: 'lua' },
+    perl: { name: 'Perl', ext: 'pl', digit: 24, required: false, pathKey: 'perl' },
+    awk: { name: 'AWK', ext: 'awk', digit: 25, required: false, pathKey: 'awk' },
+    octave: { name: 'Octave', ext: 'm', digit: 26, required: false, pathKey: 'octave' },
+    r: { name: 'R', ext: 'R', digit: 27, required: false, pathKey: 'Rscript' },
+    ada: { name: 'Ada', ext: 'adb', digit: 28, required: false, pathKey: 'gnatmake' },
+    nim: { name: 'Nim', ext: 'nim', digit: 29, required: false, pathKey: 'nim' },
+    prolog: { name: 'Prolog', ext: 'pl', digit: 30, required: false, pathKey: 'swipl' },
+    mono: { name: 'Mono', ext: 'cs', digit: 31, required: false, pathKey: 'mcs' },
+    crystal: { name: 'Crystal', ext: 'cr', digit: 32, required: false, pathKey: 'crystal' },
+    vala: { name: 'Vala', ext: 'vala', digit: 33, required: false, pathKey: 'valac' },
+    asm: { name: '汇编', ext: 'asm', digit: 34, required: false, pathKey: 'nasm' }
   };
-  App.LANG_ORDER = ['c', 'cpp', 'python', 'java', 'go'];
+  App.LANG_ORDER = ['c', 'cpp', 'java', 'python', 'pypy3', 'csharp', 'kotlin', 'scala', 'go', 'rust', 'swift', 'objc', 'd', 'pascal', 'ruby', 'php', 'javascript', 'typescript', 'racket', 'commonlisp', 'haskell', 'ocaml', 'lua', 'perl', 'awk', 'octave', 'r', 'ada', 'nim', 'prolog', 'mono', 'crystal', 'vala', 'asm'];
+
+  // 首页默认展示 8 门最常用语言；设置页可改，最多 8 门。
+  const DEFAULT_HOME_LANGS = ['c', 'cpp', 'java', 'python', 'go', 'rust', 'csharp', 'javascript'];
+  App.DEFAULT_HOME_LANGS = DEFAULT_HOME_LANGS.slice();
+  function sanitizeHomeLangs(list) {
+    if (!Array.isArray(list)) return DEFAULT_HOME_LANGS.slice();
+    const seen = {};
+    const out = [];
+    list.forEach(function (id) {
+      if (out.length >= 8 || seen[id] || App.LANG_ORDER.indexOf(id) < 0) return;
+      seen[id] = true;
+      out.push(id);
+    });
+    return out;
+  }
+  function initialHomeLangs() {
+    const raw = storageGet('ojq.homeLangs', '');
+    if (!raw) return DEFAULT_HOME_LANGS.slice();
+    try {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) return sanitizeHomeLangs(list);
+    } catch (e) { /* ignore */ }
+    return DEFAULT_HOME_LANGS.slice();
+  }
+  App.homeLangs = function () { return (S.homeLangs || DEFAULT_HOME_LANGS).slice(0, 8); };
+  App.setHomeLangs = function (list) {
+    const clean = sanitizeHomeLangs(list);
+    S.homeLangs = clean;
+    storageSet('ojq.homeLangs', JSON.stringify(clean));
+    return clean;
+  };
+  S.homeLangs = initialHomeLangs();
 
   const STATUS_INFO = App.STATUS_INFO = {
     ac: { label: 'AC', desc: '通过' },
@@ -64,9 +128,38 @@
   const STD_FALLBACK = App.STD_FALLBACK = {
     c: ['gnu23', 'gnu17', 'gnu11'],
     cpp: ['gnu++26', 'gnu++23', 'gnu++20', 'gnu++17', 'gnu++14', 'gnu++11'],
-    python: ['3.15'],
     java: ['17', '21', '27'],
-    go: ['1.26.8']
+    python: ['3.15'],
+    pypy3: ['7.3'],
+    csharp: ['10.0'],
+    kotlin: ['latest'],
+    scala: ['latest'],
+    go: ['1.26.8'],
+    rust: ['latest'],
+    swift: ['latest'],
+    objc: ['latest'],
+    d: ['latest'],
+    pascal: ['latest'],
+    ruby: ['latest'],
+    php: ['latest'],
+    javascript: ['latest'],
+    typescript: ['latest'],
+    racket: ['latest'],
+    commonlisp: ['latest'],
+    haskell: ['latest'],
+    ocaml: ['latest'],
+    lua: ['latest'],
+    perl: ['latest'],
+    awk: ['latest'],
+    octave: ['latest'],
+    r: ['latest'],
+    ada: ['latest'],
+    nim: ['latest'],
+    prolog: ['latest'],
+    mono: ['latest'],
+    crystal: ['latest'],
+    vala: ['latest'],
+    asm: ['latest']
   };
 
   function esc(v) {
@@ -136,8 +229,37 @@ function fmtTime(ms) {
         (lang === 'c' ? ' -lm' : '');
     }
     if (lang === 'python') return 'python3 -X utf8 -m py_compile Main.py';
+    if (lang === 'pypy3') return 'pypy3 Main.py';
     if (lang === 'java') return 'javac --release ' + std + ' -encoding UTF-8 -d . Main.java';
     if (lang === 'go') return 'go build -o main Main.go';
+    if (lang === 'csharp') return 'dotnet build -c Release -o out Main.csproj && dotnet out/Main.dll';
+    if (lang === 'kotlin') return 'kotlinc Main.kt -include-runtime -d main.jar && java -jar main.jar';
+    if (lang === 'scala') return 'scalac Main.scala -d . && scala -classpath . Main';
+    if (lang === 'rust') return 'rustc -O Main.rs -o main';
+    if (lang === 'swift') return 'swiftc -O Main.swift -o main';
+    if (lang === 'objc') return 'gcc -x objective-c Main.m -o main -lobjc -lm';
+    if (lang === 'd') return 'dmd -O Main.d -of=main';
+    if (lang === 'pascal') return 'fpc -O2 -o./main Main.pas';
+    if (lang === 'mono') return 'mcs -out:main.exe Main.cs && mono main.exe';
+    if (lang === 'ruby') return 'ruby Main.rb';
+    if (lang === 'php') return 'php Main.php';
+    if (lang === 'javascript') return 'node Main.js';
+    if (lang === 'typescript') return 'tsc Main.ts --outFile main.js --target ES2020 --module none && node main.js';
+    if (lang === 'racket') return 'racket Main.rkt';
+    if (lang === 'commonlisp') return 'sbcl --script Main.lisp';
+    if (lang === 'haskell') return 'ghc -O2 -o main Main.hs';
+    if (lang === 'ocaml') return 'ocamlc -o main Main.ml';
+    if (lang === 'lua') return 'lua Main.lua';
+    if (lang === 'perl') return 'perl Main.pl';
+    if (lang === 'awk') return 'awk -f Main.awk';
+    if (lang === 'octave') return 'octave --no-gui --quiet Main.m';
+    if (lang === 'r') return 'Rscript --vanilla Main.R';
+    if (lang === 'ada') return 'gnatmake -O2 -o main Main.adb';
+    if (lang === 'nim') return 'nim c -d:release --out:main Main.nim';
+    if (lang === 'prolog') return 'swipl -q -f Main.pl -g main -t halt';
+    if (lang === 'crystal') return 'crystal build --release -o main Main.cr';
+    if (lang === 'vala') return 'valac Main.vala -o main';
+    if (lang === 'asm') return 'nasm -f elf64 Main.asm -o main.o && ld -o main main.o';
     return '';
   };
   App.stLabel = function (s) { return (STATUS_INFO[s] || {}).label || (s ? String(s).toUpperCase() : '—'); };
@@ -675,12 +797,14 @@ function fmtTime(ms) {
       return { ok: false, path: '离线单文件版（仅编辑）', version: '需启动 node server.js 判题',
         standards: standards.map(function (id) { return { id: id, label: id, ok: true }; }) };
     }
+    const compilers = { gdb: { ok: false, path: '', version: '' } };
+    App.LANG_ORDER.forEach(function (lang) {
+      compilers[lang] = mk(STD_FALLBACK[lang] || ['latest']);
+      compilers[lang].required = !!(App.LANGS[lang] && App.LANGS[lang].required);
+    });
     return {
       offline: true, platform: navigator.platform || 'browser', arch: '',
-      compilers: {
-        c: mk(STD_FALLBACK.c), cpp: mk(STD_FALLBACK.cpp), python: mk(STD_FALLBACK.python), java: mk(STD_FALLBACK.java), go: mk(STD_FALLBACK.go),
-        gdb: { ok: false, path: '', version: '' }
-      }
+      compilers: compilers
     };
   }
   App.offlineEnv = offlineEnv;
@@ -1007,16 +1131,19 @@ function fmtTime(ms) {
     meta = meta || {};
     opts = opts || {};
     const selectable = !!opts.selectable;
-    const head = '<div class="table-wrap"><table class="tbl compact"><thead><tr>' +
-      (selectable ? '<th class="select-th"><input type="checkbox" id="selectAllProblems" title="全选当前筛选"></th>' : '') +
-      '<th>题目</th>' +
-      App.LANG_ORDER.map(function (l) { return '<th class="lang-th">' + LANGS[l].name + '</th>'; }).join('') +
-      '<th class="right">运行时间</th><th class="right">内存</th><th class="right">最后提交时间</th><th class="right">提交代码</th></tr></thead><tbody>';
+    const displayLangs = (Array.isArray(opts.langs) ? opts.langs : App.LANG_ORDER).filter(function (l) { return !!LANGS[l]; }).slice(0, 34);
+    const head = '<div class="table-wrap"><table class="tbl compact sticky-problems' + (selectable ? ' has-select' : '') + '"><thead><tr>' +
+      (selectable ? '<th class="select-th stick-col stick-select"><input type="checkbox" id="selectAllProblems" title="全选当前筛选"></th>' : '') +
+      '<th class="stick-col stick-pid">编号</th><th class="stick-col stick-title">题目</th>' +
+      displayLangs.map(function (l) {
+        return '<th class="lang-th" title="' + esc(LANGS[l].name) + '">' + esc(LANGS[l].name) + '</th>';
+      }).join('') +
+      '<th class="right">运行时间</th><th class="right">内存</th><th class="right">最后提交时间</th><th class="right stick-right">提交代码</th></tr></thead><tbody>';
     const rows = problems.map(function (p) {
       const m = meta[p.id] || { langs: {}, latest: null };
       const latest = m.latest;
       const starText = App.stars(p.difficultyStars);
-      const langCells = App.LANG_ORDER.map(function (l) {
+      const langCells = displayLangs.map(function (l) {
         const info = m.langs[l];
         if (!info) return '<td class="lang-cell"><span class="st st-none">·</span></td>';
         const st = info.ac ? 'ac' : (info.last || '');
@@ -1029,15 +1156,16 @@ function fmtTime(ms) {
       }).join('');
       const latestDone = latest && (!latest.phase || latest.phase === 'done');
       return '<tr data-id="' + esc(p.id) + '">' +
-        (selectable ? '<td class="select-cell"><input type="checkbox" class="row-select" value="' + esc(p.id) + '" title="选择此题"></td>' : '') +
-        '<td><div><a class="ptitle" href="#/problem/' + esc(p.id) + '"><span class="pid">' + esc(p.id) + '</span>' + esc(p.title) + '</a>' +
+        (selectable ? '<td class="select-cell stick-col stick-select"><input type="checkbox" class="row-select" value="' + esc(p.id) + '" title="选择此题"></td>' : '') +
+        '<td class="stick-col stick-pid nowrap"><span class="pid">' + esc(p.id) + '</span></td>' +
+        '<td class="stick-col stick-title"><div><a class="ptitle" href="#/problem/' + esc(p.id) + '">' + esc(p.title) + '</a>' +
           (starText ? ' <span class="stars" title="难度指数 ' + esc(p.difficultyStars) + ' / 5">' + starText + '</span>' : '') + '</div>' +
         '<div class="ptags">' + tags + '<span class="src-sm">' + esc(p.source || '') + '</span></div></td>' +
         langCells +
         '<td class="right small">' + (latestDone ? fmtTime(latest.timeMs) : '—') + '</td>' +
         '<td class="right small">' + (latestDone ? fmtMem(latest.memoryKB) : '—') + '</td>' +
         '<td class="right small nowrap">' + (latest ? fmtDate(latest.createdAt) : '—') + '</td>' +
-        '<td class="right small mono">' + (latest ? '<a href="#/submission/' + esc(latest.sid) + '">' + esc(latest.sid) + '</a>' : '—') + '</td>' +
+        '<td class="right small mono stick-right">' + (latest ? '<a href="#/submission/' + esc(latest.sid) + '">' + esc(latest.sid) + '</a>' : '—') + '</td>' +
         '</tr>';
     }).join('');
     return head + rows + '</tbody></table></div>';

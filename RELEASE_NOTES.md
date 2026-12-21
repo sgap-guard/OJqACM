@@ -3,6 +3,41 @@
 > 本文件按版本记录功能清单与已知限制，可直接用作 AtomGit「发行版 / Release」的说明正文。
 > 项目性质、安全边界与协作约定以 [`README.md`](README.md) 与 [`SECURITY.md`](SECURITY.md) 为准。
 
+
+---
+
+## v1.1.0（2026-12-21）
+
+**一句话**：判题语言从 5 门扩展到 34 门，首页、题单详情与模拟考试的语言列支持在设置页选择最多 8 个，并补齐语言安装、路径检测与许可证文档。
+
+### 多语言判题
+
+- **34 门语言**：C、C++、Java、Python、PyPy3、C#、Kotlin、Scala、Go、Rust、Swift、Objective-C、D、Pascal、Ruby、PHP、JavaScript、TypeScript、Racket、Common Lisp、Haskell、OCaml、Lua、Perl、AWK、Octave、R、Ada、Nim、Prolog、Mono、Crystal、Vala、汇编。
+- **必装与可选**：C/C++/Python 标记为必装；其余 31 门只检测、不强制安装，未检测到时只显示不可用，不阻止服务启动。
+- **标准**：Java 固定 17 / 21 / 27 三档并按 `javac --release` 实测；C# 固定 .NET 10.0 LTS，只认 10.x SDK；其余语言使用本机检测到的最新版本。
+- **运行方式**：原有 C/C++/Python/Java/Go 继续优先走 isolate；新增语言走本机进程，避免 isolate 未接入导致直接不可用。
+
+### 首页、题单与考试表格
+
+- **语言列可选**：设置页新增「题库 / 题单 / 考试语言列（最多 8 个）」，勾选超过 8 个会阻止并提示。
+- **统一生效**：首页题库、登录态首页、题单详情和模拟考试共用同一套语言列设置；当前选择保存在浏览器 `ojq.homeLangs`。
+- **固定列保留**：编号、题目、提交代码列固定，语言列可横向滚动，「最后提交时间」列始终保留。
+- **修复**：登录态首页原先走批量选择渲染分支时漏传 `langs`，导致设置后仍显示全部 34 列；现已补传 `App.homeLangs()`。
+
+### 设置、安装与许可证
+
+- **路径检测**：设置页显示 34 门语言和 GDB 的检测状态，并增加每门语言的路径输入；环境列表、路径配置和模板标签限高滚动。
+- **README 安装指南**：34 门语言逐门使用 `<details>` 给出 apt、dnf、Windows 安装方式，并包含 Node.js 安装与一键检查命令。
+- **许可证**：README 新增语言运行时许可证表；`third-party.md` 新增 34 种语言运行时许可证、版权归属与来源。
+
+### 验证与限制
+
+- 已通过全部 JavaScript `node --check`、`node build-offline.js`（约 1844.5 KB）、`git diff --check` 与仓库跟踪文件无 CRLF 检查。
+- `/api/env` 返回 34 门语言与 GDB，共 35 个编译器对象；必装语言为 C/C++/Python。
+- `/api/run` 实际跑通 PyPy3、Rust、C#（.NET 10）的 AC 链路。
+- 其余新增语言已完成检测与编译/运行命令接线，但未逐门实跑；新增语言走本机进程，不进入 isolate。
+- 未执行推送、创建 Release 或创建 tag；由仓库维护者自行提交与发布。
+
 ---
 
 ## v1.0.10（2026-12-19）
