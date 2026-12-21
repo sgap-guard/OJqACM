@@ -9,6 +9,7 @@
 # 用法：
 #   bash tools/isolate-setup.sh                    # 普通用户运行，脚本自动通过 sudo 提权
 #   bash tools/isolate-setup.sh --detect           # 只检测发行版 / 源套件 / isolate 状态，不安装
+#   bash tools/isolate-setup.sh --repair           # 不重装，只修复普通用户执行权限并验签
 #   sudo bash tools/isolate-setup.sh               # 已经是 root 也可以
 #   sudo OJ_USER=alice bash tools/isolate-setup.sh # 指定要验签的普通用户（默认自动取当前普通用户）
 #   sudo ISOLATE_SUITE=noble-isolate bash tools/isolate-setup.sh  # 手动指定 apt 源套件
@@ -237,14 +238,15 @@ print_detect() {
     printf '处理建议  : ISOLATE_SUITE=<套件> 手动指定，例如 ISOLATE_SUITE=noble-isolate\n'
   fi
   print_isolate_status
-  printf '提示      : 正式安装 / 修复权限运行 bash tools/isolate-setup.sh\n'
+  printf '提示      : 正式安装运行 bash tools/isolate-setup.sh；权限修复运行 bash tools/isolate-setup.sh --repair\n'
 }
 
 usage() {
   cat <<'EOF'
-用法: bash tools/isolate-setup.sh [--detect]
+用法: bash tools/isolate-setup.sh [--detect|--repair]
 
   --detect       只检测系统、源套件与 isolate 状态，不安装、不需要 root
+  --repair       不重装 isolate，只重新授权当前普通用户/服务用户并验签
   -h, --help     显示本帮助
 
 支持范围:
@@ -262,6 +264,7 @@ MODE="install"
 for arg in "$@"; do
   case "$arg" in
     --detect|--check|detect) MODE="detect" ;;
+    --repair|repair) MODE="repair" ;;
     -h|--help|help) usage; exit 0 ;;
     *) warn "忽略未知参数：$arg" ;;
   esac
@@ -308,8 +311,12 @@ fi
 [ -n "$OJ_USER" ] || OJ_USER="$(id -un 2>/dev/null || true)"
 [ -n "$OJ_USER" ] || die "无法判断要验签的用户，请显式指定：sudo OJ_USER=<用户名> bash tools/isolate-setup.sh"
 id "$OJ_USER" >/dev/null 2>&1 || die "用户不存在：$OJ_USER"
+if [ "$OJ_USER" = "root" ]; then
+  die "目标用户被解析为 root。请用 sudo OJ_USER=<运行 OJ 的普通用户名> bash tools/isolate-setup.sh [--repair]，或直接用普通用户运行脚本；root 目标不会解决普通用户权限问题。"
+fi
 log "目标用户：$OJ_USER（服务用该账号运行，也是沙箱的执行者）"
 
+if [ "$MODE" = "install" ]; then
 # ---------- 1. 基础依赖（先 ca-certificates，再 curl / acl） ----------
 export DEBIAN_FRONTEND=noninteractive
 log "更新软件源索引"
@@ -362,10 +369,19 @@ log "apt update && apt install isolate"
 apt-get update -y || die "apt-get update 失败（isolate 源可能不可达，请检查网络代理）"
 apt-get install -y isolate || die "isolate 安装失败；可检查 $SOURCE_FILE 与 $KEYRING_FILE 后重试，或临时改用本机进程判题"
 
+fi
+
 ISOLATE_BIN="$(command -v isolate || true)"
-[ -n "$ISOLATE_BIN" ] || die "isolate 已安装但不在 PATH 中，请检查 /usr/bin/isolate"
+[ -n "$ISOLATE_BIN" ] || die "未找到 isolate：若尚未安装，先运行 bash tools/isolate-setup.sh；若已安装但不在 PATH，请检查 /usr/bin/isolate"
 ISOLATE_BIN="$(readlink -f "$ISOLATE_BIN")"
+SUITE="${SUITE:-已安装的 isolate 包}"
 log "isolate 路径：$ISOLATE_BIN（权限 $(stat -c '%a %U:%G' "$ISOLATE_BIN")）"
+
+if [ "$MODE" = "repair" ] && ! command -v setfacl >/dev/null 2>&1; then
+  log "修复权限需要 acl 包，正在安装"
+  apt-get update -y >/dev/null 2>&1 || warn "apt-get update 失败，继续尝试安装 acl"
+  apt-get install -y acl || warn "acl 安装失败，将只依赖 isolate 组授权"
+fi
 
 # ---------- 5.5 授权普通用户执行 isolate ----------
 # Debian/Ubuntu 包把 isolate 装成 4754 root:isolate（setuid root，只有 root 与 isolate 组
@@ -374,12 +390,12 @@ log "isolate 路径：$ISOLATE_BIN（权限 $(stat -c '%a %U:%G' "$ISOLATE_BIN")
 #   - setfacl -m u:<user>:r-x：立即生效，适合已经在运行 OJ 服务的窗口（5a）；
 #   - usermod -aG isolate <user>：随 apt 升级保留，但需要重新登录 / 新终端才生效（5b）。
 log "授权 $OJ_USER 执行 isolate"
-MODE="$(stat -c '%a' "$ISOLATE_BIN")"
+FILE_MODE="$(stat -c '%a' "$ISOLATE_BIN")"
 OWNER="$(stat -c '%U:%G' "$ISOLATE_BIN")"
-case "$MODE" in
+case "$FILE_MODE" in
   4???) : ;;
   *)
-    warn "isolate 当前权限为 $MODE $OWNER，缺少 setuid 位；恢复为包默认的 4754 root:isolate"
+    warn "isolate 当前权限为 $FILE_MODE $OWNER，缺少 setuid 位；恢复为包默认的 4754 root:isolate"
     chown root:isolate "$ISOLATE_BIN" 2>/dev/null || chown root:root "$ISOLATE_BIN" || true
     chmod 4754 "$ISOLATE_BIN" || warn "设置 setuid 位失败，请手动执行：sudo chown root:isolate $ISOLATE_BIN && sudo chmod 4754 $ISOLATE_BIN"
     ;;
@@ -439,8 +455,13 @@ BOX_ID=9
 INIT_ARGS="--box-id=$BOX_ID"
 [ "$CGBOX" = "1" ] && INIT_ARGS="$INIT_ARGS --cg"
 BOX_DIR="$(su -s /bin/sh "$OJ_USER" -c "'$ISOLATE_BIN' $INIT_ARGS --init" 2>/dev/null || true)"
+if [ -z "$BOX_DIR" ] && [ "$CGBOX" = "1" ]; then
+  warn "cgroup 模式创建沙箱失败，改用 rlimit 模式重试（不影响隔离，内存限额精度略低）"
+  INIT_ARGS="--box-id=$BOX_ID"
+  BOX_DIR="$(su -s /bin/sh "$OJ_USER" -c "'$ISOLATE_BIN' $INIT_ARGS --init" 2>/dev/null || true)"
+fi
 if [ -z "$BOX_DIR" ]; then
-  warn "普通用户创建沙箱失败（box 目录权限或 subuid/subgid 映射问题）"
+  die "普通用户 $OJ_USER 仍无法创建 isolate 沙箱。请以该用户运行 'bash tools/isolate-setup.sh --detect' 查看状态；修复权限用 'sudo OJ_USER=$OJ_USER bash tools/isolate-setup.sh --repair'；若该账户没有 sudo，请改用本机进程判题（无需 isolate）。"
 else
   printf 'ok\n' > "$BOX_DIR/box/in.txt" 2>/dev/null || warn "无法写入 box 目录：$BOX_DIR/box"
   su -s /bin/sh "$OJ_USER" -c "'$ISOLATE_BIN' $INIT_ARGS --env=PATH=/usr/bin:/bin \
@@ -456,5 +477,6 @@ isolate 安装完成（apt 源：$REPO_URI，套件：$SUITE）。接下来：
   1. 若 OJ 服务正在运行，进入「设置 → 判题执行方式」点「重新检测 isolate」，后端应变为 isolate 沙箱；
      没有运行则直接启动服务（./start-local.sh），启动横幅会显示「判题隔离 : isolate 沙箱已启用」。
   2. 判题后可在提交详情看到判题后端标记（isolate / local）。
-  3. 卸载：sudo apt purge isolate，并删除 $SOURCE_FILE 与 $KEYRING_FILE；服务会自动回退本机进程。
+  3. 若仍提示普通用户没有权限：运行 sudo OJ_USER=$OJ_USER bash tools/isolate-setup.sh --repair；没有 sudo 权限时改用本机进程判题。
+  4. 卸载：sudo apt purge isolate，并删除 $SOURCE_FILE 与 $KEYRING_FILE；服务会自动回退本机进程。
 EOF

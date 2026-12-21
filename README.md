@@ -97,7 +97,7 @@ D:\OJqACM
 ├─ THIRD_PARTY_NOTICE      # 第三方依赖许可证原文
 ├─ third-party.md          # 第三方组件与版权清单（运行时依赖 / 未使用的库 / 版权归属）
 ├─ tools/
-│  └─ isolate-setup.sh     # Debian / Ubuntu 一次性安装 isolate 沙箱（需 root，见 12.3）
+│  └─ isolate-setup.sh     # Debian / Ubuntu 安装 isolate 沙箱（安装/修复需 sudo，见 12.3）
 ├─ public/
 │  ├─ index.html
 │  ├─ style.css
@@ -136,7 +136,7 @@ D:\OJqACM
 
 ### 3.1 环境要求
 
-- Node.js：开发与测试版本为 **v26.13.1**，建议 Node 22 及以上（自动读取浏览器 Cookie 依赖新版 Node 的 SQLite 能力）。如果还没有安装 Node.js，按 3.1.1 操作；下面以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12），安装后至少应满足 `node -v` 为 v22 及以上。
+- Node.js：开发与测试版本为 **v26.13.1**，最低 Node 20；自动读取浏览器 Cookie 的 `node:sqlite` 能力建议使用 Node 22.5 及以上。如果还没有安装 Node.js，按 3.1.1 操作；下面以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12），安装后至少应满足 `node -v` 为 v20 及以上。
 - 编译器（Windows 默认搜索位置）：
   - C / C++：`D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`
   - Python：`D:\Program Files\Python315\python.exe`
@@ -146,12 +146,12 @@ D:\OJqACM
 - 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
 - 判题后端：
   - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
-  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5 步的授权不能省，否则普通用户会报“权限不够”）。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题固定进沙箱；未安装、权限不足或探测失败时才回退本机进程。若 isolate 已可用但编译器不在沙箱可见路径内，本次提交会明确失败，不会改走本机。
+  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5a/5b 步的授权不能省，否则普通用户会报“权限不够”）。**安装时需要一次 sudo / root 用于 setuid、ACL 与用户组授权；OJ 服务本身不需要 root。** 如果安装完成但普通用户仍无权限，运行 `sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair`，脚本会只修复授权并验签。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题固定进沙箱；未安装、权限不足或探测失败时才回退本机进程。若 isolate 已可用但编译器不在沙箱可见路径内，本次提交会明确失败，不会改走本机。
   - **macOS**：开发与实机验证环境以 Linux / Windows 为主，macOS 上可启动服务、编辑题目与浏览页面，但以下能力受限：不提供 isolate 沙箱与 Linux 的 ACL / cgroup 授权，判题只能走本机进程；`prlimit`、`/proc` 内存采样、`taskkill` 等 Linux / Windows 专用路径不可用，进程树清理与内存统计可能不完整；Go、GCC、OpenJDK 需自行安装并保证命令在 `PATH` 中；Windows 启动/停止脚本与 `start-local.bat` 不可用，只能使用 `./start-local.sh` 或 `node server.js`。macOS 未做完整实机回归，遇到问题请按本机工具链实际路径在设置页覆盖。
 
 ### 3.1.1 安装 Node.js（Windows / Debian / Fedora）
 
-如果 `node -v` 已经输出 v22 或更高版本，可以跳过本节。Linux 的 Debian / Ubuntu 和 Fedora **优先使用各自发行版的官方软件源**；只有官方源提供的版本低于 v22 时，才用 Node 官方二进制作为备选。Windows 和 Linux 备选路径以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12 查询）。项目开发测试版本是 v26.13.1，安装后如遇异常，请在 AtomGit 提交 Issue。
+如果 `node -v` 已经输出 v20 或更高版本，可以跳过本节。Linux 的 Debian / Ubuntu 和 Fedora **优先使用各自发行版的官方软件源**；只有官方源提供的版本低于 v20 时，才用 Node 官方二进制作为备选。Windows 和 Linux 备选路径以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12 查询）。项目开发测试版本是 v26.13.1，安装后如遇异常，请在 AtomGit 提交 Issue。
 
 > 本节只解决 Node.js 运行时安装。**Fedora 仍不是本项目的判题后端支持发行版**；在 Fedora 上判题使用本机进程，不安装 isolate（见上文与第 12 节）。
 
@@ -200,9 +200,9 @@ sudo apt install -y nodejs npm
 node -v
 ```
 
-如果 `node -v` 已经是 v22 或更高版本，安装完成，不需要再装二进制包。
+如果 `node -v` 已经是 v20 或更高版本，安装完成，不需要再装二进制包。
 
-如果低于 v22，保留已安装的 apt 包，再用 Node 官方二进制作为备选：
+如果低于 v20，保留已安装的 apt 包，再用 Node 官方二进制作为备选：
 
 ```bash
 sudo apt install -y curl xz-utils
@@ -240,9 +240,9 @@ sudo dnf install -y nodejs npm
 node -v
 ```
 
-如果 `node -v` 已经是 v22 或更高版本，安装完成，不需要再装二进制包。
+如果 `node -v` 已经是 v20 或更高版本，安装完成，不需要再装二进制包。
 
-如果低于 v22，保留已安装的 dnf 包，再用 Node 官方二进制作为备选：
+如果低于 v20，保留已安装的 dnf 包，再用 Node 官方二进制作为备选：
 
 ```bash
 sudo dnf install -y curl xz
@@ -276,7 +276,7 @@ npm -v
 
 预期：
 
-- `node -v` 最低要求是 v22.x；Windows 或 Linux 备选二进制路径应输出 `v26.15.0`，Linux 官方源可能是其他 v22+ 版本。
+- `node -v` 最低要求是 v20.x；Windows 或 Linux 备选二进制路径应输出 `v26.15.0`，Linux 官方源可能是其他 v20+ 版本。
 - `npm -v` 能输出版本号即可；Linux 官方源安装的是发行版打包的 npm，Windows 与官方二进制自带 npm。
 - 再检查 Node 的 SQLite 能力（项目读取浏览器 Cookie 需要）：
 
@@ -284,7 +284,7 @@ npm -v
 node -e "require('node:sqlite'); console.log('node:sqlite OK')"
 ```
 
-Node 22 可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要能随后看到 `node:sqlite OK`。看到 `node:sqlite OK` 即通过。检查可执行文件路径：Linux 使用 `command -v node`，Windows PowerShell 使用 `Get-Command node`。如果版本仍是旧版，先关闭并重开终端；Linux 还可以执行 `hash -r`。使用官方二进制备选时，确认 `/usr/local/bin` 在 `PATH` 中位于 `/usr/bin` 之前；如果官方源版本已经达标，以 `command -v node` 指向发行版安装路径为准。
+Node 22.5 及以上可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要能随后看到 `node:sqlite OK`。Node 20 / 22.0–22.4 不含 `node:sqlite`，自动读取 Cookie 不可用，请手动粘贴 Cookie；不影响服务启动与判题。检查可执行文件路径：Linux 使用 `command -v node`，Windows PowerShell 使用 `Get-Command node`。如果版本仍是旧版，先关闭并重开终端；Linux 还可以执行 `hash -r`。使用官方二进制备选时，确认 `/usr/local/bin` 在 `PATH` 中位于 `/usr/bin` 之前；如果官方源版本已经达标，以 `command -v node` 指向发行版安装路径为准。
 
 
 ### 3.1.2 安装编译器、调试器、JDK 与 Python（Windows / Debian / Fedora）
@@ -640,7 +640,7 @@ java -version
 
 - **apt**：`sudo apt install -y nodejs npm`，验证 `node --version`。
 - **dnf**：`sudo dnf install -y nodejs npm`。
-- **Windows**：安装 Node.js LTS <https://nodejs.org>，验证 `node --version`。项目要求 Node 22 及以上，推荐 26 LTS。
+- **Windows**：安装 Node.js LTS <https://nodejs.org>，验证 `node --version`。项目要求 Node 20 及以上；自动读取 Cookie 建议 Node 22.5+，推荐 26 LTS。
 </details>
 
 <details>
@@ -1346,8 +1346,26 @@ bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部�
 # 或者：sudo bash tools/isolate-setup.sh
 ```
 
-- 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。
+- 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。脚本会自动加入 `isolate` 组并设置 ACL；ACL 立即生效，组成员资格需要重新登录或新终端才生效。
 - 没有 sudo 权限的账户请让管理员用 root 执行；脚本默认自动取当前普通用户（`OJ_USER` → `SUDO_USER` → `SUDO_UID` → `logname` / `id -un`），也可以用 `OJ_USER=<用户名>` 指定；如果 OJ 服务由其他账号运行，必须指定为该服务账号。
+
+#### 12.3.1 普通用户仍然提示“没有权限”
+
+这通常不是 isolate 二进制没装好，而是 **服务用户没有执行权限，或目标用户被解析成了 root**。以运行 OJ 服务的普通用户身份执行（不要在 root shell 里直接运行）：
+
+```bash
+cd /path/to/OJqACM
+sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair
+```
+
+`--repair` 不重新安装包，只做三件事：恢复 `/usr/bin/isolate` 的 `4754 root:isolate`、给服务用户设置 ACL、把服务用户加入 `isolate` 组，然后以该用户实际运行 `--version`、`--init` 与沙箱内读写验签。完成后在设置页点「重新检测 isolate」。
+
+如果仍然失败：
+
+- 运行 `ls -l /usr/bin/isolate`，应为 `-rwsr-xr-- root isolate`；`getfacl /usr/bin/isolate` 应看到服务用户的 `r-x` ACL。
+- 如果 `/usr` 所在文件系统以 `nosuid` 挂载，setuid 会被忽略，脚本会警告；这种系统只能改用本机进程判题，不能靠改权限解决。
+- 如果该账户没有 sudo 权限，无法完成 setuid/ACL/组授权；请请管理员执行上面的修复命令，或直接使用本机进程判题（功能可用，但没有文件系统/网络隔离）。
+- 不要用 root 运行 OJ 服务来绕过权限问题；脚本会拒绝把 `OJ_USER=root` 当作目标用户。
 
 先自测当前机器（不需要 root，也不改动系统）：
 

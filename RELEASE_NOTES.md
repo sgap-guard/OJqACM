@@ -27,6 +27,8 @@
 ### 设置、安装与许可证
 
 - **路径检测**：设置页显示 34 门语言和 GDB 的检测状态，并增加每门语言的路径输入；环境列表、路径配置和模板标签限高滚动。
+- **Node.js 最低版本**：调整为 20；`node:sqlite` 自动读取 Cookie 仍建议 22.5+，低于该版本可手动粘贴 Cookie，不影响服务与判题。
+- **非 root 权限修复**：`tools/isolate-setup.sh --repair` 只重做 ACL / isolate 组 / setuid 验签；普通用户服务不需要以 root 运行，安装与授权仍需一次 sudo。
 - **README 安装指南**：34 门语言逐门使用 `<details>` 给出 apt、dnf、Windows 安装方式，并包含 Node.js 安装与一键检查命令。
 - **许可证**：README 新增语言运行时许可证表；`third-party.md` 新增 34 种语言运行时许可证、版权归属与来源。
 
@@ -228,6 +230,6 @@
 
 ### 安装与升级
 
-- **环境**：Node.js 22 及以上（开发与测试版本 v26.13.1）；判题需要本机已装 gcc / g++ / python3 / javac。
+- **环境**：Node.js 20 及以上（开发与测试版本 v26.13.1；自动读取 Cookie 建议 Node 22.5+）；判题需要本机已装 gcc / g++ / python3 / javac。
 - **启动**：Windows 双击 `start-local.bat`，Linux / macOS / Git Bash 运行 `./start-local.sh`；默认地址 `http://localhost:28500`，默认账号 `user` / `user`。
 - **升级**：替换代码后重启服务即可，运行时数据在 `data/`（`runs/` 为判题临时目录）；升级前建议备份 `data/` 与 `data/uploads/`。

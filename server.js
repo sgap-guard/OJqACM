@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) SGAP
 
+
 'use strict';
+
+// Node.js 最低版本：20（node:sqlite 自动读取 Cookie 另需 22.5+，不影响服务与判题）。
+const NODE_MAJOR = parseInt(String(process.versions.node || '0').split('.')[0], 10);
+if (!(NODE_MAJOR >= 20)) {
+  console.error('错误：OJqACM 需要 Node.js 20 及以上，当前为 v' + process.versions.node + '。');
+  process.exit(1);
+}
 
 const http = require('http');
 const fs = require('fs');
