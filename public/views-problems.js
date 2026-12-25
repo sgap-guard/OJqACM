@@ -7,7 +7,7 @@
   const S = App.S;
   const esc = App.esc;
 
-  const listFilters = App.listFilters = { kw: '', source: '', tag: '', status: '' };
+  const listFilters = App.listFilters = { kw: '', source: '', tag: '', status: '', page: 1, pageSize: 20 };
 
   function examWindow(list) {
     if (!list || list.mode !== 'exam') return false;
@@ -86,6 +86,7 @@
       '<div class="page-sub">共 ' + S.problems.length + ' 题 · 游客只读 · 登录后可提交代码、保存草稿和查看个人记录</div></div>' +
       '<span class="spacer"></span><button class="btn primary" id="guestProblemsLogin">登录 / 注册</button></div>' +
       '<div class="filters">' +
+      '<input id="problemSearchOpen" class="input search-launch" readonly placeholder="分类搜索题目（按 /）">' +
       '<input id="fKw" class="input" placeholder="搜索题号 / 标题 / 标签 / 知识点" value="' + esc(state.kw) + '">' +
       '<select id="fSource" class="select"><option value="">全部来源</option>' +
       sources.map(function (s) { return '<option value="' + esc(s) + '"' + (state.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
@@ -94,22 +95,35 @@
       tags.map(function (t) { return '<option value="' + esc(t) + '"' + (state.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
       '</select></div>' +
       '<div id="problemTableBox"></div>' +
+      '<div id="problemPager"></div>' +
       '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
     );
     const box = App.$('#problemTableBox');
+    const pager = App.$('#problemPager');
     const countInfo = App.$('#countInfo');
     function render() {
-      const rows = filtered();
-      box.innerHTML = App.problemsTableHTML(rows, {}, { langs: App.homeLangs() });
+      const all = filtered();
+      const slice = App.pageSlice(all, state.page, state.pageSize);
+      state.page = slice.page;
+      state.pageSize = slice.pageSize;
+      box.innerHTML = App.problemsTableHTML(slice.rows, {}, { langs: App.homeLangs() });
       App.bindProblemsTable(box);
-      countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 游客只读';
+      pager.innerHTML = App.pagerHTML(slice);
+      App.bindPager(pager, {
+        total: slice.total, page: slice.page, pageSize: slice.pageSize,
+        onChange: function (next) { state.page = next.page; state.pageSize = next.pageSize; render(); }
+      });
+      countInfo.textContent = slice.total
+        ? '显示 ' + slice.start + '–' + slice.end + ' / ' + slice.total + ' 题 · 游客只读'
+        : '没有符合条件的题目 · 游客只读';
     }
     render();
+    App.bindProblemSearchLauncher('problemSearchOpen', { problems: S.problems, title: '分类搜索题目' });
     App.$('#fKw').addEventListener('input', App.debounce(function (e) {
-      state.kw = e.target.value; render();
+      state.kw = e.target.value; state.page = 1; render();
     }, 120));
-    App.$('#fSource').addEventListener('change', function (e) { state.source = e.target.value; render(); });
-    App.$('#fTag').addEventListener('change', function (e) { state.tag = e.target.value; render(); });
+    App.$('#fSource').addEventListener('change', function (e) { state.source = e.target.value; state.page = 1; render(); });
+    App.$('#fTag').addEventListener('change', function (e) { state.tag = e.target.value; state.page = 1; render(); });
     App.$('#guestProblemsLogin').addEventListener('click', function () {
       App.showLogin('登录后可提交代码并查看个人记录');
     });
@@ -166,6 +180,7 @@
       '<a class="btn" href="#/new-problem">添加题目</a>' +
       '<button class="btn ghost" id="reloadBtn">刷新</button></div>' +
       '<div class="filters">' +
+      '<input id="problemSearchOpen" class="input search-launch" readonly placeholder="分类搜索题目（按 /）">' +
       '<input id="fKw" class="input" placeholder="搜索题号 / 标题 / 标签 / 知识点" value="' + esc(listFilters.kw) + '">' +
       '<select id="fSource" class="select"><option value="">全部来源</option>' +
       sources.map(function (s) { return '<option value="' + esc(s) + '"' + (listFilters.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
@@ -186,9 +201,11 @@
       '<button class="btn danger small" id="batchDelete">批量删除</button>' +
       '<button class="btn ghost small" id="batchClear">取消选择</button></div>' +
       '<div id="problemTableBox"></div>' +
+      '<div id="problemPager"></div>' +
       '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
     );
     const box = App.$('#problemTableBox');
+    const pager = App.$('#problemPager');
     const countInfo = App.$('#countInfo');
     const selected = new Set();
 
@@ -241,19 +258,30 @@
     }
 
     function render() {
-      const rows = filtered();
-      box.innerHTML = App.problemsTableHTML(rows, meta, { selectable: true, langs: App.homeLangs() });
+      const all = filtered();
+      const slice = App.pageSlice(all, listFilters.page, listFilters.pageSize);
+      listFilters.page = slice.page;
+      listFilters.pageSize = slice.pageSize;
+      box.innerHTML = App.problemsTableHTML(slice.rows, meta, { selectable: true, langs: App.homeLangs() });
       App.bindProblemsTable(box);
-      bindSelection(rows);
-      countInfo.textContent = '显示 ' + rows.length + ' / ' + S.problems.length + ' 题 · 状态按当前用户「' + S.user + '」统计';
+      bindSelection(slice.rows);
+      pager.innerHTML = App.pagerHTML(slice);
+      App.bindPager(pager, {
+        total: slice.total, page: slice.page, pageSize: slice.pageSize,
+        onChange: function (next) { listFilters.page = next.page; listFilters.pageSize = next.pageSize; render(); }
+      });
+      countInfo.textContent = slice.total
+        ? '显示 ' + slice.start + '–' + slice.end + ' / ' + slice.total + ' 题 · 状态按当前用户「' + S.user + '」统计'
+        : '没有符合条件的题目 · 状态按当前用户「' + S.user + '」统计';
     }
     render();
+    App.bindProblemSearchLauncher('problemSearchOpen', { problems: S.problems, title: '分类搜索题目' });
     App.$('#fKw').addEventListener('input', App.debounce(function (e) {
-      listFilters.kw = e.target.value; render();
+      listFilters.kw = e.target.value; listFilters.page = 1; render();
     }, 120));
-    App.$('#fSource').addEventListener('change', function (e) { listFilters.source = e.target.value; render(); });
-    App.$('#fTag').addEventListener('change', function (e) { listFilters.tag = e.target.value; render(); });
-    App.$('#fStatus').addEventListener('change', function (e) { listFilters.status = e.target.value; render(); });
+    App.$('#fSource').addEventListener('change', function (e) { listFilters.source = e.target.value; listFilters.page = 1; render(); });
+    App.$('#fTag').addEventListener('change', function (e) { listFilters.tag = e.target.value; listFilters.page = 1; render(); });
+    App.$('#fStatus').addEventListener('change', function (e) { listFilters.status = e.target.value; listFilters.page = 1; render(); });
     App.$('#fetchBtn').addEventListener('click', openFetchModal);
     App.$('#batchClear').addEventListener('click', function () {
       selected.clear();

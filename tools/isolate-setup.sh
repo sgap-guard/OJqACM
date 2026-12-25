@@ -10,9 +10,14 @@
 #   bash tools/isolate-setup.sh                    # 普通用户运行，脚本自动通过 sudo 提权
 #   bash tools/isolate-setup.sh --detect           # 只检测发行版 / 源套件 / isolate 状态，不安装
 #   bash tools/isolate-setup.sh --repair           # 不重装，只修复普通用户执行权限并验签
-#   sudo bash tools/isolate-setup.sh               # 已经是 root 也可以
-#   sudo OJ_USER=alice bash tools/isolate-setup.sh # 指定要验签的普通用户（默认自动取当前普通用户）
+#   sudo OJ_USER=alice bash tools/isolate-setup.sh # root shell 下显式指定要验签的普通用户
 #   sudo ISOLATE_SUITE=noble-isolate bash tools/isolate-setup.sh  # 手动指定 apt 源套件
+#
+# WSL（用户模型与普通 Ubuntu 相同）：
+#   - 普通用户直接运行本脚本即可，脚本会自动 sudo；
+#   - 只有确实需要 root shell 时才 sudo su / sudo -i；安装/修复仍应显式传
+#     OJ_USER=<普通用户>，或退出 root 后以普通用户运行；
+#   - WSL 登录就是 root：不需要 adduser，按 README 3.0.5 手动四步安装 isolate。
 #
 # 安装方式与 README 第 12.3 节保持一致：使用 isolate 官方 Debian 仓库（www.ucw.cz），
 # 不再从源码编译。步骤：
@@ -41,6 +46,20 @@ KEY_URL="https://www.ucw.cz/isolate/debian/signing-key.asc"
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m[提示] %s\033[0m\n' "$*"; }
 die() { printf '\033[1;31m[失败] %s\033[0m\n' "$*" >&2; exit 1; }
+
+# WSL 只增加提示，不改变 Debian / Ubuntu 的安装与授权逻辑。
+is_wsl() {
+  [ -n "${WSL_DISTRO_NAME:-}" ] && return 0
+  [ -r /proc/version ] && grep -qiE 'microsoft|wsl' /proc/version
+}
+
+print_wsl_hint() {
+  is_wsl || return 0
+  printf '\n[WSL 提示] 检测到 WSL（%s），按普通 Debian/Ubuntu 操作即可。\n' "${WSL_DISTRO_NAME:-未知发行版}"
+  printf '  普通用户直接运行本脚本，脚本会自动 sudo；不要把 OJ_USER 设为 root。\n'
+  printf '  如果当前是 root（例如执行过 sudo su），请退出 root 后运行，或显式：sudo OJ_USER=<普通用户名> bash tools/isolate-setup.sh。\n'
+  printf '  如果 WSL 登录就是 root：不需要 adduser，按 README 3.0.5 手动四步安装 isolate。\n'
+}
 
 # ---------- 发行版自动检测 ----------
 # 官方仓库的套件按发行版代号命名（jammy-isolate / noble-isolate / ...）。
@@ -217,6 +236,12 @@ print_isolate_status() {
 
 print_detect() {
   printf '系统      : %s\n' "${OS_PRETTY:-未知}（id=${OS_ID:-?}, version=${OS_VERSION:-?}, codename=${OS_CODENAME:-?}）"
+  if is_wsl; then
+    printf 'WSL       : 是（%s；用户模型与普通 Ubuntu 相同）\n' "${WSL_DISTRO_NAME:-未知发行版}"
+  else
+    printf 'WSL       : 否\n'
+  fi
+  printf '当前用户  : %s（uid=%s）\n' "$(id -un 2>/dev/null || echo '未知')" "$(id -u 2>/dev/null || echo '?')"
   if ! is_debian_family; then
     printf '支持范围  : 仅 Debian / Ubuntu 系（apt 源）\n'
     printf '当前系统  : %s 不在支持范围，判题请用本机进程（无需 isolate）\n' "${OS_PRETTY:-${OS_ID:-未知系统}}"
@@ -239,6 +264,7 @@ print_detect() {
   fi
   print_isolate_status
   printf '提示      : 正式安装运行 bash tools/isolate-setup.sh；权限修复运行 bash tools/isolate-setup.sh --repair\n'
+  print_wsl_hint
 }
 
 usage() {
@@ -252,6 +278,12 @@ usage() {
 支持范围:
   仅 Debian / Ubuntu 系（apt 源）。Fedora / Arch / RHEL 等其他发行版
   没有本项目支持的 isolate 安装路径，请直接使用本机进程判题。
+
+WSL:
+  WSL 按普通 Debian / Ubuntu 操作：普通用户直接运行本脚本，脚本会自动 sudo。
+  如果某些 WSL 只能用 sudo su 取得 root，可用它执行系统级安装；但不要设置
+  OJ_USER=root，安装/修复时请传 OJ_USER=<普通用户名>，或 exit 后以普通用户运行。
+  WSL 登录就是 root 时：不需要 adduser，按 README 3.0.5 手动四步安装 isolate。
 
 环境变量:
   OJ_USER=<用户>         要授权执行 isolate 的普通用户（默认自动取当前普通用户）
@@ -312,6 +344,7 @@ fi
 [ -n "$OJ_USER" ] || die "无法判断要验签的用户，请显式指定：sudo OJ_USER=<用户名> bash tools/isolate-setup.sh"
 id "$OJ_USER" >/dev/null 2>&1 || die "用户不存在：$OJ_USER"
 if [ "$OJ_USER" = "root" ]; then
+  if is_wsl; then print_wsl_hint; fi
   die "目标用户被解析为 root。请用 sudo OJ_USER=<运行 OJ 的普通用户名> bash tools/isolate-setup.sh [--repair]，或直接用普通用户运行脚本；root 目标不会解决普通用户权限问题。"
 fi
 log "目标用户：$OJ_USER（服务用该账号运行，也是沙箱的执行者）"

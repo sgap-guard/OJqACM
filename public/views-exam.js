@@ -512,6 +512,8 @@
       else if (e && now > e) banner += '<div class="notice-box">考试已结束，排行榜与答卷导出已完全公开。</div>';
     }
     const board = isExam ? computeStandings(list) : null;
+    let listPage = 1;
+    let listPageSize = 20;
 
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/lists">← 返回题单</a>' +
@@ -532,7 +534,9 @@
       (isExam && !guest && list.scoring !== 'points' ? '<button class="tab" data-tab="balloons">气球</button>' : '') + '</div>' +
       '<section id="tabProblems">' +
       (isExam ? '<div class="notice-box">考试模式：从本页题目链接进入后提交，且只有考试时间内提交才计入题单。' + esc(scoringLabel(list)) + '</div>' : '') +
-      App.problemsTableHTML(problems, meta, { langs: App.homeLangs() }) +
+      '<div class="problem-search-launch"><input id="listSearchOpen" class="input search-launch" readonly placeholder="分类搜索题目（按 /）"></div>' +
+      '<div id="listProblemBox"></div>' +
+      '<div id="listPager"></div>' +
       '</section>' +
       (isExam && !guest ? '<section id="tabBoard" hidden>' + leaderboardHTML(list, board) + '</section>' : '') +
       (!guest ? '<section id="tabClarify" hidden>' +
@@ -543,12 +547,31 @@
       (isExam && !guest && list.scoring !== 'points' ? '<section id="tabBalloons" hidden>' + balloonsHTML(list) + '</section>' : '')
     );
 
-    const listLinks = App.$$('#tabProblems a[href^="#/problem/"]');
-    listLinks.forEach(function (a) {
-      const href = a.getAttribute('href');
-      if (href.indexOf('?') < 0) a.setAttribute('href', href + '?list=' + encodeURIComponent(list.id));
+    function renderListProblems() {
+      const box = App.$('#listProblemBox');
+      const pager = App.$('#listPager');
+      if (!box || !pager) return;
+      const slice = App.pageSlice(problems, listPage, listPageSize);
+      listPage = slice.page;
+      listPageSize = slice.pageSize;
+      box.innerHTML = App.problemsTableHTML(slice.rows, meta, { langs: App.homeLangs() });
+      App.bindProblemsTable(box, 'list=' + encodeURIComponent(list.id));
+      App.$$('a[href^="#/problem/"]', box).forEach(function (a) {
+        const href = a.getAttribute('href');
+        if (href.indexOf('?') < 0) a.setAttribute('href', href + '?list=' + encodeURIComponent(list.id));
+      });
+      pager.innerHTML = App.pagerHTML(slice);
+      App.bindPager(pager, {
+        total: slice.total, page: slice.page, pageSize: slice.pageSize,
+        onChange: function (next) { listPage = next.page; listPageSize = next.pageSize; renderListProblems(); }
+      });
+    }
+    renderListProblems();
+    App.bindProblemSearchLauncher('listSearchOpen', {
+      problems: problems,
+      listId: list.id,
+      title: '分类搜索：' + list.name
     });
-    App.bindProblemsTable(App.$('#tabProblems'), 'list=' + encodeURIComponent(list.id));
     if (isExam) {
       const timer = App.$('#listCountdown');
       const now = Date.now();

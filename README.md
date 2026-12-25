@@ -1,14 +1,18 @@
 # OJqACM · 本地 Online Judge
 
+<p align="center">
+  <img src="public/favicon.ico" alt="OJqACM logo" width="112" height="112">
+</p>
+
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
 支持 34 种编程语言（C/C++/Python 为必装，其余只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
-- 在线版：`start-local.bat`（Windows）/ `./start-local.sh`（Linux / macOS / Git Bash），或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
+- 在线版：Windows 推荐 WSL（3.0）；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
 - 不需要 `npm install`，只需要 Node.js 和本机编译器
 - 许可证：**GPL-3.0-or-later**，全文见 [`LICENSE`](LICENSE)；第三方组件与版权归属见 [`third-party.md`](third-party.md)，各依赖许可证原文见 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)
 
-> **服务管理速查**：双击 `start-local.bat` 启动（Linux / macOS / Git Bash 用 `./start-local.sh`），双击 `stop.bat`（或 `./stop.sh`）**一次性结束全部服务**。服务默认只监听 `127.0.0.1`；局域网需自行修改监听并承担全部风险，禁止部署到公网。详见第 3 节与 `SECURITY.md`。
+> **服务管理速查**：Windows 推荐在 WSL 内运行 `./start-local.sh`；原生 Windows 双击 `start-local.bat`。停止用 `./stop.sh`（WSL / Linux / macOS / Git Bash）或 `stop.bat`（原生 Windows），**一次性结束全部服务**。服务默认只监听 `127.0.0.1`；局域网需自行修改监听并承担全部风险，禁止部署到公网。详见第 3 节与 `SECURITY.md`。
 
 ---
 
@@ -52,6 +56,7 @@
 ## 1. 功能一览
 
 - **题库 / 题单 / 考试**：紧凑表格展示 编号 / 题目 / 首页所选语言状态（最多 8 个）/ 运行时间 / 内存 / 最后一次提交时间 / 提交代码；编号、题目、提交列固定，语言列可左右滑动。首页、题单详情和模拟考试共用设置页选择的语言列（最多 8 个），最后提交时间列始终保留。
+- **分页与分类搜索**：首页题库、题单详情与模拟考试均支持每页 10 / 20 / 50 / 100 / 200 条，底部提供首页、上一页、下一页、末页和快速跳页；顶部搜索框或 `/` 键打开分类搜索弹窗，可按来源、标签、知识点、难度筛选并直接跳转题目。
 - **判题语言**：C、C++、Python、Java、PyPy3、C#、Kotlin、Scala、Go、Rust、Swift、Objective-C、D、Pascal、Ruby、PHP、JavaScript、TypeScript、Racket、Common Lisp、Haskell、OCaml、Lua、Perl、AWK、Octave、R、Ada、Nim、Prolog、Mono、Crystal、Vala、汇编，共 34 种；每种独立记录 AC 状态。C/C++/Python 为必装，其余只检测不强制；新增语言走本机进程（isolate 仅覆盖原有 5 门）。C / C++ 提交旁边提供 O2 优化开关。
 - **提交状态**：AC、WA、PE、CE、RE、TLE、MLE、OLE、SE，共 9 种。
 - **宽松比对**（默认）：忽略 CRLF 差异、每行末尾空格、文件末尾多余空行；若内容等价但排版不同则判 PE；否则 WA 并展示首个不同行的对比。题目可开启“严格比对”。
@@ -64,7 +69,7 @@
 - **题面分发导出**：整套题单/题库可导出为 **完整 A4 PDF**（浏览器打印另存），或导出 **题面包 zip**（Markdown 题面 + 样例 + 测试点文件），详见 6.4 与 6.8。
 - **重判（Rejudge）**：单条或按当前筛选批量重判，复用当前题目的测试点、分值与特殊评判配置，详见 6.5。
 - **通知中心**：判题完成、重判、导入结果等事件进入站内通知，含未读计数、一键已读与公告，详见 6.6。
-- **判题执行**：**Debian / Ubuntu 上检测到 isolate 可用时固定使用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**Windows、其他 Linux 发行版以及 isolate 未安装/不可用时才使用本机进程**。设置页只显示状态和「重新检测 isolate」，不提供 auto / local 切换，详见 5.3 与第 12 节。
+- **判题执行**：**WSL / Debian / Ubuntu 上检测到 isolate 可用时固定使用 isolate 沙箱**——编译与运行都在沙箱内（无网络、只读系统目录、看不到本机文件，时间 / 内存 / 进程数由 cgroup 硬限制）；**原生 Windows、其他 Linux 发行版以及 isolate 未安装/不可用时才使用本机进程**。设置页只显示状态和「重新检测 isolate」，不提供 auto / local 切换，详见 5.3 与第 12 节。
 - **比赛增强**：WebSocket 实时榜单（提交后排行榜无需手动刷新）、澄清（提问 / 回答 / 公告）、虚拟参赛（从当前时刻重新计时并标注「虚拟」）、气球统计（ACM 首次 AC 每题的彩色气球），详见 6.7。
 - **题面增强**：LaTeX 数学公式（`$...$` 行内、`$$...$$` 块级，自研 LaTeX→MathML，浏览器原生渲染，无 CDN 依赖）、图片上传（编辑页一键上传并插入 Markdown）、PDF 导出（单题或整套题单，浏览器打印生成 A4 题面），详见 6.8。
 - **难度指数**：每道题可设置 0–5 星难度，5 星为最难，0 星表示最简单/未设置；添加或编辑题目时为可选项目，题目列表与详情页显示星标。
@@ -72,6 +77,7 @@
 - **题单 / 考试**：自由练习或模拟考试；内置「基本算法与拔高算法（40 题）」题单，覆盖排序、前缀和、二分、动态规划、图论、莫队、BFS/DFS、记忆化搜索、最小生成树、红黑树、面向对象与数位 DP 等；每题 20 个测试点、每个 5 分；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON；可在题单页从 PTA / 牛客 / 洛谷 / VJudge 导入整份题单/考试。
 - **题库批量管理**：题库表格支持勾选题目，批量删除、加入现有题单，或创建新题单并加入；题单内题目顺序按选择顺序追加。
 - **题库 / 题单 / 考试语言列**：设置 →「题库 / 题单 / 考试语言列（最多 8 个）」勾选并保存；设置同时作用于首页题库、题单详情和模拟考试表格的语言列，题目详情、提交页和设置页仍支持全部 34 门语言。
+- **站点图标**：`public/favicon.ico` 为多尺寸 ICO，浏览器标签页与本地收藏使用同一图标；离线单文件版在构建时以 data URI 内联。
 - **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（代码框裁取壁纸局部）、可折叠代码大纲（struct/class 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、主要语言补全（C/C++/Python/Java/Go 的关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；其余语言使用通用高亮回退）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
@@ -100,6 +106,7 @@ D:\OJqACM
 │  └─ isolate-setup.sh     # Debian / Ubuntu 安装 isolate 沙箱（安装/修复需 sudo，见 12.3）
 ├─ public/
 │  ├─ index.html
+│  ├─ favicon.ico          # 站点图标（多尺寸 ICO）
 │  ├─ style.css
 │  ├─ editor.js            # 自研编辑器内核（高亮 / 补全 / 格式化）
 │  ├─ latex.js             # 自研 LaTeX 子集 → MathML（公式渲染，零依赖）
@@ -134,173 +141,176 @@ D:\OJqACM
 
 ## 3. 快速开始
 
-### 3.1 环境要求
+### 3.0 Windows 用户：推荐 WSL（Ubuntu 26.04.1）
 
-- Node.js：开发与测试版本为 **v26.13.1**，最低 Node 20；自动读取浏览器 Cookie 的 `node:sqlite` 能力建议使用 Node 22.5 及以上。如果还没有安装 Node.js，按 3.1.1 操作；下面以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12），安装后至少应满足 `node -v` 为 v20 及以上。
-- 编译器（Windows 默认搜索位置）：
-  - C / C++：`D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`
-  - Python：`D:\Program Files\Python315\python.exe`
-  - Java：`javac` / `java`（优先 JDK 工具目录，其次 Oracle `javapath`，再其次 PATH）
-  - Go：`go`（Windows 常见为 `C:\Program Files\Go\bin\go.exe`，Linux 常见为 `/usr/bin/go` 或 `/usr/local/go/bin/go`）
-  - Linux：`/usr/bin/gcc`、`/usr/bin/g++`、`/usr/bin/python3`、`javac` / `java`、`go`
-- 如果路径不同，不必改代码：启动后在「设置 → 编译器路径」中填写覆盖路径并保存，或点“仅重新检测”。
-- 判题后端：
-  - **Windows**：本机进程直接编译运行，不需要 Docker / WSL / isolate；只有进程级限制，**没有**文件系统与网络隔离（见第 12 节）。
-  - **Linux（仅 Debian / Ubuntu 系）**：推荐安装 [isolate](https://github.com/ioi/isolate) 作为沙箱后端。官方 Debian 仓库（`www.ucw.cz/isolate/debian`）提供 Ubuntu jammy / noble / resolute 与 Debian bookworm / trixie 五套源；`bash tools/isolate-setup.sh` 会在 Debian / Ubuntu 系内读取 `/etc/os-release` 自动选择（未知代号会探测仓库同名套件，再按版本就近兜底），并完成安装、权限授权与验签；也可以先运行 `bash tools/isolate-setup.sh --detect` 自测当前机器，或按 12.3 的五步命令手动安装（第 5a/5b 步的授权不能省，否则普通用户会报“权限不够”）。**安装时需要一次 sudo / root 用于 setuid、ACL 与用户组授权；OJ 服务本身不需要 root。** 如果安装完成但普通用户仍无权限，运行 `sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair`，脚本会只修复授权并验签。**Fedora、Arch、RHEL 等其他发行版不在支持范围**（Fedora 的 dnf 源没有 IOI isolate），判题直接使用本机进程，无需安装 isolate；装好后判题固定进沙箱；未安装、权限不足或探测失败时才回退本机进程。若 isolate 已可用但编译器不在沙箱可见路径内，本次提交会明确失败，不会改走本机。
-  - **macOS**：开发与实机验证环境以 Linux / Windows 为主，macOS 上可启动服务、编辑题目与浏览页面，但以下能力受限：不提供 isolate 沙箱与 Linux 的 ACL / cgroup 授权，判题只能走本机进程；`prlimit`、`/proc` 内存采样、`taskkill` 等 Linux / Windows 专用路径不可用，进程树清理与内存统计可能不完整；Go、GCC、OpenJDK 需自行安装并保证命令在 `PATH` 中；Windows 启动/停止脚本与 `start-local.bat` 不可用，只能使用 `./start-local.sh` 或 `node server.js`。macOS 未做完整实机回归，遇到问题请按本机工具链实际路径在设置页覆盖。
+Windows 上优先使用 WSL2，按原生 Ubuntu 的方式安装和判题：这样可以直接使用 isolate，避免原生 Windows 没有文件系统 / 网络隔离的问题。**原生 Windows 只在无法使用 WSL 时作为备选**（见 3.1.2.3），没有 isolate。本节只增加 Windows 的入口，原生 Linux 的安装、启动脚本与 isolate 方案保持原样。
 
-### 3.1.1 安装 Node.js（Windows / Debian / Fedora）
+#### 3.0.1 从 GitHub 安装 WSL
 
-如果 `node -v` 已经输出 v20 或更高版本，可以跳过本节。Linux 的 Debian / Ubuntu 和 Fedora **优先使用各自发行版的官方软件源**；只有官方源提供的版本低于 v20 时，才用 Node 官方二进制作为备选。Windows 和 Linux 备选路径以当前 Node 26 LTS 的 **v26.15.0** 为例（2026-12-12 查询）。项目开发测试版本是 v26.13.1，安装后如遇异常，请在 AtomGit 提交 Issue。
+1. 打开 <https://github.com/microsoft/WSL/releases/latest>。
+2. 下载当前版本的 `wsl.<版本>.x64.msi`（ARM64 电脑选 `arm64` 包），双击安装。
+3. 安装完成后重启 Windows；在 PowerShell 执行 `wsl --version`，应显示 WSL 2.x。
 
-> 本节只解决 Node.js 运行时安装。**Fedora 仍不是本项目的判题后端支持发行版**；在 Fedora 上判题使用本机进程，不安装 isolate（见上文与第 12 节）。
+> **不要**在终端直接执行 `wsl --install` 来部署：它会在线拉取组件，国内网络经常极慢甚至失败。用 GitHub 的 MSI 安装包先装好 WSL 本身，再用下面的 `.wsl` 镜像部署 Ubuntu。
 
-#### 3.1.1.1 二进制镜像入口（Windows 安装 / Linux 备选）
+#### 3.0.2 从南大镜像部署 Ubuntu 26.04.1
 
-Linux 先使用发行版官方源；官方源版本不足时，再用下表中的 Node 官方二进制包。镜像优先级如下：
+下载南大镜像的 WSL 镜像（AMD64）：
 
-| 优先级 | 镜像 | 地址 |
-| --- | --- | --- |
-| 1 | 清华 TUNA | <https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/> |
-| 2 | 南京大学 NJU | <https://mirrors.nju.edu.cn/nodejs-release/> |
-| 3 | 教育网联合镜像站 | <https://mirrors.cernet.edu.cn/nodejs-release/> |
+<https://mirrors.nju.edu.cn/ubuntu-releases/26.04/ubuntu-26.04.1-wsl-amd64.wsl>
 
-教育网联合镜像站会根据网络把请求跳转到成员镜像；需要固定来源时使用清华或南大地址。三个入口都同步 Node 官方 release 文件。下面的命令默认使用清华镜像，把 `MIRROR`（PowerShell 为 `$MIRROR`）换成南大地址即可切换。
-
-#### 3.1.1.2 Windows（PowerShell + MSI）
-
-图形界面安装：
-
-1. 打开上表中的清华或南大镜像，进入 `v26.15.0/` 目录。
-2. 按 CPU 选择 `node-v26.15.0-x64.msi`（Intel/AMD 64 位）或 `node-v26.15.0-arm64.msi`（ARM64）。
-3. 双击安装，保持默认选项，确认勾选 `Add to PATH`。
-4. 关闭并重新打开 PowerShell 或终端，再执行 3.1.1.5 的验证命令。
-
-也可以用 PowerShell 下载并安装：
+下载后双击即可安装；也可以在 PowerShell 中执行：
 
 ```powershell
-$VERSION = "v26.15.0"
-$ARCH = "x64"  # ARM64 电脑改为 "arm64"
-$MIRROR = "https://mirrors.tuna.tsinghua.edu.cn/nodejs-release"
-$FILE = "node-$VERSION-$ARCH.msi"
-
-Invoke-WebRequest "$MIRROR/$VERSION/$FILE" -OutFile "$env:TEMP\$FILE"
-Start-Process msiexec.exe -ArgumentList "/i `"$env:TEMP\$FILE`"" -Wait
+cd $HOME\Downloads
+wsl --install --from-file .\ubuntu-26.04.1-wsl-amd64.wsl
+wsl -l -v
+wsl -d Ubuntu-26.04
 ```
 
-安装完成后**重新打开终端**。如果没有管理员权限，MSI 可能被系统拒绝；请改用管理员 PowerShell，或按上面的图形界面步骤安装。
+`wsl -l -v` 中的发行版名称可能是 `Ubuntu-26.04` 或 `Ubuntu`，以实际输出为准；若不是 `Ubuntu-26.04`，把最后一条命令的 `-d` 参数换成实际名称。进入 WSL 后执行 `id -un` / `whoami`，先判断当前身份：
 
-#### 3.1.1.3 Debian / Ubuntu（优先 apt 官方源）
+- **普通用户名**：按普通 Ubuntu 操作即可，直接运行 `bash tools/isolate-setup.sh`，脚本会自动 `sudo`；不要为了安装先执行 `sudo su`。
+- **root**：如果 WSL 登录就是 root，**不需要执行 `adduser`**，直接按 3.0.5 的四步手动安装 isolate，然后执行 `./start-local.sh`。root 启动只适合本机实验，不建议局域网/公网使用。
+- **只能用 `sudo su` 才能取得 root**：可以执行 `sudo su`（或 `sudo -i`）完成需要 root 的系统级安装/检查。普通用户仍直接运行脚本；如果切到 root 后运行安装脚本，需显式传 `OJ_USER=<普通用户名>`，否则脚本会拒绝，并且**不要设置 `OJ_USER=root`**。
 
-先使用发行版官方源安装：
+#### 3.0.3 切换为南大 Ubuntu 镜像源
+
+先按南大镜像帮助页确认当前 Ubuntu 版本的写法：<https://help.mirrors.cernet.edu.cn/ubuntu/>。Ubuntu 22.04 及以后使用 `/etc/apt/sources.list.d/ubuntu.sources`（deb822 格式），执行：
+
+```bash
+sudo cp /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list.d/ubuntu.sources.bak 2>/dev/null || true
+sudo sed -i \
+  -e 's|http://archive.ubuntu.com/ubuntu|https://mirrors.nju.edu.cn/ubuntu|g' \
+  -e 's|http://security.ubuntu.com/ubuntu|https://mirrors.nju.edu.cn/ubuntu|g' \
+  /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
+sudo sed -i \
+  -e 's|http://archive.ubuntu.com/ubuntu|https://mirrors.nju.edu.cn/ubuntu|g' \
+  -e 's|http://security.ubuntu.com/ubuntu|https://mirrors.nju.edu.cn/ubuntu|g' \
+  /etc/apt/sources.list 2>/dev/null || true
+sudo apt update
+```
+
+如果 `apt update` 报源地址或套件不存在，回到帮助页选择对应版本的配置，不要混用其他 Ubuntu 版本的源。
+
+#### 3.0.4 安装编译工具
 
 ```bash
 sudo apt update
+sudo apt install -y build-essential gcc g++ gdb python3 python3-dev python3-pip \
+  golang-go binutils libc6-dev ca-certificates-java openjdk-27-jdk
+```
+
+如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27。项目会分别实测 `javac --release 17/21/27`，不可用的档位不会在页面上提供。
+
+Node.js 按 3.1.1 的 Debian / Ubuntu 命令安装；如果 apt 的 `nodejs` 低于 20，使用同一节的二进制备选。
+
+#### 3.0.5 安装 isolate（WSL root 直接手动；普通用户优先脚本）
+
+- **WSL 登录就是 root**：**不要执行 `adduser`**。直接按下面的四步手动安装 isolate，完成后执行 `./start-local.sh` 即可；root 启动仅适合本机实验，不建议局域网/公网使用。
+- **普通用户**：直接运行 `bash tools/isolate-setup.sh`，脚本会自动 `sudo`；这是推荐路径，不要先切到 root。
+- **只能用 `sudo su` 取得 root**：可以用 `sudo su`（或 `sudo -i`）执行系统级安装/检查；如果此时运行脚本，显式传 `OJ_USER=<普通用户名>`，不要用 `OJ_USER=root`。
+
+手动四步如下（root 下 `sudo` 可省略）：
+
+```bash
+# 1. 装依赖
+sudo apt update
+sudo apt install -y curl ca-certificates
+
+# 2. 导入 ucw 签名 key
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://www.ucw.cz/isolate/debian/signing-key.asc | sudo tee /etc/apt/keyrings/isolate.asc >/dev/null
+sudo chmod a+r /etc/apt/keyrings/isolate.asc
+
+# 3. 写 deb822 源（Ubuntu 26.04 用 resolute-isolate；22.04/24.04 分别用 jammy-isolate/noble-isolate）
+echo "Types: deb
+URIs: http://www.ucw.cz/isolate/debian/
+Suites: resolute-isolate
+Components: main
+Architectures: amd64
+Signed-By: /etc/apt/keyrings/isolate.asc" | sudo tee /etc/apt/sources.list.d/isolate.sources
+
+# 4. 更新并安装
+sudo apt update
+sudo apt install -y isolate
+isolate --version
+```
+
+`isolate --version` 能输出 `The process isolator 2.x` 即安装成功。手动安装只完成“装包”；普通用户要执行 isolate，仍需完成 12.3 的 ACL / isolate 组授权。root 用户可直接执行 isolate，无需额外授权；如果之后改用普通用户运行，再执行 `sudo OJ_USER=<用户名> bash tools/isolate-setup.sh --repair` 补授权。
+
+#### 3.0.6 启动服务
+
+```bash
+cd /path/to/OJqACM
+chmod +x start-local.sh stop.sh
+id -un          # WSL 登录即 root 时输出 root，也可以直接启动（仅本机实验）
+./start-local.sh
+```
+
+Windows 浏览器打开 `http://localhost:28500`。WSL2 默认会把 Windows 的 `localhost` 转发到 WSL；服务启动后进入「设置 → 判题执行」，应显示 **isolate 沙箱已启用**，而不是本机进程。
+
+> WSL 登录就是 root 时，不需要 `adduser`，按 3.0.5 手动安装 isolate 后可直接运行 `./start-local.sh`。root 会放大误操作与判题代码的风险，只建议本机实验；如果之后要长期使用，再创建普通用户并授权后运行。
+
+### 3.1 环境要求
+
+- Node.js：最低 **20**；开发与测试版本为 v26.13.1。自动读取浏览器 Cookie 的 `node:sqlite` 需要 Node 22.5+，不影响启动与判题。
+- 编译器：C / C++（`gcc` / `g++`）、Python（Linux 为 `python3`）、Java（`javac` / `java`）；Go 与其他语言只检测。若路径不在默认位置，启动后在「设置 → 编译器路径」覆盖即可。
+- 判题后端：
+  - **WSL / Debian / Ubuntu**：isolate 可用时固定使用沙箱；未安装或不可用时回退本机进程。
+  - **原生 Windows**：本机进程，只有超时、内存、输出大小与进程树限制，**没有**文件系统 / 网络隔离。
+  - **macOS**：可浏览、编辑与启动服务，但无 isolate，判题走本机进程；`prlimit`、`/proc` 与进程树清理能力有限，未做完整实机回归。
+  - **Fedora / Arch / RHEL**：没有本项目支持的 isolate 源，判题固定走本机进程。
+
+### 3.1.1 安装 Node.js（Debian / Ubuntu / Fedora / 原生 Windows 备选）
+
+先执行 `node -v`；已经输出 v20 或更高版本时跳过本节。Linux 优先用发行版官方源：
+
+```bash
+# Debian / Ubuntu
+sudo apt update
 sudo apt install -y nodejs npm ca-certificates
-node -v
-```
 
-如果 `node -v` 已经是 v20 或更高版本，安装完成，不需要再装二进制包。
-
-如果低于 v20，保留已安装的 apt 包，再用 Node 官方二进制作为备选：
-
-```bash
-sudo apt install -y curl xz-utils
-
-NODE_VERSION=v26.15.0
-NODE_ARCH=x64          # ARM64 改为 arm64
-MIRROR=https://mirrors.tuna.tsinghua.edu.cn/nodejs-release
-
-cd /tmp
-curl -fLO "$MIRROR/$NODE_VERSION/node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
-
-sudo mkdir -p /usr/local/lib/nodejs
-sudo tar -xJf "node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz" -C /usr/local/lib/nodejs
-
-sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/node" /usr/local/bin/node
-sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npm" /usr/local/bin/npm
-sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npx" /usr/local/bin/npx
-hash -r
-```
-
-如果 `command -v node` 仍指向 apt 安装的 `/usr/bin/node`，把 `/usr/local/bin` 放到 `PATH` 前面。例如在 `~/.bashrc` 末尾加入：
-
-```bash
-export PATH=/usr/local/bin:$PATH
-```
-
-然后执行 `source ~/.bashrc`，或重新打开终端。
-
-#### 3.1.1.4 Fedora（优先 dnf 官方源）
-
-先使用 Fedora 官方源安装：
-
-```bash
+# Fedora
 sudo dnf install -y nodejs npm ca-certificates
-node -v
 ```
 
-如果 `node -v` 已经是 v20 或更高版本，安装完成，不需要再装二进制包。
-
-如果低于 v20，保留已安装的 dnf 包，再用 Node 官方二进制作为备选：
+如果官方源的版本低于 20，再使用 Node 官方二进制（apt / dnf 只装对应的解压工具）：
 
 ```bash
-sudo dnf install -y curl xz
-
+# Debian / Ubuntu：sudo apt install -y curl xz-utils
+# Fedora：        sudo dnf install -y curl xz
 NODE_VERSION=v26.15.0
 NODE_ARCH=x64          # ARM64 改为 arm64
 MIRROR=https://mirrors.tuna.tsinghua.edu.cn/nodejs-release
 
 cd /tmp
 curl -fLO "$MIRROR/$NODE_VERSION/node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz"
-
 sudo mkdir -p /usr/local/lib/nodejs
 sudo tar -xJf "node-$NODE_VERSION-linux-$NODE_ARCH.tar.xz" -C /usr/local/lib/nodejs
-
 sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/node" /usr/local/bin/node
 sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npm" /usr/local/bin/npm
 sudo ln -sfn "/usr/local/lib/nodejs/node-$NODE_VERSION-linux-$NODE_ARCH/bin/npx" /usr/local/bin/npx
 hash -r
 ```
 
-如果 `command -v node` 仍指向 dnf 安装的旧版本，把 `/usr/local/bin` 放到 `PATH` 前面。Fedora 上的 Node 安装完成后，判题仍按 3.1 节回退到本机进程，不表示支持 isolate 沙箱。
+把镜像换成南大：`MIRROR=https://mirrors.nju.edu.cn/nodejs-release`。若 `command -v node` 仍指向旧路径，把 `/usr/local/bin` 放到 `PATH` 前面。原生 Windows 备选：从 <https://mirrors.tuna.tsinghua.edu.cn/nodejs-release/> 下载 `node-v26.15.0-x64.msi` 安装，保持 `Add to PATH` 勾选，重开终端。
 
-#### 3.1.1.5 验证版本
-
-Windows PowerShell 或 Linux 终端执行：
+验证：
 
 ```bash
 node -v
 npm -v
-```
-
-预期：
-
-- `node -v` 最低要求是 v20.x；Windows 或 Linux 备选二进制路径应输出 `v26.15.0`，Linux 官方源可能是其他 v20+ 版本。
-- `npm -v` 能输出版本号即可；Linux 官方源安装的是发行版打包的 npm，Windows 与官方二进制自带 npm。
-- 再检查 Node 的 SQLite 能力（项目读取浏览器 Cookie 需要）：
-
-```bash
 node -e "require('node:sqlite'); console.log('node:sqlite OK')"
 ```
 
-Node 22.5 及以上可能额外打印 SQLite 的 `ExperimentalWarning`，可忽略，只要能随后看到 `node:sqlite OK`。Node 20 / 22.0–22.4 不含 `node:sqlite`，自动读取 Cookie 不可用，请手动粘贴 Cookie；不影响服务启动与判题。检查可执行文件路径：Linux 使用 `command -v node`，Windows PowerShell 使用 `Get-Command node`。如果版本仍是旧版，先关闭并重开终端；Linux 还可以执行 `hash -r`。使用官方二进制备选时，确认 `/usr/local/bin` 在 `PATH` 中位于 `/usr/bin` 之前；如果官方源版本已经达标，以 `command -v node` 指向发行版安装路径为准。
+`node -v` 至少 v20；`node:sqlite` 在 Node 20 / 22.0–22.4 不存在，只影响自动读取 Cookie，可手动粘贴 Cookie。
 
+### 3.1.2 安装编译器、调试器、JDK 与 Python
 
-### 3.1.2 安装编译器、调试器、JDK 与 Python（Windows / Debian / Fedora）
+判题实际调用 `gcc`、`g++`、`python3`（原生 Windows 为 `python`）、`javac` / `java` 和 `go`；`gdb` 只用于本地调试，不参与判题。要求：C 支持 `-std=gnu23`；C++ 至少支持 `gnu++20`（更高版本自动选用）；Python 使用源内最新版；Java 提供 17 / 21 / 27 三档，只有本机 `javac --release` 实测通过的档位才可用。
 
-判题实际调用 `gcc`、`g++`、`python`（Linux 为 `python3`）、`javac` / `java` 和 `go`；`gdb` 只用于本地调试，不参与判题。装好后至少要满足：
-
-- C：`gcc` 支持 `-std=gnu23`。
-- C++：`g++` 至少支持 `-std=gnu++20`；支持更高标准时自动使用 `gnu++23` / `gnu++26`。
-- Python：3.15；如果发行版源没有 3.15，则使用源内最新 3.x，项目按实际检测版本显示。
-- Java：JDK 27；项目设置页同时提供 17 / 21 / 27 三档，只有本机 JDK 支持的标准才会标记为可用。
-- Go：本机安装的 Go 工具链（当前开发机为 `go1.26.8`，页面按实际检测版本显示）；提交文件固定为 `Main.go`，使用 `go build` 编译。
-- GDB：能启动即可，不参与判题；不需要为了追新而单独升级。
-
-Debian / Ubuntu 和 Fedora 都优先使用各自发行版的官方软件源。如果官方源版本达不到上面的检查标准，Linux 直接使用源内最新可用版本，不编译源码；C++ 会按本机可用标准自动降级。
-
-#### 3.1.2.1 Debian / Ubuntu（优先 apt 官方源）
+**Debian / Ubuntu / WSL：**
 
 ```bash
 sudo apt update
@@ -308,15 +318,18 @@ sudo apt install -y build-essential gcc g++ gdb python3 python3-dev python3-pip 
 sudo apt install -y ca-certificates-java openjdk-27-jdk
 ```
 
-`openjdk-27-jdk` 是否在源中取决于发行版版本。若 apt 提示找不到该包，先查源内可用的 JDK：
+如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27。
+
+**Fedora：**
 
 ```bash
-apt-cache search openjdk | grep -E 'jdk|devel'
+sudo dnf install -y gcc gcc-c++ gdb python3 python3-devel python3-pip golang binutils glibc-devel
+sudo dnf install -y ca-certificates java-27-openjdk-devel   # 源内无 27 时改用 java-21-openjdk-devel
 ```
 
-如果源内最新 JDK 仍低于 27，可参考 3.1.2.3 的 NJU Linux 二进制包；不要用 `default-jdk` 代替，因为它不一定提供 27。
+Fedora 上判题仍使用本机进程，不安装 isolate。
 
-检查版本并实际编译：
+#### 3.1.2.1 统一检查
 
 ```bash
 gcc --version | head -n1
@@ -328,28 +341,11 @@ java -version
 go version
 ```
 
-以上全部通过即可跳到 3.2 启动服务。`g++ -std=gnu++26` 失败时，判题会自动降级到 `gnu++23` / `gnu++20`；`javac --release 27` 失败时需安装 JDK 27（可用 3.1.2.3 的二进制包）。
+C++ 标准按 `gnu++26` → `gnu++23` → `gnu++20` 自动降级；Java 在设置页分别显示 17 / 21 / 27 是否可用。
 
-#### 3.1.2.2 Fedora（优先 dnf 官方源）
+#### 3.1.2.2 Linux 版本不足时
 
-```bash
-sudo dnf install -y gcc gcc-c++ gdb python3 python3-devel python3-pip golang binutils glibc-devel
-sudo dnf install -y ca-certificates java-27-openjdk-devel
-```
-
-如果 dnf 找不到 `java-27-openjdk-devel`，先查看源内可用版本：
-
-```bash
-dnf search openjdk | grep -E 'jdk|devel'
-```
-
-同样按 3.1.2.1 的命令检查版本和 C++ 标准（`gnu++26` 失败会自动降级）/ `--release 27` 编译能力。Fedora 上判题仍使用本机进程，不安装 isolate（见 3.1 与第 12 节）。
-
-#### 3.1.2.3 Linux 版本不足时
-
-Linux 直接使用发行版官方源内最新的可用版本；不要在服务器上编译 GCC、GDB、Python 或 OpenJDK。C++ 判题会从高到低检测并自动选择本机可用的标准：`gnu++26` 不可用时用 `gnu++23`，再不可用则用 `gnu++20`。
-
-如果 apt / dnf 的 JDK 仍低于 27，可直接使用 NJU 的 Linux x64 **二进制包**（不需要编译源码）：
+Linux 直接使用发行版源内最新可用版本，**不要在服务器上编译 GCC、GDB、Python 或 OpenJDK**。如果 apt / dnf 的 JDK 低于 27，可使用 NJU 的 Linux x64 二进制包：
 
 ```bash
 cd /tmp
@@ -359,129 +355,23 @@ export PATH=/usr/local/jdk-27.0.1.1/bin:$PATH
 javac -version
 ```
 
-Windows 的 MinGW / Python / OpenJDK 安装见 3.1.2.4 至 3.1.2.6。
+#### 3.1.2.3 原生 Windows 备选（不推荐）
 
-#### 3.1.2.4 Windows：MinGW-w64（GCC / G++ / GDB）
+仅当 WSL 无法使用时才使用本机方案；它没有 isolate，判题只能走本机进程。安装：
 
-从 SDU 镜像下载支持 GNU 扩展的 x86_64 包：
+- MinGW-w64（gcc / g++ / gdb）：<https://mirrors.sdu.edu.cn/github-release/niXman_mingw-builds-binaries>，解压到 `D:\mingw64`。
+- Python 3.15：<https://mirrors.nju.edu.cn/python/3.15.0/python-3.15.0-amd64.exe>，建议安装到 `D:\Program Files\Python315`。
+- OpenJDK 27：<https://mirrors.nju.edu.cn/openjdk/27.0.1.1/openjdk-27.0.1.1_windows-x64_bin.zip>，解压到 `D:\Program Files\Java\jdk-27.0.1.1`。
 
-1. 打开 <https://mirrors.sdu.edu.cn/github-release/niXman_mingw-builds-binaries>。
-2. 进入 `16.2.0-rt_v14-rev1/`。
-3. 下载 `x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z`（Intel / AMD 64 位；不要选 i686 包）。
-4. 解压到 `D:\mingw64`，确保解压后存在 `D:\mingw64\bin\gcc.exe`、`D:\mingw64\bin\g++.exe`、`D:\mingw64\bin\gdb.exe`。
+在「此电脑 → 属性 → 高级系统设置 → 环境变量 → 系统变量 Path」中依次加入 `D:\mingw64\bin`、`D:\Program Files\Python315`、`D:\Program Files\Java\jdk-27.0.1.1\bin`，保存后重开终端。各语言的 Windows 安装入口见 3.1.3；没有 isolate，恶意代码防护只到进程级。
 
-也可以直接用 PowerShell 下载（仍需要解压）：
-
-```powershell
-$URL = "https://mirrors.sdu.edu.cn/github-release/1797118025/github-release/niXman_mingw-builds-binaries/16.2.0-rt_v14-rev1/x86_64-16.2.0-release-posix-seh-ucrt-rt_v14-rev1.7z"
-Invoke-WebRequest $URL -OutFile "$env:TEMP\mingw64.7z"
-```
-
-解压后，按 3.1.2.7 将 `D:\mingw64\bin` 加入**系统变量** `Path`；保存后关闭所有 PowerShell / 终端窗口，再重新打开验证：
-
-```powershell
-gcc --version
-g++ --version
-gdb --version
-```
-
-项目默认搜索 `D:\mingw64\bin\gcc.exe` 和 `g++.exe`；如果解压到其他盘符，改为添加实际目录，或在「设置 → 编译器路径」中改。
-
-#### 3.1.2.5 Windows：Python 3.15
-
-从 NJU 镜像下载 Python 3.15.0 的 64 位安装包：
-
-下载软件安装包：<https://mirrors.nju.edu.cn/python/3.15.0/python-3.15.0-amd64.exe>
-
-
-安装时：
-
-1. 建议把安装目录改为 `D:\Program Files\Python315`，与项目默认搜索路径一致；使用默认目录也可以，之后在设置页改路径。
-2. 不要通过安装器自动加入 Path；安装完成后按 3.1.2.7 把 `D:\Program Files\Python315` 加入**系统变量** `Path`。如果使用默认目录，添加实际安装目录。
-3. 保存后关闭并重新打开 PowerShell，执行：
-
-```powershell
-python --version
-python -c "import sys; print(sys.version)"
-```
-
-应显示 Python 3.15.x。若 `python` 仍指向 Microsoft Store 的别名，请在「设置 → 应用 → 应用执行别名」中关闭 Python 的商店别名，或直接用完整路径 `D:\Program Files\Python315\python.exe` 验证。
-
-#### 3.1.2.6 Windows：OpenJDK 27
-
-NJU 镜像当前最新的 OpenJDK 目录是 `27.0.1.1`，Windows 64 位包为 `openjdk-27.0.1.1_windows-x64_bin.zip`：
-
-下载软件包体：<https://mirrors.nju.edu.cn/openjdk/27.0.1.1/openjdk-27.0.1.1_windows-x64_bin.zip>
-
-
-解压后应得到 `D:\Program Files\Java\jdk-27.0.1.1`。按 3.1.2.7 把 `D:\Program Files\Java\jdk-27.0.1.1\bin` 加入**系统变量** `Path`；保存后关闭并重新打开 PowerShell，再验证：
-
-```powershell
-javac -version
-java -version
-```
-
-验证 Java 27 标准：
-
-```powershell
-Set-Content -Path "$env:TEMP\Main.java" -Encoding ASCII `
-  -Value 'public class Main{public static void main(String[] args){}}'
-javac --release 27 -d "$env:TEMP" "$env:TEMP\Main.java"
-```
-
-`javac --release 27` 成功即表示 JDK 27 可用；如果失败，先在 `javac -version` 确认不是旧版 JDK，再检查 `PATH` 顺序。
-
-#### 3.1.2.7 通过系统高级设置添加系统 Path
-
-Windows 的 Path 统一通过图形界面加入**系统变量**，不通过命令行修改：
-
-1. 在“此电脑”上右键选择“属性”，或打开“设置 → 系统 → 关于”，点击“高级系统设置”。
-2. 在“系统属性”窗口切换到“高级”选项卡，点击“环境变量…”。
-3. 在下方的“系统变量”列表中选中 `Path`，点击“编辑…”。不要修改上面的“用户变量”。
-4. 点击“新建”，按实际安装位置分别加入以下目录（没有安装的暂不添加）：
-   - `D:\mingw64\bin`
-   - `D:\Program Files\Python315`
-   - `D:\Program Files\Java\jdk-27.0.1.1\bin`
-5. 用“上移”把这三项移到较前位置，避免旧版 gcc / python / javac 优先；不要带引号，也不要删除已有条目。
-6. 逐级点击“确定”保存。修改系统变量通常需要管理员权限，按 UAC 提示确认。
-7. 关闭**所有**已打开的 PowerShell、CMD、编辑器和 IDE，再重新打开；环境变量不会自动刷新到已运行的进程。
-
-重新打开 PowerShell 后，可用 `Get-Command gcc`、`Get-Command python`、`Get-Command javac` 检查实际解析到的路径。
-
-#### 3.1.2.8 安装后的统一检查
-
-Linux：
-
-```bash
-gcc --version | head -n1
-g++ --version | head -n1
-gdb --version | head -n1
-python3 --version
-javac -version
-java -version
-```
-
-Windows PowerShell：
-
-```powershell
-gcc --version
-g++ --version
-gdb --version
-python --version
-javac -version
-java -version
-```
-
-版本或路径不符合时，不必修改项目代码：启动服务后进入「设置 → 编译器路径」，填写 gcc / g++ / python / javac / java 的绝对路径并保存，或点“仅重新检测”。GDB 不在判题路径中，项目设置页也没有 gdb 覆盖项。
-
-
-### 3.1.3 34 种语言安装方式（apt / dnf / Windows）
+### 3.1.3 34 种语言安装方式（apt / dnf / 原生 Windows 备选）
 
 > **必装语言只有 C、C++、Python**；其余语言只检测、不强制安装。未安装的语言会在提交页显示为不可用，设置页会标出“未检测到”，不会阻止服务启动。
 >
-> 下表按语言给出 Debian/Ubuntu（apt）、Fedora（dnf）与 Windows 的安装方式。**Linux 命令已把该语言运行/编译所需的依赖一起列出**；apt / dnf 会自动解析二级依赖，但不会自动安装未写出的构建工具或开发库。Linux 优先使用发行版官方源；官方源没有对应包时，使用文末给出的官方安装器或 snap。Windows 请使用官方安装包，并把 `bin` 目录加入系统 `PATH`。
+> 下表按语言给出 Debian/Ubuntu（apt）、Fedora（dnf）与 Windows 的安装方式。**Windows 首选 WSL（3.0）**：进入 WSL 后直接使用 apt 命令，不要把 Windows 行当作首选。只有无法使用 WSL 时，才按 Windows 行安装原生工具链；原生 Windows 没有 isolate。
 >
-> **Windows 通用依赖**：7-Zip（解压工具）、Git for Windows（SDKMAN / opam / MSYS2 入口）、**Visual Studio Build Tools + Windows 10/11 SDK**（Rust MSVC、Swift、OCaml/opam 等原生链接所需）、MSYS2（Objective-C、AWK、Vala、部分 binutils）。Kotlin / Scala 还需要 JDK，TypeScript 需要 Node.js；这些会在对应条目中写明。安装后在设置页点“仅重新检测”，或在终端确认命令能找到。
+> **原生 Windows 通用依赖**：7-Zip、Git for Windows、Visual Studio Build Tools + Windows 10/11 SDK（Rust MSVC、Swift、OCaml/opam 等原生链接）、MSYS2（Objective-C、AWK、Vala、部分 binutils）。安装后在设置页点“仅重新检测”，或在终端确认命令能找到。
 
 <details>
 <summary><b>C</b>（必装）</summary>
@@ -505,16 +395,12 @@ java -version
 - **apt**
   ```bash
   sudo apt update
-  sudo apt install -y ca-certificates-java openjdk-21-jdk
+  sudo apt install -y ca-certificates-java openjdk-27-jdk
   javac -version && java -version
   ```
-  需要 27 时使用发行版源内最新 JDK；本项目会在设置页分别实测 17/21/27 的 `javac --release` 能力。
-- **dnf**
-  ```bash
-  sudo dnf install -y ca-certificates java-25-openjdk-devel
-  javac -version && java -version
-  ```
-- **Windows**：安装最新 OpenJDK（如 Temurin / Oracle JDK），把 `...\bin` 加入系统 `Path`；验证 `javac -version`、`java -version`。
+  源内没有 `openjdk-27-jdk` 时改用 `openjdk-21-jdk`，再用 3.1.2.2 的 NJU JDK 27 二进制包补齐。项目会分别实测 17/21/27 的 `javac --release` 能力。
+- **dnf**：`sudo dnf install -y ca-certificates java-27-openjdk-devel`（源内无 27 时改用 `java-21-openjdk-devel`），验证 `javac --release 17/21/27`；需要 27 时使用 NJU 的 JDK 27 包。
+- **Windows**：按 3.1.2.3 安装 OpenJDK 27，把 `...\bin` 加入系统 `Path`；验证 `javac -version`、`java -version`。
 </details>
 
 <details>
@@ -790,19 +676,9 @@ java -version
 
 ### 3.2 启动服务
 
-本项目默认只提供本机运行方式：服务默认监听 `127.0.0.1`，局域网设备与公网默认无法访问。Windows 双击 `start-local.bat`，Linux / macOS / Git Bash 运行 `./start-local.sh`。脚本会自动切换到自身所在目录、检查 Node.js，并用**绝对路径**启动 `server.js`（这样停止脚本能准确识别本项目的服务）。如自行修改监听地址用于局域网，网络隔离、访问控制、防火墙、备份和审计均由部署者负责，维护者不保证安全性或可行性；禁止公网部署。
+服务默认只监听 `127.0.0.1:28500`，局域网设备与公网默认无法访问。**Windows 推荐在 WSL 内运行**（3.0）：进入 WSL 后按 Linux 方式执行 `./start-local.sh`，Windows 浏览器访问 `http://localhost:28500` 即可，判题使用 WSL 的 isolate。原生 Windows 只是备选（双击 `start-local.bat`）。Linux / macOS 使用 `./start-local.sh`。脚本会自动切换到自身目录、检查 Node.js，并用绝对路径启动 `server.js`，便于停止脚本准确识别。
 
-> Windows 批处理窗口里的提示是英文短句（避免 cmd 中文编码导致批处理解析失败）；服务启动后的详细日志、地址信息和停止脚本的输出都是中文。
-
-Windows（双击，或在 cmd / PowerShell 中运行）：
-
-```bat
-cd /d D:\OJqACM
-start-local.bat
-:: 也可以直接：node server.js
-```
-
-Linux / macOS / Git Bash：
+Linux / WSL / macOS / Git Bash：
 
 ```bash
 cd /path/to/OJqACM
@@ -851,8 +727,8 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 
 | 平台 | 操作 |
 | --- | --- |
-| Windows | 双击 `stop.bat`；或在 PowerShell 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\stop.ps1` |
-| Linux / macOS / Git Bash | `./stop.sh` |
+| Windows（原生） | 双击 `stop.bat`；或在 PowerShell 运行 `powershell -NoProfile -ExecutionPolicy Bypass -File .\stop.ps1` |
+| WSL / Linux / macOS / Git Bash | `./stop.sh` |
 
 `stop` 脚本**一次性结束所有 OJqACM 服务**（无论用哪个端口、哪种方式启动）：
 
@@ -870,7 +746,7 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 - 服务默认绑定 `127.0.0.1:28500`，只接受本机发起的连接；即使机器有公网 IP、开启了 VPN / 虚拟网卡，或路由器配置了端口映射，其他设备默认也连不上这个端口。
 - 因此默认无需配置 Windows 防火墙放行规则，也不建议为本项目添加任何入站放行规则。若自行改为局域网监听，必须自行完成访问控制和网络隔离；禁止公网部署。
 - 启动日志只显示 `http://localhost:28500`，不再枚举网卡 IP。
-- 服务有用户名 + 密码登录（默认账号 `user` / `user`）；未登录访客只能只读浏览题库、题面与题单（测试点不返回）。服务**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
+- 服务有用户名 + 密码登录（默认账号 `user` / `user`）；登录后右上角可切换账户、修改密码或退出。未登录访客只能只读浏览题库、题面与题单（测试点不返回）。服务**不校验 `Host` 头**，也没有 HTTPS。请勿在开着服务时访问不可信网页（恶意页面可借浏览器发起对本机端口的请求），也不要把 `data/` 目录或 Cookie 文件分享给他人。
 
 ---
 
@@ -975,7 +851,7 @@ CSPRNG → 14 位 Base62（不可预测、不可顺序枚举）
 - **计时口径**：用时取沙箱报告的 CPU 时间（`time`），与题目时限同口径；沙箱内的计时本来就从 `exec` 起算，不含判题机自身的进程创建与 MinGW 加载开销，因此本机后端那套「启动基线扣除」在 isolate 下不参与。isolate 的 `time` 精度是 1 ms，CPU 时间不足 0.5 ms 的运行会被报成 `0.000`，这类极短运行统一按 **1 ms** 记录（而不是 0），避免前端把「测得很快」当成「没有数据」。
 - 依赖 `isolate-cg-keeper` 提供可写的 cgroup 树；它未运行时自动退回 rlimit 模式（内存用 `--mem` 限制、判定额外汇总 `max-rss`），隔离效果不变，只是内存限额精度略低。
 
-#### B. 本机进程（仅 Windows、其他 Linux，或 isolate 未安装/不可用时）
+#### B. 本机进程（原生 Windows、其他 Linux，或 isolate 未安装/不可用时）
 
 - 每个测试点独立子进程运行，题目时间限制按语言倍率换算（C/C++ 1×、Python 3×、Java 2×）；到硬上限即终止进程树并判 TLE。
 - 内存：C/C++/Python 通过轮询采样 RSS 监控，超过题目限制（Python 放宽 96 MB）即判 MLE；Java 用 `-Xmx` 限制堆并设置 `-Xss64m`。
@@ -1274,10 +1150,10 @@ data/
 
 | 平台 | 判题后端 | 隔离效果 |
 | --- | --- | --- |
-| Linux（Debian / Ubuntu，已装 isolate） | isolate 沙箱 | 无网络、只读系统目录、看不到本机文件、非 root 运行、CPU / 内存 / 进程数硬限制 |
-| Linux（Debian / Ubuntu，未装 isolate） | 本机进程 | 只有超时、内存、输出大小与进程树终止限制，**无**文件系统 / 网络隔离 |
+| WSL / Linux（Debian / Ubuntu，已装 isolate） | isolate 沙箱 | 无网络、只读系统目录、看不到本机文件、非 root 运行、CPU / 内存 / 进程数硬限制 |
+| WSL / Linux（Debian / Ubuntu，未装 isolate） | 本机进程 | 只有超时、内存、输出大小与进程树终止限制，**无**文件系统 / 网络隔离 |
 | 其他 Linux（Fedora / Arch / RHEL 等） | 本机进程（固定） | 同上；本项目不提供这些发行版的 isolate 安装路径 |
-| Windows | 本机进程（固定） | 同上，**不启用 isolate** |
+| Windows 原生（WSL 不可用时） | 本机进程（固定） | 同上，**不启用 isolate**；优先改用 WSL |
 
 ### 12.1 isolate 启用后的隔离效果
 
@@ -1289,168 +1165,69 @@ data/
 
 ### 12.2 使用建议
 
-- Windows 与未装 isolate 的 Linux 上，只运行你信任的代码；账号密码只用于区分本机使用者，**不构成对外多用户隔离**，不要把它当公开环境；
+- Windows 原生与未装 isolate 的 Linux 上，只运行你信任的代码；账号密码只用于区分本机使用者，**不构成对外多用户隔离**，不要把它当公开环境；WSL 内装好 isolate 后按 Linux 沙箱规则使用；
 - 服务默认只监听 `127.0.0.1`；不建议改动。若自行改为局域网监听，必须自行完成访问控制、防火墙和隔离，风险自负；禁止公网部署（isolate 不改变这一点）；
 - 定期备份 `data/`，Cookie 文件按密码级敏感信息对待。
 
 ### 12.3 安装 isolate（仅 Debian / Ubuntu）
 
-**支持范围**：本项目 Linux 沙箱只面向 Debian / Ubuntu 系（apt 与 Debian 包布局）。Fedora 的 dnf 源没有 IOI isolate——仓库里能搜到的 `isolate` / `rubygem-isolate` 是无关的 RubyGems 沙箱，所以不提供 Fedora、Arch、RHEL 等发行版的安装路径；这些系统请直接使用本机进程判题，判题不会中断，只是没有文件系统 / 网络隔离。下面的 apt 源安装只适用于 Debian / Ubuntu。
+本项目 Linux 沙箱只面向 **Debian / Ubuntu 系**。Fedora / Arch / RHEL 的 dnf 源没有 IOI isolate，判题固定本机进程；不要套用下面的 apt 命令。官方仓库提供 Ubuntu 22.04 `jammy-isolate`、24.04 `noble-isolate`、26.04 `resolute-isolate`，以及 Debian 12 `bookworm-isolate`、13 `trixie-isolate`。
 
-isolate 官方 Debian 仓库（<http://www.ucw.cz/isolate/debian/>）提供 Ubuntu 22.04（jammy）、24.04（noble）、26.04（resolute）与 Debian 12（bookworm）、13（trixie）五套源，安装后由 apt 管理升级。脚本会在 Debian / Ubuntu 系内自动识别当前系统；手动安装时按下面的对照表把 `Suites` 换成对应套件（如 26.04 → `resolute-isolate`、Debian 12 → `bookworm-isolate`）。
+手动安装（四步）：
 
 ```bash
-# 1. 装依赖（先装 ca-certificates，HTTPS 下载签名 key 需要它；acl 用于第 5 步授权）
+# 1. 装依赖（acl 仅普通用户授权时需要）
 sudo apt update
-sudo apt install -y ca-certificates
-sudo apt install -y curl acl
+sudo apt install -y curl ca-certificates acl
 
 # 2. 导入签名 key
 sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://www.ucw.cz/isolate/debian/signing-key.asc | sudo tee /etc/apt/keyrings/isolate.asc >/dev/null
 sudo chmod a+r /etc/apt/keyrings/isolate.asc
 
-# 3. 添加源（22.04 jammy / 24.04 noble / 26.04 resolute；Debian 12 bookworm / 13 trixie）
+# 3. 写 deb822 源；按当前系统替换 Suites
+#    Ubuntu 22.04: jammy-isolate；24.04: noble-isolate；26.04: resolute-isolate
+#    Debian 12: bookworm-isolate；13: trixie-isolate
 echo "Types: deb
 URIs: http://www.ucw.cz/isolate/debian/
-Suites: jammy-isolate
+Suites: resolute-isolate
 Components: main
 Architectures: amd64
 Signed-By: /etc/apt/keyrings/isolate.asc" | sudo tee /etc/apt/sources.list.d/isolate.sources
 
-# 4. 安装
+# 4. 安装并验证
 sudo apt update
-sudo apt install isolate
-
-# 5. 授权运行 OJ 的普通用户执行 isolate（关键，否则会报“权限不够”）
-#    Debian 包把 isolate 装成 4754 root:isolate（setuid root）：
-#    普通用户默认既不在 isolate 组、也没有 ACL，直接执行会被拒绝。
-#    自动读取当前普通用户：普通 shell 取 id -un；用 sudo 执行整段时取 SUDO_USER。
-#    如果 OJ 服务由另一个账号运行，把 OJ_USER 改成那个账号。
-OJ_USER="${SUDO_USER:-$(id -un)}"
-echo "将授权用户：$OJ_USER"
-
-#    5a 立即生效（无需重新登录，推荐）：
-sudo setfacl -m "u:$OJ_USER:r-x" /usr/bin/isolate
-#    5b 长期有效（随 apt 升级保留；需要重新登录或新终端才生效）：
-sudo usermod -aG isolate "$OJ_USER"
+sudo apt install -y isolate
+isolate --version
 ```
 
-- **为什么需要第 5 步**：isolate 必须以 **setuid root** 运行（包内权限 `4754 root:isolate`，即 `-rwsr-xr--`）。root 能执行是因为 root 本身；普通用户要么属于 `isolate` 组，要么对该文件有 ACL。只装包不授权时，`isolate --version` 会报“权限不够”。ACL 立即生效，适合已经在运行 OJ 服务的窗口；加入 `isolate` 组随包升级保留，但要重新登录（或 `newgrp isolate`）才进当前会话。
-- 上面的第 5 步会自动取当前普通用户；不要直接依赖 `$USER`，因为在 `sudo` / root shell 中它可能是 root。若 OJ 服务由另一个账号运行，先把 `OJ_USER` 改成该账号再执行 5a/5b。脚本使用同一套解析规则（`OJ_USER` → `SUDO_USER` → `SUDO_UID` → `logname` / `id -un`），也可以用 `OJ_USER=<用户名>` 指定。
-- **验证**：以 `OJ_USER` 对应的普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`，再执行 `isolate --print-cg-root` 确认 cgroup 可用；`ls -l /usr/bin/isolate` 应看到 `-rwsr-xr--` 与 `root isolate`。
-
-也可以让脚本完成同样的五步（仅在 Debian / Ubuntu 系内自动识别源套件、自动 sudo 提权）：
+**授权普通用户**（服务不以 root 运行时必须做）：Debian 包把 isolate 装成 `4754 root:isolate`。以运行 OJ 的用户执行：
 
 ```bash
-cd /path/to/OJqACM
-bash tools/isolate-setup.sh          # 普通用户运行即可，脚本内部会 sudo 重新执行自己
-# 或者：sudo bash tools/isolate-setup.sh
+OJ_USER="$(id -un)"
+sudo setfacl -m "u:$OJ_USER:r-x" /usr/bin/isolate   # 立即生效
+sudo usermod -aG isolate "$OJ_USER"                # 长期有效，需重新登录
 ```
 
-- 普通用户运行时会提示输入 sudo 密码；已经是 root 时直接继续。脚本会自动加入 `isolate` 组并设置 ACL；ACL 立即生效，组成员资格需要重新登录或新终端才生效。
-- 没有 sudo 权限的账户请让管理员用 root 执行；脚本默认自动取当前普通用户（`OJ_USER` → `SUDO_USER` → `SUDO_UID` → `logname` / `id -un`），也可以用 `OJ_USER=<用户名>` 指定；如果 OJ 服务由其他账号运行，必须指定为该服务账号。
+不要把 `OJ_USER` 设为 root；root 不需要授权，项目也不建议以 root 长期运行服务。若 OJ 由其他账号运行，把 `OJ_USER` 改成那个账号。
 
-#### 12.3.1 普通用户仍然提示“没有权限”
-
-这通常不是 isolate 二进制没装好，而是 **服务用户没有执行权限，或目标用户被解析成了 root**。以运行 OJ 服务的普通用户身份执行（不要在 root shell 里直接运行）：
+**自动脚本**（仅 Debian / Ubuntu）：
 
 ```bash
-cd /path/to/OJqACM
-sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair
+bash tools/isolate-setup.sh --detect   # 只检测，不提权、不安装
+bash tools/isolate-setup.sh            # 自动安装、授权与验签
+sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair  # 只修权限
 ```
 
-`--repair` 不重新安装包，只做三件事：恢复 `/usr/bin/isolate` 的 `4754 root:isolate`、给服务用户设置 ACL、把服务用户加入 `isolate` 组，然后以该用户实际运行 `--version`、`--init` 与沙箱内读写验签。完成后在设置页点「重新检测 isolate」。
+脚本会在非 root 时通过 sudo 重新执行；解析到的用户是 root 时拒绝安装。**WSL 普通用户直接运行脚本即可；如果 WSL 登录就是 root，不需要创建用户，按 3.0.5 的四步手动安装 isolate 后直接启动即可；如果是在 root shell 中运行脚本，必须显式传 `OJ_USER=<普通用户名>`，不接受 `OJ_USER=root`。** 脚本与手动安装都会启用 `isolate.service`（旧版为 `isolate-cg-keeper.service`）；cgroup 不可用时自动回退 rlimit。
 
-如果仍然失败：
+验证与排障：
 
-- 运行 `ls -l /usr/bin/isolate`，应为 `-rwsr-xr-- root isolate`；`getfacl /usr/bin/isolate` 应看到服务用户的 `r-x` ACL。
-- 如果 `/usr` 所在文件系统以 `nosuid` 挂载，setuid 会被忽略，脚本会警告；这种系统只能改用本机进程判题，不能靠改权限解决。
-- 如果该账户没有 sudo 权限，无法完成 setuid/ACL/组授权；请请管理员执行上面的修复命令，或直接使用本机进程判题（功能可用，但没有文件系统/网络隔离）。
-- 不要用 root 运行 OJ 服务来绕过权限问题；脚本会拒绝把 `OJ_USER=root` 当作目标用户。
-
-先自测当前机器（不需要 root，也不改动系统）：
-
-```bash
-bash tools/isolate-setup.sh --detect
-```
-
-输出示例（Ubuntu 26.04）：
-
-```
-系统      : Ubuntu 26.04.1 LTS（id=ubuntu, version=26.04, codename=resolute）
-源套件    : resolute-isolate（发行版代号 resolute）
-仓库检查  : dists/resolute-isolate/Release 存在
-isolate   : /usr/bin/isolate（4754 root:isolate）
-普通用户  : 不可执行（需 setuid / isolate 组或 ACL；安装脚本会修复授权）
-```
-
-非 Debian / Ubuntu 系统会直接说明不在支持范围，不会尝试选套件或安装。例如 Fedora：
-
-```
-系统      : Fedora Linux 44（id=fedora, version=44, codename=?）
-支持范围  : 仅 Debian / Ubuntu 系（apt 源）
-当前系统  : Fedora Linux 44 不在支持范围，判题请用本机进程（无需 isolate）
-isolate   : 未安装
-```
-
-**发行版与源套件对照表**
-
-| 发行版 | 版本 / 代号 | 源套件 |
-| --- | --- | --- |
-| Ubuntu | 22.04 jammy | `jammy-isolate` |
-| Ubuntu | 24.04 noble | `noble-isolate` |
-| Ubuntu | 26.04 resolute | `resolute-isolate` |
-| Debian | 12 bookworm | `bookworm-isolate` |
-| Debian | 13 trixie | `trixie-isolate` |
-
-> Fedora / Arch / RHEL 等不在表内：它们没有本项目支持的 isolate 安装路径，判题使用本机进程。
-
-检测顺序：
-
-1. 先确认是 Debian / Ubuntu 系；Fedora / Arch / RHEL 等直接提示“不在支持范围”，不尝试选套件，也不会执行 `apt`；
-2. `/etc/os-release` 的 `UBUNTU_CODENAME` / `VERSION_CODENAME` 命中已知代号 → 直接映射；
-3. 未知代号 → 请求仓库 `dists/<代号>-isolate/Release`，存在就用；
-4. 再按 `ID` + `VERSION_ID` 精确匹配；
-5. 同一发行版家族没有专用套件 → 选不高于当前版本的最新 LTS（如 Ubuntu 25.10 → `noble-isolate`），并给出提示；
-6. 仍无法确定 → 中止并提示 `ISOLATE_SUITE=<套件>`，不会盲装 `jammy-isolate`。
-
-脚本做的事：
-
-0. 先判断是否 Debian / Ubuntu 系：不是就在提权前停止并提示使用本机进程（不执行 `sudo`、不写 apt 源）；是则非 root 时通过 `sudo` 重新执行自身（显式传递 `OJ_USER` / `ISOLATE_SUITE`）；单独运行 `--detect` 时不提权、不安装，只输出检测结果；
-1. **先安装 `ca-certificates`**，再安装 `curl` / `acl`，导入签名 key 到 `/etc/apt/keyrings/isolate.asc`；
-2. 读取 `/etc/os-release` 自动选择源套件：已知代号（jammy / noble / resolute / bookworm / trixie）直接映射；未知代号探测仓库同名套件；再按发行版与版本号精确匹配；同一家族没有专用套件时选不高于当前版本的最新 LTS；仍无法确定就停止并提示 `ISOLATE_SUITE`，不再盲装 `jammy-isolate`；
-3. 写入 `/etc/apt/sources.list.d/isolate.sources` 并执行 `apt update && apt install isolate`；
-4. **授权普通用户**：检查并恢复 `4754 root:isolate`（setuid root）；`usermod -aG isolate` 长期授权 + `setfacl -m u:<用户>:r-x` 立即授权；检测文件系统是否 `nosuid`；
-5. 启用 cgroup keeper（apt 包为 `isolate.service`，旧版单独安装为 `isolate-cg-keeper.service`），未启用时退回 rlimit 模式；
-6. 以运行 OJ 服务的普通用户身份验签：`--version`、`--print-cg-root`、`--init` 后写入并执行 `/bin/sh -c 'cat /box/in.txt'`、`--cleanup`。
-
-- 脚本可重复执行，只做缺失的动作；`OJ_USER=<用户名>` 指定验签用户（默认自动取当前普通用户；`sudo` 调用者、`SUDO_UID`、`logname` / `id -un` 依次兜底）。想先确认系统识别与套件匹配，运行 `bash tools/isolate-setup.sh --detect`。
-- 官方仓库以 amd64 为主；其他架构若 `apt install` 找不到包，请改用本机进程判题或自行编译 isolate。
-
-安装后重启服务（`./start-local.sh`），启动横幅显示 `判题隔离 : isolate 沙箱已启用 · isolate 2.7（cgroup 限额）`；服务一直在运行时点设置页「重新检测 isolate」即可，无需重启。
-
-- **权限问题（最常见）**：普通用户执行 `isolate --version` 报“权限不够”，说明只装了包没授权。任选一种方式修复：
-
-  ```bash
-  # 自动读取当前普通用户；服务由其他账号运行时先设为该账号
-  OJ_USER="${SUDO_USER:-$(id -un)}"
-  echo "将授权用户：$OJ_USER"
-  # 5a 立即生效，不影响已打开的终端 / 已运行的 OJ 服务
-  sudo setfacl -m "u:$OJ_USER:r-x" /usr/bin/isolate
-  # 5b 长期有效，随 apt 升级保留（需重新登录或 newgrp isolate）
-  sudo usermod -aG isolate "$OJ_USER"
-  # 或者直接重跑安装脚本，自动完成权限修复与验签
-  sudo bash tools/isolate-setup.sh
-  ```
-
-  然后用 `ls -l /usr/bin/isolate` 确认是 `-rwsr-xr-- 1 root isolate`（4754）。若 `s` 位丢失（显示 `-rwxr-xr--`），执行 `sudo chown root:isolate /usr/bin/isolate && sudo chmod 4754 /usr/bin/isolate`。`/usr` 若以 `nosuid` 挂载，setuid 会失效，需要调整挂载选项或改用本机进程判题。
-- **已安装但仍检测不到**：先完全退出当前终端并重新登录，再运行 `isolate --version`。如果仍失败，可先 `sudo su` 切到 root，在项目目录执行 `bash tools/isolate-setup.sh`（或手动检查 `ls -l /usr/bin/isolate` 是否为 `4754 root:isolate`），确认 root 下 `isolate --version` 正常后 `exit` 回普通用户，再重启 OJ 或点设置页「重新检测 isolate」。不要长期以 root 运行 OJ 服务。
-- **卸载**：`sudo apt purge isolate`，并删除 `/etc/apt/sources.list.d/isolate.sources` 与 `/etc/apt/keyrings/isolate.asc`；服务会自动回退本机进程。
-- **Windows 不启用 isolate**：需要 Windows 原生隔离请自行使用虚拟机或容器方案，本项目不做跨平台封装。
-- **其他 Linux 发行版不启用 isolate**：Fedora / Arch / RHEL 等没有支持路径，判题固定本机进程；不要套用上面的 Debian / Ubuntu apt 命令，脚本也会在提权前拒绝。
-
----
+- 普通用户执行 `isolate --version` 应输出 `The process isolator 2.x`；`isolate --print-cg-root` 应成功。
+- `ls -l /usr/bin/isolate` 应为 `-rwsr-xr-- root isolate`；`getfacl /usr/bin/isolate` 应包含服务用户的 `r-x`。
+- 仍报“权限不够”时运行 `--repair`；`/usr` 以 `nosuid` 挂载时 setuid 无效，只能改用本机进程。
+- 安装或修复后重启 `./start-local.sh`，或在设置页点「重新检测 isolate」。启动横幅显示 `判题隔离 : isolate 沙箱已启用` 即生效。
+- 卸载：`sudo apt purge isolate`，并删除 `/etc/apt/sources.list.d/isolate.sources` 与 `/etc/apt/keyrings/isolate.asc`。
 
 ## 13. 常见问题
 
@@ -1476,10 +1253,10 @@ A：在登录页注册新账号，或点右上角用户名 →「切换账户」
 A：本机进程后端通过轮询采样内存（Windows 用 `tasklist`，Linux 读 `/proc/<pid>/status`），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 `max-rss`，即使程序极短也有值。
 
 **Q：isolate 已安装但设置页仍检测不到怎么办？**
-A：先退出当前终端重新登录，确认 `isolate --version`；仍不行可先 `sudo su` 切到 root，在项目目录执行 `bash tools/isolate-setup.sh`，确认 root 下 `isolate --version`、`--print-cg-root` 正常后 `exit` 回普通用户，再重启服务或点「重新检测 isolate」。日常运行 OJ 仍应使用普通用户，不要用 root 长期跑服务。
+A：先退出当前终端重新登录，执行 `isolate --version` 检查。WSL 登录就是 root 时不需要 `adduser`，按 3.0.5 的四步手动安装 isolate 后直接启动；如果当前是普通用户而只是用 `sudo su` 做安装，安装时用 `OJ_USER=<普通用户名> bash tools/isolate-setup.sh`（或手动四步后执行 `OJ_USER=<普通用户名> bash tools/isolate-setup.sh --repair`），确认后 `exit` 回普通用户，再重启服务或点「重新检测」。root 服务只建议本机实验，不要用于局域网/公网。
 
 **Q：设置页显示「isolate 不可用」怎么办？**
-A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 `bash tools/isolate-setup.sh --detect` 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「权限问题」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。Windows 上固定本机进程判题，显示不可用也属正常。未装 isolate 时判题仍可用，只是回退本机进程。
+A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 `bash tools/isolate-setup.sh --detect` 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「授权普通用户」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。原生 Windows 固定本机进程判题，显示不可用也属正常；WSL 内按 3.0.5 安装 isolate 后即可启用沙箱。未装 isolate 时判题仍可用，只是回退本机进程。
 
 **Q：Debian / Ubuntu 该用哪个 isolate 源套件？**
 A：运行 `bash tools/isolate-setup.sh --detect`，它会读取 `/etc/os-release`，按“已知代号 → 仓库同名套件 → 版本号 → 就近 LTS”的顺序给出建议，并检查仓库里是否存在该套件。正式安装时脚本走同一套检测逻辑；仍不确定可用 `ISOLATE_SUITE=<套件>` 覆盖（例如 `ISOLATE_SUITE=noble-isolate`）。非 Debian / Ubuntu 系统不需要选套件，判题直接使用本机进程。
@@ -1522,7 +1299,7 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 - 前端为原生 JavaScript SPA（hash 路由），无框架、无构建步骤；编辑器、Markdown、彩带、路由均为自研。
 - 判题：`lib/judge.js` 负责策略（编译、逐测试点、比对、9 种状态归类、特殊评判、单并发 FIFO 队列），执行后端二选一：
   - `lib/isolate.js`（仅 Linux）：`probe` 探测 `isolate --version` / `--print-cg-root` / `cg-keeper`，并用一次 `--init` + 写入 + `--cleanup` 实测 box 可写；每次判题占一对 box（编译 / 运行），`--stdin/--stdout/--stderr` 走 `/box/...`、`--meta` 走宿主路径，读 meta 的 `time`（CPU）、`max-rss`、`cg-mem`、`exitcode`、`status`（`TO`/`RE`/`SG`/`XX`）归类结果；编译产物在宿主侧从编译 box 复制到运行 box（Java 含内部类 `.class`）。
-  - 本机进程：在本机编译代码（gcc / g++ / `py_compile` / `javac`），每个测试点启动独立子进程，启动即采样一次内存并按间隔轮询，配合硬超时终止进程树。Windows 固定该后端。
+  - 本机进程：在本机编译代码（gcc / g++ / `py_compile` / `javac`），每个测试点启动独立子进程，启动即采样一次内存并按间隔轮询，配合硬超时终止进程树。原生 Windows 固定该后端；WSL 视为 Linux，优先使用 isolate。
 - 特殊评判：内置浮点比较在宿主完成；自定义校验器按题目配置在本机编译运行，退出码 0 视为通过。
 - 题目包：自研极简 ZIP 读写（`lib/zip.js`，基于 Node 内置 `zlib`，支持 stored/deflate），打包解包在 `lib/transfer.js`，导入结果仍走 `normalizeProblem` 白名单。
 - 重判：重置提交的判定与统计后重新入队，按当前题目配置评测，累加 `rejudgeCount`。

@@ -23,8 +23,13 @@ function inlineSafe(text) {
 
 let html = read('index.html');
 const css = read('style.css');
+const favicon = fs.readFileSync(path.join(PUBLIC, 'favicon.ico')).toString('base64');
 
 html = html.replace(/<link rel="stylesheet" href="style\.css">/, '<style>\n' + css + '\n</style>');
+html = html.replace(
+  /<link rel="icon" type="image\/x-icon" href="favicon\.ico">/,
+  '<link rel="icon" type="image/x-icon" href="data:image/x-icon;base64,' + favicon + '">'
+);
 
 for (const f of FILES) {
   const re = new RegExp('\\s*<script src="' + f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"></script>');

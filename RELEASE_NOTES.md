@@ -6,6 +6,42 @@
 
 ---
 
+## v1.2.0（2026-12-25）
+
+**一句话**：Windows 推荐在 WSL 中按原生 Ubuntu 运行并保留 isolate，新增分页与分类搜索、站点图标；README 精简并同步 WSL、多用户、导出与 Java 17 / 21 / 27 说明。
+
+### Windows / WSL
+
+- **首选 WSL**：Windows 用户优先使用 GitHub WSL 安装包 + 南大 Ubuntu 26.04.1 `.wsl` 镜像，在 WSL 内按普通 Ubuntu 安装与运行，保留 isolate 沙箱。
+- **安装路径**：README 增加换南大源、安装编译工具、手动四步安装 isolate、`./start-local.sh` 启动与 Windows 浏览器访问的完整顺序。
+- **root / sudo su**：WSL 登录即 root 时**不需要 adduser**，直接按 README 四步手动安装 isolate 后启动；普通用户直接运行 `tools/isolate-setup.sh`，脚本自动 sudo。
+- **脚本提示**：`tools/isolate-setup.sh` 增加 WSL 检测、当前用户显示与 root / `sudo su` 提示；仍拒绝 `OJ_USER=root`，Debian / Ubuntu 安装、ACL、组授权与验签逻辑未改。
+- **原生 Linux 不变**：Linux 安装、启动脚本与 isolate 方案保持原样；原生 Windows 仅作为 WSL 不可用时的备选，且没有 isolate。
+
+### 题库、题单与界面
+
+- **分页**：首页题库、题单详情与模拟考试支持每页 10 / 20 / 50 / 100 / 200 条，底部提供首页、上一页、下一页、末页与快速跳页。
+- **分类搜索**：页面搜索框或 `/` 键打开搜索弹窗，可按来源、标签、知识点、难度筛选并跳转题目；题单内搜索会保留题单上下文。
+- **站点图标**：新增多尺寸 `public/favicon.ico`，浏览器标签页、收藏与 README 顶部统一使用该 logo；离线单文件版构建时以 data URI 内联。
+- **README 精简**：合并重复的 Windows / Node.js / isolate 权限与版本检查段落，保留可执行命令，并补充 WSL 与 root 场景。
+
+### 回归核对
+
+- **Java**：判题标准保持 17 / 21 / 27，按 `javac --release` 实测；当前测试机 JDK 25 下 27 档显示不可用。
+- **导出**：题单完整 PDF 由浏览器打印视图生成；题面 zip 包含 `problem.md`、`samples/` 与 `tests/`。
+- **多用户**：默认账号 `user` / `user`，登录需用户名与密码，右上角可切换账户、修改密码、退出。
+- **题单示例**：S0002 共 40 题，导出的题面包包含样例与测试点文件。
+
+### 验证与限制
+
+- 已通过全部 JavaScript `node --check`、`bash -n tools/isolate-setup.sh`、`git diff --check` 与离线单文件构建（约 1,885.2 KB）；favicon 经 HTTP 访问核对为 `image/x-icon`。
+- `POST /api/problems/statements` 对 S0002 的 40 题返回 1,801 个文件，样例与测试点齐全；PDF 打印视图用 40 道算法题核对全部入稿。
+- WSL / Ubuntu 26.04.1 安装流程未在 Windows 实机执行；当前测试机为 Linux。Java 27 档未本机实编译。
+- 原生 Windows 判题仍为本机进程；WSL 需装好 isolate 后在「设置 → 判题执行」确认沙箱启用。
+- 未执行推送、创建 Release 或创建 tag；由仓库维护者自行发布。
+
+---
+
 ## v1.1.0（2026-12-21）
 
 **一句话**：判题语言从 5 门扩展到 34 门，首页、题单详情与模拟考试的语言列支持在设置页选择最多 8 个，并补齐语言安装、路径检测与许可证文档。

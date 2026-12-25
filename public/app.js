@@ -1170,6 +1170,248 @@ function fmtTime(ms) {
     }).join('');
     return head + rows + '</tbody></table></div>';
   }
+
+
+  /* ---------------- 分页与分类搜索 ---------------- */
+  App.PAGE_SIZES = [10, 20, 50, 100, 200];
+  App.pageSlice = function (items, page, pageSize) {
+    const total = Array.isArray(items) ? items.length : 0;
+    let size = Number(pageSize) || 20;
+    if (App.PAGE_SIZES.indexOf(size) < 0) size = 20;
+    const pages = Math.max(1, Math.ceil(total / size));
+    let current = Math.max(1, Math.min(pages, Number(page) || 1));
+    const start = (current - 1) * size;
+    return {
+      rows: (items || []).slice(start, start + size),
+      page: current, pages: pages, pageSize: size, total: total,
+      start: total ? start + 1 : 0, end: Math.min(total, start + size)
+    };
+  };
+
+  App.pagerHTML = function (opt) {
+    opt = opt || {};
+    const total = Math.max(0, Number(opt.total) || 0);
+    let size = Number(opt.pageSize) || 20;
+    if (App.PAGE_SIZES.indexOf(size) < 0) size = 20;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const page = Math.max(1, Math.min(pages, Number(opt.page) || 1));
+    const sizes = App.PAGE_SIZES.map(function (n) {
+      return '<option value="' + n + '"' + (n === size ? ' selected' : '') + '>' + n + '</option>';
+    }).join('');
+    return '<div class="pager">' +
+      '<div class="pager-info">共 <b>' + total + '</b> 题 · 第 ' + page + ' / ' + pages + ' 页</div>' +
+      '<label class="pager-size-label">每页 <select class="select pager-size">' + sizes + '</select> 条</label>' +
+      '<div class="pager-actions">' +
+      '<button class="btn small ghost" data-pager="first"' + (page <= 1 ? ' disabled' : '') + '>« 首页</button>' +
+      '<button class="btn small ghost" data-pager="prev"' + (page <= 1 ? ' disabled' : '') + '>‹ 上一页</button>' +
+      '<span class="pager-page">' + page + ' / ' + pages + '</span>' +
+      '<button class="btn small ghost" data-pager="next"' + (page >= pages ? ' disabled' : '') + '>下一页 ›</button>' +
+      '<button class="btn small ghost" data-pager="last"' + (page >= pages ? ' disabled' : '') + '>末页 »</button>' +
+      '</div>' +
+      '<label class="pager-jump-label">跳至 <input class="input pager-jump" type="number" min="1" max="' + pages + '" value="' + page + '"> 页</label>' +
+      '<button class="btn small" data-pager="go">跳转</button>' +
+      '</div>';
+  };
+
+  App.bindPager = function (el, opt) {
+    if (!el) return;
+    opt = opt || {};
+    const total = Math.max(0, Number(opt.total) || 0);
+    let size = Number(opt.pageSize) || 20;
+    if (App.PAGE_SIZES.indexOf(size) < 0) size = 20;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const page = Math.max(1, Math.min(pages, Number(opt.page) || 1));
+    const onChange = typeof opt.onChange === 'function' ? opt.onChange : function () {};
+    const sizeEl = el.querySelector('.pager-size');
+    if (sizeEl) sizeEl.addEventListener('change', function () {
+      onChange({ page: 1, pageSize: Number(this.value) || 20 });
+    });
+    const jump = el.querySelector('.pager-jump');
+    function goto(n) {
+      n = Math.max(1, Math.min(pages, Number(n) || 1));
+      if (n !== page || Number(sizeEl && sizeEl.value) !== size) onChange({ page: n, pageSize: Number(sizeEl && sizeEl.value) || size });
+    }
+    if (jump) jump.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); goto(this.value); }
+    });
+    // pager 容器在每次 render 时复用，先移除旧监听，避免换页后重复触发。
+    if (el.__ojqPagerClick) el.removeEventListener('click', el.__ojqPagerClick);
+    el.__ojqPagerClick = function (e) {
+      const b = e.target.closest('[data-pager]');
+      if (!b || b.disabled) return;
+      const act = b.getAttribute('data-pager');
+      if (act === 'first') goto(1);
+      else if (act === 'prev') goto(page - 1);
+      else if (act === 'next') goto(page + 1);
+      else if (act === 'last') goto(pages);
+      else if (act === 'go') goto(jump && jump.value);
+    };
+    el.addEventListener('click', el.__ojqPagerClick);
+  };
+
+  function searchCategories() {
+    return [
+      { id: 'source', label: '来源' },
+      { id: 'tag', label: '标签' },
+      { id: 'knowledge', label: '知识点' },
+      { id: 'difficulty', label: '难度' }
+    ];
+  }
+
+  function categoryValues(problems, cat) {
+    const set = {};
+    (problems || []).forEach(function (p) {
+      if (cat === 'source') set[p.source || '未标明来源'] = true;
+      else if (cat === 'tag') (p.tags || []).forEach(function (x) { if (x) set[x] = true; });
+      else if (cat === 'knowledge') (p.knowledge || []).forEach(function (x) { if (x) set[x] = true; });
+      else if (cat === 'difficulty') set[p.difficulty || '未设置难度'] = true;
+    });
+    return Object.keys(set).sort();
+  }
+
+  function matchesCategory(p, cat, value) {
+    if (!cat || !value) return true;
+    if (cat === 'source') return (p.source || '未标明来源') === value;
+    if (cat === 'tag') return (p.tags || []).indexOf(value) >= 0;
+    if (cat === 'knowledge') return (p.knowledge || []).indexOf(value) >= 0;
+    if (cat === 'difficulty') return (p.difficulty || '未设置难度') === value;
+    return true;
+  }
+
+  function groupProblems(problems, cat) {
+    const groups = [];
+    const index = {};
+    problems.forEach(function (p) {
+      let key;
+      if (cat === 'tag') key = (p.tags || [])[0] || '无标签';
+      else if (cat === 'knowledge') key = (p.knowledge || [])[0] || '无知识点';
+      else if (cat === 'difficulty') key = p.difficulty || '未设置难度';
+      else key = p.source || '未标明来源';
+      if (!index[key]) { index[key] = { name: key, items: [] }; groups.push(index[key]); }
+      index[key].items.push(p);
+    });
+    return groups;
+  }
+
+  App.openProblemSearch = function (opts) {
+    opts = opts || {};
+    const problems = Array.isArray(opts.problems) ? opts.problems : (S.problems || []);
+    const cats = searchCategories();
+    const body = '<div class="problem-search-panel">' +
+      '<div class="form-grid">' +
+      '<div class="field"><label>关键词</label><input id="psKw" class="input" placeholder="题号 / 标题 / 来源 / 标签 / 知识点"></div>' +
+      '<div class="field"><label>分类</label><select id="psCat" class="select"><option value="">全部分类</option>' +
+      cats.map(function (c) { return '<option value="' + c.id + '">' + c.label + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="field"><label>分类值</label><select id="psVal" class="select" disabled><option value="">全部</option></select></div>' +
+      '</div>' +
+      '<div class="muted small" id="psCount"></div>' +
+      '<div id="psResults" class="search-results"></div></div>';
+    const modal = App.modal({
+      title: opts.title || '分类搜索题目',
+      wide: true,
+      body: body,
+      onMount: function (root, close) {
+        const kw = root.querySelector('#psKw');
+        const cat = root.querySelector('#psCat');
+        const val = root.querySelector('#psVal');
+        const count = root.querySelector('#psCount');
+        const results = root.querySelector('#psResults');
+        function renderValues() {
+          const c = cat.value;
+          const values = categoryValues(problems, c);
+          val.innerHTML = '<option value="">全部</option>' + values.map(function (x) {
+            return '<option value="' + esc(x) + '">' + esc(x) + '</option>';
+          }).join('');
+          val.disabled = !c || !values.length;
+          if (!values.length) val.value = '';
+        }
+        function render() {
+          const q = String(kw.value || '').trim().toLowerCase();
+          const c = cat.value;
+          const v = val.value;
+          const filter = problems.filter(function (p) {
+            if (q) {
+              const hay = [p.id, p.title, p.source, p.difficulty, (p.tags || []).join(' '), (p.knowledge || []).join(' ')].join(' ').toLowerCase();
+              if (hay.indexOf(q) < 0) return false;
+            }
+            return matchesCategory(p, c, v);
+          });
+          count.textContent = '找到 ' + filter.length + ' 题' + (filter.length > 300 ? '，仅显示前 300 题，请缩小关键词' : '');
+          const shown = filter.slice(0, 300);
+          if (!shown.length) {
+            results.innerHTML = '<div class="empty-state">没有匹配的题目</div>';
+            return;
+          }
+          const groups = groupProblems(shown, c);
+          results.innerHTML = groups.map(function (g) {
+            return '<div class="search-group"><div class="search-group-title">' + esc(g.name) +
+              ' <span class="muted small">' + g.items.length + ' 题</span></div>' +
+              g.items.map(function (p) {
+                return '<button type="button" class="search-result" data-problem-id="' + esc(p.id) + '">' +
+                  '<span class="search-result-id mono">' + esc(p.id) + '</span>' +
+                  '<span class="search-result-title">' + esc(p.title) + '</span>' +
+                  '<span class="search-result-meta">' + esc(p.source || '') +
+                  ((p.tags || []).length ? ' · ' + esc((p.tags || []).slice(0, 3).join(' / ')) : '') + '</span>' +
+                  '</button>';
+              }).join('') + '</div>';
+          }).join('');
+        }
+        cat.addEventListener('change', function () { renderValues(); render(); });
+        val.addEventListener('change', render);
+        kw.addEventListener('input', App.debounce(render, 100));
+        results.addEventListener('click', function (e) {
+          const b = e.target.closest('[data-problem-id]');
+          if (!b) return;
+          close();
+          const id = b.getAttribute('data-problem-id');
+          const suffix = opts.listId ? '?list=' + encodeURIComponent(opts.listId) : '';
+          location.hash = '#/problem/' + encodeURIComponent(id) + suffix;
+        });
+        renderValues();
+        render();
+        setTimeout(function () { if (kw) kw.focus(); }, 20);
+      }
+    });
+    return modal;
+  };
+
+  App.bindProblemSearchLauncher = function (id, opts) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('click', function () { App.openProblemSearch(opts || {}); });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        App.openProblemSearch(opts || {});
+      }
+    });
+  };
+
+  function currentSearchTarget() {
+    const route = (S.route && S.route.parts) || ['problems'];
+    if (route[0] === 'problems') return { problems: S.problems || [], title: '分类搜索题目' };
+    if (route[0] === 'list') {
+      const list = (S.lists || []).find(function (l) { return l.id === route[1]; });
+      if (list) {
+        const ps = (list.problemIds || []).map(function (id) { return (S.problems || []).find(function (p) { return p.id === id; }); }).filter(Boolean);
+        return { problems: ps, listId: list.id, title: '分类搜索：' + list.name };
+      }
+    }
+    return null;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+    if (document.querySelector('.modal-mask')) return;
+    const target = currentSearchTarget();
+    if (!target) return;
+    e.preventDefault();
+    App.openProblemSearch(target);
+  });
+
   App.problemsTableHTML = problemsTableHTML;
 
   function bindProblemsTable(root, suffix) {

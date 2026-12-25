@@ -701,7 +701,7 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/ping' && req.method === 'GET') {
-    return json(res, { ok: true, name: 'OJqACM', version: '1.1.0', port: PORT });
+    return json(res, { ok: true, name: 'OJqACM', version: '1.2.0', port: PORT });
   }
 
   if (p === '/api/env' && req.method === 'GET') {
