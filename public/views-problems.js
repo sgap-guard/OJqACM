@@ -173,12 +173,12 @@
       '<div class="page-sub">共 ' + S.problems.length + ' 题 · 行末空格默认忽略（可在题目中开启严格比对） · 每种语言单独记录 AC 状态</div></div>' +
       '<span class="spacer"></span>' +
       '<button class="btn" id="importBtn">导入题目包</button>' +
-      '<button class="btn ghost" id="exportAllBtn">导出全部</button>' +
-      '<button class="btn ghost" id="exportStatementsBtn">导出题面 zip</button>' +
-      '<button class="btn ghost" id="statementsPdfBtn">导出题面 PDF</button>' +
+      '<button class="btn" id="exportAllBtn">导出全部</button>' +
+      '<button class="btn" id="exportStatementsBtn">导出题面 zip</button>' +
+      '<button class="btn" id="statementsPdfBtn">导出题面 PDF</button>' +
       '<button class="btn" id="fetchBtn">拉取站外题目</button>' +
       '<a class="btn" href="#/new-problem">添加题目</a>' +
-      '<button class="btn ghost" id="reloadBtn">刷新</button></div>' +
+      '<button class="btn" id="reloadBtn">刷新</button></div>' +
       '<div class="filters">' +
       '<input id="problemSearchOpen" class="input search-launch" readonly placeholder="分类搜索题目（按 /）">' +
       '<input id="fKw" class="input" placeholder="搜索题号 / 标题 / 标签 / 知识点" value="' + esc(listFilters.kw) + '">' +

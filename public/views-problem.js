@@ -103,11 +103,13 @@
     }
     const p = S.problems.find(function (x) { return x.id === id; });
     if (!p) {
+      App.setDocumentTitle('题目不存在');
       App.setApp('<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
         '<h1 class="page-title">题目不存在</h1></div></div><div class="empty"><div class="big">' + esc(id) + '</div><div>该题目可能已被删除</div></div>');
       return;
     }
 
+    App.setDocumentTitle(p.id + '  ' + p.title);
     let contextList = null;
     if (query && query.list) {
       contextList = S.lists.find(function (l) { return l.id === query.list; }) || null;
@@ -531,6 +533,7 @@
   }
 
   async function viewEditProblem(id) {
+    App.setDocumentTitle(id ? '编辑题目 ' + id : '添加题目');
     if (App.isGuest()) {
       App.showLogin('登录后可以添加或编辑题目');
       return;

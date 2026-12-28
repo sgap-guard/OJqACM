@@ -118,3 +118,27 @@
 ---
 
 最后更新：2026-12-20。组件清单如与实际依赖不一致，欢迎指出，我们按“以实际为准”修订。
+## 3. 前端字体资源（随仓库分发）
+
+项目在 public/fonts/ 内置以下 Latin 子集 WOFF2 字体，用于设置页的代码字体与全站字母/数字显示。字体版权归原作者/组织所有，按 SIL Open Font License 1.1 分发；OFL 1.1 全文见 public/fonts/OFL-1.1.txt。
+
+| 文件 | 字体 | 版权归属 | 许可证 |
+| --- | --- | --- | --- |
+| NotoSansMono-Regular-latin.woff2 | Noto Sans Mono | © Google | SIL OFL 1.1 |
+| SourceCodePro-Regular-latin.woff2 | Source Code Pro | © Adobe | SIL OFL 1.1 |
+| JetBrainsMono-Regular-latin.woff2 | JetBrains Mono | © JetBrains s.r.o. | SIL OFL 1.1 |
+| FiraCode-Regular-latin.woff2 | Fira Code | © The Fira Code Project Authors | SIL OFL 1.1 |
+| CascadiaCode-Regular-latin.woff2 | Cascadia Code | © Microsoft Corporation | SIL OFL 1.1 |
+| MonaspaceNeon-Regular-latin.woff2 | Monaspace Neon | © GitHub, Inc. / The Monaspace Project Authors | SIL OFL 1.1 |
+
+以下字体不随仓库分发，只作为本机系统字体或回退使用：
+
+| 字体 | 版权归属 | 说明 |
+| --- | --- | --- |
+| Noto Sans Mono CJK | © Google | 本机系统字体，OFL 1.1 |
+| Consolas | © Microsoft | 专有系统字体，不得再分发 |
+| Menlo、Monaco | © Apple | 专有系统字体，不得再分发 |
+| Courier New | © Monotype / Microsoft | 专有系统字体，不得再分发 |
+| Cascadia Next | © Microsoft | 本机字体优先；缺失时回退 Cascadia Code |
+
+字体名称和版权声明不得删除；若二次分发本项目，必须保留本清单与 OFL 文本，并遵守 OFL 对字体文件再分发的要求。

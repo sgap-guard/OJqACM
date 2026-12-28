@@ -75,6 +75,9 @@ __pycache__/
 # dist/OJqACM-offline.html 由 build-offline.js 内联 public/* 生成，可随时重建
 /dist/
 /build/
+
+# output/ 为图片处理任务的临时 JSON，可随时重建，不入库
+/output/
 *.zip
 *.tar
 *.tar.gz

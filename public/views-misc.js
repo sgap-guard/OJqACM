@@ -11,6 +11,81 @@
     return S.submissions.filter(function (s) { return s.user === S.user && s.phase === 'done'; });
   }
 
+  const COLOR_PRESETS = [
+    ['#f97316', '橙色'], ['#22c55e', '绿色'], ['#ffffff', '白色'],
+    ['#111827', '黑色'], ['#3b82f6', '蓝色'], ['#a855f7', '紫色'], ['#ef4444', '红色']
+  ];
+
+  function colorInfo(target) {
+    return target === 'title'
+      ? { key: 'headingColor', storage: 'ojq.headingColor', fallback: '#e7e7e7', label: '主标题' }
+      : { key: 'descColor', storage: 'ojq.descColor', fallback: '#8b8b8b', label: '说明文字' };
+  }
+
+  function colorRowHTML(target, label) {
+    const info = colorInfo(target);
+    const value = S[info.key] || '';
+    const pick = value || info.fallback;
+    return '<div class="color-row">' +
+      '<div class="color-row-head"><b>' + esc(label) + '</b><span>预设或手输</span><span class="spacer"></span>' +
+      '<button type="button" class="btn small" data-color-clear="' + target + '">恢复默认</button></div>' +
+      '<div class="color-swatches">' + COLOR_PRESETS.map(function (x) {
+        return '<button type="button" class="color-swatch" style="background:' + esc(x[0]) + '" title="' + esc(x[1]) + ' ' + esc(x[0]) + '" data-color-target="' + target + '" data-color-value="' + esc(x[0]) + '"></button>';
+      }).join('') + '</div>' +
+      '<div class="color-input-row"><input id="' + target + 'ColorText" class="input" spellcheck="false" value="' + esc(value) + '" placeholder="#f97316 或 249,115,22">' +
+      '<input type="color" id="' + target + 'ColorPick" value="' + esc(pick) + '" title="选择颜色"></div></div>';
+  }
+
+  function syncColorInputs(target) {
+    const info = colorInfo(target);
+    const value = S[info.key] || '';
+    const text = App.$('#' + target + 'ColorText');
+    const pick = App.$('#' + target + 'ColorPick');
+    if (text) text.value = value;
+    if (pick) pick.value = value || info.fallback;
+  }
+
+  function setUserColor(target, raw) {
+    const info = colorInfo(target);
+    const text = String(raw == null ? '' : raw).trim();
+    const value = App.normalizeColor(text);
+    if (text && !value) {
+      App.toast('颜色格式无效：请使用 #RRGGBB、#RGB 或 rgb(r,g,b)', 'err');
+      return false;
+    }
+    S[info.key] = value;
+    try {
+      if (value) localStorage.setItem(info.storage, value);
+      else localStorage.removeItem(info.storage);
+    } catch (e) { /* ignore */ }
+    if (target === 'title') S.headingColor = value;
+    else S.descColor = value;
+    App.applyUiPrefs();
+    syncColorInputs(target);
+    return true;
+  }
+
+  function bindColorControls() {
+    ['title', 'desc'].forEach(function (target) {
+      const text = App.$('#' + target + 'ColorText');
+      const pick = App.$('#' + target + 'ColorPick');
+      if (text) text.addEventListener('change', function () {
+        if (!setUserColor(target, this.value)) syncColorInputs(target);
+      });
+      if (pick) pick.addEventListener('input', function () {
+        setUserColor(target, this.value);
+        if (text) text.value = this.value;
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-color-target="' + target + '"]'), function (btn) {
+        btn.addEventListener('click', function () {
+          setUserColor(target, btn.getAttribute('data-color-value'));
+        });
+      });
+      const clear = document.querySelector('[data-color-clear="' + target + '"]');
+      if (clear) clear.addEventListener('click', function () { setUserColor(target, ''); });
+    });
+  }
+
   App.route('stats', async function () {
     const subs = myDoneSubmissions();
     const acSubs = subs.filter(function (s) { return s.status === 'ac'; });
@@ -266,6 +341,26 @@
       (S.online ? '' : '<span class="small muted">离线单文件版没有服务端记录，此功能不可用。</span>') + '</div></div>';
   }
 
+  App.route('about', async function () {
+    App.setDocumentTitle('关于');
+    App.setApp(
+      '<div class="page-head"><div><h1 class="page-title">关于 OJqACM</h1>' +
+      '<div class="page-sub">本地 Online Judge · 多用户 · 题单与模拟考试 · 34 门语言</div></div></div>' +
+      '<div class="settings-card"><div class="settings-title">项目性质</div>' +
+      '<div class="md"><p>OJqACM 是一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务、自研代码编辑器与离线单文件版本，覆盖题库、题单、模拟考试、判题、统计与多用户。</p>' +
+      '<p><b>这是一个 vibe coding 项目。</b>代码、题面模板、测试脚本、界面与文档均在 AI 辅助下生成；维护者负责提出需求、搭建测试环境、运行验证并决定产品方向，而不是逐行手写全部实现。AI 生成内容可能有错误、遗漏或不安全实现，不能替代安全审计与人工复核。</p>' +
+      '<p>当前版本仍有个别语言 CE、部分功能未实现或存在已知问题。部署与使用前请阅读 README、Release Notes 与 <span class="mono">SECURITY.md</span>。</p></div></div>' +
+      '<div class="settings-card"><div class="settings-title">边界与安全</div>' +
+      '<div class="md"><ul><li>只允许本地或局域网自行部署，禁止公网部署；默认仅监听 <span class="mono">127.0.0.1</span>。</li>' +
+      '<li>判题会编译并运行提交代码，不构成恶意代码沙箱；只运行你信任的代码。</li>' +
+      '<li>外部题源、AI 编题与站外 Cookie 均为实验性功能，请遵守目标网站条款与版权要求。</li>' +
+      '<li>项目以 GPL-3.0-or-later 发布；字体与第三方组件的许可见 README 与 <span class="mono">third-party.md</span>。</li></ul></div></div>' +
+      '<div class="settings-card"><div class="settings-title">仓库与反馈</div>' +
+      '<div class="md"><p>仓库：<a href="https://atomgit.com/sgap_guard/OJqACM" target="_blank" rel="noopener">https://atomgit.com/sgap_guard/OJqACM</a></p>' +
+      '<p>本页面与项目均由 AI 参与生成，属于 vibe coding 实践；欢迎在 AtomGit 提交 Issue / PR。</p></div></div>'
+    );
+  });
+
   App.route('settings', async function () {
     if (S.online) { try { await App.loadCookies(); } catch (e) { S.cookies = S.cookies || {}; } }
     if (S.online) { try { await App.loadSandbox(); } catch (e) { S.sandbox = S.sandbox || null; } }
@@ -284,6 +379,21 @@
     }).join('');
 
     const tplLangs = App.LANG_ORDER;
+    const fontMeta = App.codeFontOption(S.editorFontFamily);
+    const materialMeta = { default: '默认', acrylic: '亚克力', glass: '液态玻璃' };
+    const fontSymbols = "!@#$%^&*()_+-=[]{};:'\",.<>/?\\|~";
+    const fontPreview =
+      '<div class="font-preview" id="fontPreview">' +
+      '<div class="font-preview-head"><span>快速预览 · 52 个字母 / 10 个数字 / 常见符号</span><span class="font-preview-name" id="fontPreviewName">' + esc(fontMeta.label) + '</span></div>' +
+      '<div class="font-preview-pangram">The quick brown fox jumps over the lazy dog</div>' +
+      '<div class="font-preview-grid">' +
+      '<div class="font-preview-row"><span class="font-preview-key">A–Z</span><span class="font-preview-glyphs">ABCDEFGHIJKLMNOPQRSTUVWXYZ</span></div>' +
+      '<div class="font-preview-row"><span class="font-preview-key">a–z</span><span class="font-preview-glyphs">abcdefghijklmnopqrstuvwxyz</span></div>' +
+      '<div class="font-preview-row"><span class="font-preview-key">0–9</span><span class="font-preview-glyphs">0123456789</span></div>' +
+      '<div class="font-preview-row"><span class="font-preview-key">符号</span><span class="font-preview-glyphs">' + esc(fontSymbols) + '</span></div>' +
+      '</div>' +
+      '<div class="font-preview-note">内置 woff2：Noto Sans Mono、Source Code Pro、JetBrains Mono、Fira Code、Cascadia Code、Monaspace Neon。Consolas、Menlo、Monaco、Courier New 使用本机系统字体；Noto Sans Mono CJK 与本机 Cascadia Next 优先本地字体，缺失时回退。字体用于字母、数字与符号；中文继续使用界面字体。</div>' +
+      '</div>';
     App.setApp(
       '<div class="page-head"><div><h1 class="page-title">设置</h1>' +
       '<div class="page-sub">个人偏好、编译器路径、站外 Cookie 与每语言代码模板</div></div></div>' +
@@ -295,8 +405,22 @@
       '<div class="form-grid"><div class="field"><label>主题</label><select id="setTheme" class="select">' +
       '<option value="system"' + ((S.theme === 'system' || ['dark', 'light'].indexOf(S.theme) < 0) ? ' selected' : '') + '>跟随系统</option>' +
       '<option value="dark"' + (S.theme === 'dark' ? ' selected' : '') + '>深色（VS Code 2026 Dark）</option>' +
-      '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div></div>' +
+      '<option value="light"' + (S.theme === 'light' ? ' selected' : '') + '>浅色（VS Code 2026 Light）</option></select></div>' +
+      '<div class="field"><label>界面材质</label><select id="setUiMaterial" class="select">' +
+      '<option value="default"' + (S.uiMaterial === 'default' ? ' selected' : '') + '>默认</option>' +
+      '<option value="acrylic"' + (S.uiMaterial === 'acrylic' ? ' selected' : '') + '>亚克力</option>' +
+      '<option value="glass"' + (S.uiMaterial === 'glass' ? ' selected' : '') + '>液态玻璃</option></select></div></div>' +
+      '<div class="material-controls" id="uiOpacityControls"' + (S.uiMaterial === 'default' ? '' : ' style="display:none"') + '>' +
+      '<div class="opacity-head"><label>默认模式不透明度</label><input class="opacity-range" id="setUiOpacity" type="range" min="40" max="100" step="1" value="' + S.uiOpacity + '">' +
+      '<input class="input opacity-number" id="setUiOpacityNum" type="number" min="40" max="100" step="1" value="' + S.uiOpacity + '"><span class="muted small">%</span></div>' +
+      '<div class="opacity-note">数值越低，界面主体越透明；亚克力与液态玻璃使用固定材质，不显示此滑块。</div></div>' +
       '<div class="muted small">跟随系统时，随操作系统深浅色自动切换；也可固定为深色或浅色。</div></div>' +
+
+      '<div class="settings-card"><div class="settings-title">文字颜色</div>' +
+      '<div class="muted small" style="margin-bottom:10px;">可调整各页面主标题与说明文字；支持预设色、#RGB / #RRGGBB，以及 rgb(r,g,b) 或三个 0–255 数字。</div>' +
+      '<div class="color-grid">' + colorRowHTML('title', '主标题颜色') + colorRowHTML('desc', '说明文字颜色') + '</div>' +
+      '<div class="color-preview"><b>页面主标题预览</b><span>说明文字预览：题库、题单、提交记录与设置的辅助信息。</span></div>' +
+      '</div>' +
 
       '<div class="settings-card"><div class="settings-title">编辑器与界面</div>' +
       '<div class="form-grid">' +
@@ -306,8 +430,8 @@
       '<option value="default"'+(S.editorMode==='default'?' selected':'')+'>默认（普通文本）</option>' +
       '<option value="vim"'+(S.editorMode==='vim'?' selected':'')+'>Vim（基础按键）</option>' +
       '<option value="emacs"'+(S.editorMode==='emacs'?' selected':'')+'>Emacs（基础按键）</option></select></div>' +
-      '<div class="field"><label>代码字体</label><select id="setCodeFont" class="select">' +
-      [['','默认等宽'],['"Fira Code", monospace','Fira Code'],['"JetBrains Mono", monospace','JetBrains Mono'],['"Cascadia Code", monospace','Cascadia Code'],['Consolas, monospace','Consolas'],['"Source Code Pro", monospace','Source Code Pro']].map(function(x){return '<option value="'+x[0]+'"'+(S.editorFontFamily===x[0]?' selected':'')+'>'+x[1]+'</option>';}).join('') +
+      '<div class="field"><label>代码字体（全站字母 / 数字）</label><select id="setCodeFont" class="select">' +
+      App.CODE_FONTS.map(function(x){return '<option value="'+esc(x.id)+'"'+(S.editorFontFamily===x.id?' selected':'')+'>'+esc(x.label)+'</option>';}).join('') +
       '</select></div>' +
       '<div class="field"><label>代码字号</label><select id="setFontSize" class="select">' +
       [12,13,14,15,16,17,18,19,20,22,24].map(function(n){return '<option value="'+n+'"'+(n===S.editorFontSize?' selected':'')+'>'+n+' px</option>';}).join('') + '</select></div>' +
@@ -315,7 +439,8 @@
       '<option value="kr"'+(S.editorFormat==='kr'?' selected':'')+'>KR 风格</option><option value="allman"'+(S.editorFormat==='allman'?' selected':'')+'>Allman 风格</option></select></div>' +
       '<div class="field"><label>壁纸背景</label><input type="file" id="wallpaperFile" class="input" accept="image/*"></div>' +
       '</div>' +
-      '<div class="actions-row"><button class="btn small" id="wallpaperClearBtn">清除壁纸</button><span class="small muted">壁纸只保存在本机浏览器；代码框会裁取壁纸的一部分作为背景。图片过大会自动压缩。</span></div>' +
+      fontPreview +
+      '<div class="actions-row"><button class="btn small" id="wallpaperClearBtn">清除壁纸</button><span class="small muted">壁纸保存在本机浏览器；会铺满整个网页并固定显示，代码框也使用同一张壁纸。图片过大会自动压缩。</span></div>' +
       '<div id="wallpaperPreview" class="muted small" style="margin-top:6px;">' + (S.wallpaper ? '已设置壁纸' : '未设置壁纸') + '</div></div>' +
 
       '<div class="settings-card"><div class="settings-title">题库 / 题单 / 考试语言列（最多 8 个）</div>' +
@@ -477,10 +602,41 @@
     });
     const codeFontSel = App.$('#setCodeFont');
     if (codeFontSel) codeFontSel.addEventListener('change', function () {
-      S.editorFontFamily = this.value;
+      const font = App.codeFontOption(this.value);
+      S.editorFontFamily = font.id;
       try { localStorage.setItem('ojq.codeFont', S.editorFontFamily); } catch (e) { /* ignore */ }
       App.applyUiPrefs();
+      const nameEl = App.$('#fontPreviewName');
+      if (nameEl) nameEl.textContent = font.label;
     });
+
+    const materialSel = App.$('#setUiMaterial');
+    if (materialSel) materialSel.addEventListener('change', function () {
+      S.uiMaterial = ['default', 'acrylic', 'glass'].indexOf(this.value) >= 0 ? this.value : 'default';
+      try { localStorage.setItem('ojq.uiMaterial', S.uiMaterial); } catch (e) { /* ignore */ }
+      const wrap = App.$('#uiOpacityControls');
+      if (wrap) wrap.style.display = S.uiMaterial === 'default' ? '' : 'none';
+      App.applyUiPrefs();
+    });
+    function setUiOpacity(v) {
+      const n = Math.max(40, Math.min(100, Number(v) || 92));
+      S.uiOpacity = n;
+      try { localStorage.setItem('ojq.uiOpacity', String(n)); } catch (e) { /* ignore */ }
+      const range = App.$('#setUiOpacity');
+      const num = App.$('#setUiOpacityNum');
+      if (range) range.value = n;
+      if (num) num.value = n;
+      App.applyUiPrefs();
+    }
+    const opacityRange = App.$('#setUiOpacity');
+    const opacityNum = App.$('#setUiOpacityNum');
+    if (opacityRange) opacityRange.addEventListener('input', function () { setUiOpacity(this.value); });
+    if (opacityNum) opacityNum.addEventListener('change', function () {
+      setUiOpacity(this.value);
+      if (Number(this.value) < 40) this.value = 40;
+      if (Number(this.value) > 100) this.value = 100;
+    });
+    bindColorControls();
     const setFontSel = App.$('#setFontSize');
     if (setFontSel) setFontSel.addEventListener('change', function () {
       S.editorFontSize = Number(this.value) || 13;

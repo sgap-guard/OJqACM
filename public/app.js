@@ -6,6 +6,65 @@
   const App = window.App = {};
   const VIEWS = {};
 
+  const CODE_FONTS = App.CODE_FONTS = [
+    { id: '', label: '默认等宽', code: 'var(--mono)', global: 'var(--sans)' },
+    { id: 'courier-new', label: 'Courier New', code: '"Courier New", "Liberation Mono", "DejaVu Sans Mono", Courier, monospace', global: '"Courier New", "Liberation Mono", "DejaVu Sans Mono", Courier, var(--sans)' },
+    { id: 'monaco', label: 'Monaco', code: 'Monaco, Menlo, "SFMono-Regular", "DejaVu Sans Mono", "Liberation Mono", monospace', global: 'Monaco, Menlo, "SFMono-Regular", "DejaVu Sans Mono", "Liberation Mono", var(--sans)' },
+    { id: 'consolas', label: 'Consolas', code: 'Consolas, "Liberation Mono", "DejaVu Sans Mono", monospace', global: 'Consolas, "Liberation Mono", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'jetbrains-mono', label: 'JetBrains Mono', code: '"JetBrains Mono", "DejaVu Sans Mono", monospace', global: '"JetBrains Mono", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'menlo', label: 'Menlo', code: 'Menlo, Monaco, "SFMono-Regular", "DejaVu Sans Mono", monospace', global: 'Menlo, Monaco, "SFMono-Regular", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'fira-code', label: 'Fira Code', code: '"Fira Code", "DejaVu Sans Mono", monospace', global: '"Fira Code", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'cascadia-code', label: 'Cascadia Code', code: '"Cascadia Code", "Cascadia Mono", "DejaVu Sans Mono", monospace', global: '"Cascadia Code", "Cascadia Mono", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'monaspace', label: 'Monaspace', code: '"Monaspace Neon", "DejaVu Sans Mono", monospace', global: '"Monaspace Neon", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'noto-sans-mono', label: 'Noto Sans Mono', code: '"Noto Sans Mono", "DejaVu Sans Mono", monospace', global: '"Noto Sans Mono", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'noto-sans-mono-cjk', label: 'Noto Sans Mono CJK', code: '"Noto Sans Mono CJK", "Noto Sans Mono", "DejaVu Sans Mono", monospace', global: '"Noto Sans Mono CJK", "Noto Sans Mono", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'source-code-pro', label: 'Source Code Pro', code: '"Source Code Pro", "DejaVu Sans Mono", monospace', global: '"Source Code Pro", "DejaVu Sans Mono", var(--sans)' },
+    { id: 'cascadia-next', label: 'Cascadia Next', code: '"Cascadia Next", "Cascadia Code", "DejaVu Sans Mono", monospace', global: '"Cascadia Next", "Cascadia Code", "DejaVu Sans Mono", var(--sans)' }
+  ];
+  const CODE_FONT_ALIASES = {
+    '': '',
+    '"Fira Code", monospace': 'fira-code',
+    '"JetBrains Mono", monospace': 'jetbrains-mono',
+    '"Cascadia Code", monospace': 'cascadia-code',
+    'Consolas, monospace': 'consolas',
+    '"Source Code Pro", monospace': 'source-code-pro',
+    'source-code-pro': 'source-code-pro',
+    'courier-new': 'courier-new',
+    'monaco': 'monaco',
+    'consolas': 'consolas',
+    'jetbrains-mono': 'jetbrains-mono',
+    'menlo': 'menlo',
+    'fira-code': 'fira-code',
+    'cascadia-code': 'cascadia-code',
+    'monaspace': 'monaspace',
+    'noto-sans-mono': 'noto-sans-mono',
+    'noto-sans-mono-cjk': 'noto-sans-mono-cjk',
+    'cascadia-next': 'cascadia-next'
+  };
+  function normalizeColor(raw) {
+    let v = String(raw == null ? '' : raw).trim();
+    if (!v) return '';
+    if (/^#[0-9a-f]{3}$/i.test(v)) {
+      v = '#' + v.slice(1).split('').map(function (c) { return c + c; }).join('');
+    }
+    if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
+    const m = /^rgba?\s*\(\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*[, ]\s*(\d{1,3})\s*(?:,\s*[0-9.]+)?\s*\)$/i.exec(v);
+    const vals = m ? [Number(m[1]), Number(m[2]), Number(m[3])] :
+      (/^\d{1,3}\s*[, ]\s*\d{1,3}\s*[, ]\s*\d{1,3}$/.test(v) ? v.split(/[, ]+/).map(Number) : null);
+    if (!vals || vals.some(function (n) { return !Number.isFinite(n) || n < 0 || n > 255; })) return '';
+    return '#' + vals.map(function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+  }
+  App.normalizeColor = normalizeColor;
+  function normalizeCodeFont(raw) {
+    const v = String(raw == null ? '' : raw);
+    if (Object.prototype.hasOwnProperty.call(CODE_FONT_ALIASES, v)) return CODE_FONT_ALIASES[v];
+    return CODE_FONTS.some(function (x) { return x.id === v; }) ? v : '';
+  }
+  App.codeFontOption = function (id) {
+    const key = normalizeCodeFont(id);
+    return CODE_FONTS.filter(function (x) { return x.id === key; })[0] || CODE_FONTS[0];
+  };
+
   function storageGet(key, def) {
     try { const v = localStorage.getItem(key); return v == null ? def : v; } catch (e) { return def; }
   }
@@ -31,8 +90,12 @@
     editorFontSize: Math.max(11, Math.min(24, Number(storageGet('ojq.fontSize', '13')) || 13)),
     editorTabSize: Math.max(1, Math.min(8, Number(storageGet('ojq.tabSize', '4')) || 4)),
     editorMode: ['default', 'vim', 'emacs'].indexOf(storageGet('ojq.editorMode', 'default')) >= 0 ? storageGet('ojq.editorMode', 'default') : 'default',
-    editorFontFamily: storageGet('ojq.codeFont', ''),
+    editorFontFamily: normalizeCodeFont(storageGet('ojq.codeFont', '')),
     editorFormat: storageGet('ojq.format', 'kr'),
+    uiMaterial: ['default', 'acrylic', 'glass'].indexOf(storageGet('ojq.uiMaterial', 'default')) >= 0 ? storageGet('ojq.uiMaterial', 'default') : 'default',
+    uiOpacity: Math.max(40, Math.min(100, Number(storageGet('ojq.uiOpacity', '92')) || 92)),
+    headingColor: normalizeColor(storageGet('ojq.headingColor', '')),
+    descColor: normalizeColor(storageGet('ojq.descColor', '')),
     wallpaper: storageGet('ojq.wallpaper', ''),
     codeCache: {},
     timers: [],
@@ -1440,14 +1503,23 @@ function fmtTime(ms) {
 
   function applyUiPrefs() {
     const root = document.documentElement;
-    root.style.setProperty('--code-font', S.editorFontFamily || 'var(--mono)');
-    if (S.wallpaper && /^data:image\//.test(S.wallpaper)) {
+    const font = App.codeFontOption(S.editorFontFamily);
+    root.style.setProperty('--code-font', font.code);
+    root.style.setProperty('--global-code-font', font.global);
+    root.dataset.uiMaterial = S.uiMaterial;
+    root.style.setProperty('--surface-percent', S.uiOpacity + '%');
+    if (S.headingColor) root.style.setProperty('--page-title-color', S.headingColor);
+    else root.style.removeProperty('--page-title-color');
+    if (S.descColor) root.style.setProperty('--page-desc-color', S.descColor);
+    else root.style.removeProperty('--page-desc-color');
+    const hasWallpaper = !!(S.wallpaper && /^data:image\//.test(S.wallpaper));
+    if (hasWallpaper) {
       root.style.setProperty('--wallpaper', 'url(' + JSON.stringify(S.wallpaper) + ')');
-      root.classList.add('has-wallpaper');
     } else {
       root.style.removeProperty('--wallpaper');
-      root.classList.remove('has-wallpaper');
     }
+    root.classList.toggle('has-wallpaper', hasWallpaper);
+    if (document.body) document.body.classList.toggle('has-wallpaper', hasWallpaper);
   }
   App.applyUiPrefs = applyUiPrefs;
 
@@ -1468,7 +1540,7 @@ function fmtTime(ms) {
     const guest = App.isGuest();
     App.$$('#nav a[data-route]').forEach(function (a) {
       const route = a.getAttribute('data-route');
-      a.hidden = guest && route !== 'problems' && route !== 'lists';
+      a.hidden = guest && route !== 'problems' && route !== 'lists' && route !== 'about';
     });
     const notify = document.querySelector('.notify-wrap');
     if (notify) notify.hidden = guest;
@@ -1486,6 +1558,11 @@ function fmtTime(ms) {
     document.getElementById('app').innerHTML = html;
   }
   App.setApp = setApp;
+
+  function setDocumentTitle(label) {
+    document.title = label ? label + ' | OJqACM' : 'OJqACM';
+  }
+  App.setDocumentTitle = setDocumentTitle;
 
   function parseHash() {
     const raw = location.hash || '#/problems';
@@ -1508,7 +1585,7 @@ function fmtTime(ms) {
     const map = {
       problems: 'problems', problem: 'problems', 'new-problem': 'problems',
       submissions: 'submissions', submission: 'submissions',
-      lists: 'lists', list: 'lists', stats: 'stats', settings: 'settings'
+      lists: 'lists', list: 'lists', stats: 'stats', settings: 'settings', about: 'about'
     };
     const active = map[parts[0] || 'problems'] || 'problems';
     App.$$('#nav a[data-route]').forEach(function (a) {
@@ -1529,7 +1606,13 @@ function fmtTime(ms) {
     S.route = r;
     updateNav(r.parts);
     const name = r.parts[0] || 'problems';
-    const guestRead = name === 'problems' || name === 'lists' ||
+    const routeTitles = {
+      problems: '题库', submissions: '提交记录', lists: '题单 / 考试',
+      stats: '统计', settings: '设置', about: '关于', 'new-problem': '添加题目',
+      problem: '题目', list: '题单 / 考试', submission: '提交详情'
+    };
+    setDocumentTitle(routeTitles[name] || '题库');
+    const guestRead = name === 'problems' || name === 'lists' || name === 'about' ||
       (name === 'problem' && r.parts[2] !== 'edit') ||
       (name === 'list' && r.parts[2] !== 'edit');
     if (App.isGuest() && !guestRead) {

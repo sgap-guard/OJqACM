@@ -523,8 +523,8 @@
       (guest ? '<span class="small muted">游客只读 · 登录后可编辑题单、参赛和查看澄清</span>' : '') +
       (isExam && !guest ? '<button class="btn" id="virtualBtn">虚拟参赛</button>' : '') +
       (isExam && !guest ? '<button class="btn" id="exportExamBtn">导出答卷 JSON</button>' : '') +
-      '<button class="btn ghost" id="listPdfBtn">导出题面 PDF</button>' +
-      (!guest ? '<button class="btn ghost" id="listStatementsBtn">导出题面包</button>' : '') +
+      '<button class="btn" id="listPdfBtn">导出题面 PDF</button>' +
+      (!guest ? '<button class="btn" id="listStatementsBtn">导出题面包</button>' : '') +
       (!guest ? '<button class="btn" id="editListBtn">编辑题单</button>' : '') +
       (!guest ? '<button class="btn danger" id="delListBtn">删除</button>' : '') + '</div>' +
       banner +
