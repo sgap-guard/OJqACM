@@ -263,7 +263,7 @@
       '<textarea id="customInput" class="input" placeholder="将作为标准输入运行一次"></textarea>' +
       '<div class="actions-row"><button class="btn small" id="runCustomBtn">运行自定义输入</button>' +
       '<span class="small muted">只运行，不判题，不记录</span></div></details>' +
-      '<div class="result-host" id="resultHost"><div class="result-card"><span class="muted">提交或自测后，这里会显示结果、差异对比和首个不同行。</span></div></div>' +
+      '<div class="result-host" id="resultHost"><div class="result-card"><span class="muted result-hint">提交或自测后，这里会显示结果、差异对比和首个不同行。</span></div></div>' +
       '</section></div>'
     );
 

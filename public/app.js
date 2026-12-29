@@ -94,8 +94,14 @@
     editorFormat: storageGet('ojq.format', 'kr'),
     uiMaterial: ['default', 'acrylic', 'glass'].indexOf(storageGet('ojq.uiMaterial', 'default')) >= 0 ? storageGet('ojq.uiMaterial', 'default') : 'default',
     uiOpacity: Math.max(40, Math.min(100, Number(storageGet('ojq.uiOpacity', '92')) || 92)),
+    sampleOpacity: (function () {
+      const n = Number(storageGet('ojq.sampleOpacity', '73'));
+      return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 73;
+    })(),
     headingColor: normalizeColor(storageGet('ojq.headingColor', '')),
     descColor: normalizeColor(storageGet('ojq.descColor', '')),
+    navColor: normalizeColor(storageGet('ojq.navColor', '')),
+    navBorderColor: normalizeColor(storageGet('ojq.navBorderColor', '')),
     wallpaper: storageGet('ojq.wallpaper', ''),
     codeCache: {},
     timers: [],
@@ -1508,10 +1514,15 @@ function fmtTime(ms) {
     root.style.setProperty('--global-code-font', font.global);
     root.dataset.uiMaterial = S.uiMaterial;
     root.style.setProperty('--surface-percent', S.uiOpacity + '%');
+    root.style.setProperty('--sample-percent', S.sampleOpacity + '%');
     if (S.headingColor) root.style.setProperty('--page-title-color', S.headingColor);
     else root.style.removeProperty('--page-title-color');
     if (S.descColor) root.style.setProperty('--page-desc-color', S.descColor);
     else root.style.removeProperty('--page-desc-color');
+    if (S.navColor) root.style.setProperty('--nav-color', S.navColor);
+    else root.style.removeProperty('--nav-color');
+    if (S.navBorderColor) root.style.setProperty('--nav-border', S.navBorderColor);
+    else root.style.removeProperty('--nav-border');
     const hasWallpaper = !!(S.wallpaper && /^data:image\//.test(S.wallpaper));
     if (hasWallpaper) {
       root.style.setProperty('--wallpaper', 'url(' + JSON.stringify(S.wallpaper) + ')');

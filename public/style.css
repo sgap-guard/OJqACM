@@ -65,6 +65,7 @@
   --sans: "Segoe UI", system-ui, -apple-system, "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
   --radius: 8px;
   --surface-percent: 92%;
+  --sample-percent: 73%;
   --surface-bg: var(--bg);
   --surface-blur: none;
   --surface-border: var(--border);
@@ -154,8 +155,8 @@ html, body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--global-code-font, var(--sans));
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 15px;
+  line-height: 1.58;
 }
 
 body { min-height: 100vh; }
@@ -174,36 +175,48 @@ a:hover { text-decoration: underline; }
   z-index: 50;
   display: flex;
   align-items: center;
-  gap: 16px;
-  height: 52px;
-  padding: 0 20px;
+  gap: 20px;
+  height: 56px;
+  padding: 0 26px;
   background: var(--bg);
   border-bottom: 1px solid var(--border);
 }
 
 .brand {
   font-weight: 800;
-  font-size: 17px;
+  font-size: 18px;
   letter-spacing: .4px;
   color: var(--text-strong);
   text-decoration: none;
   white-space: nowrap;
 }
 .brand:hover { text-decoration: none; }
-.brand span { color: var(--accent); }
+.brand span { color: var(--page-title-color, var(--accent)); }
 
-.nav { display: flex; gap: 2px; flex: 1 1 auto; }
+.nav { display: flex; gap: 8px; flex: 1 1 auto; }
 .nav a {
-  padding: 5px 11px;
+  padding: 5px 12px;
+  border: 1px solid var(--nav-border, color-mix(in srgb, var(--text) 28%, transparent));
   border-radius: 6px;
-  color: var(--text-muted);
-  font-size: 13.5px;
+  background: var(--nav-bg, color-mix(in srgb, var(--bg) 74%, transparent));
+  color: var(--nav-color, var(--text));
+  font-size: 14.5px;
   text-decoration: none;
 }
-.nav a:hover { background: var(--bg-hover); color: var(--text-strong); text-decoration: none; }
-.nav a.active { background: var(--accent-weak); color: var(--accent); font-weight: 600; }
+.nav a:hover {
+  background: var(--bg-hover);
+  color: var(--nav-color, var(--text-strong));
+  border-color: var(--nav-border, color-mix(in srgb, var(--text) 48%, transparent));
+  text-decoration: none;
+}
+.nav a.active {
+  background: var(--accent-weak);
+  color: var(--nav-color, var(--accent));
+  border-color: var(--nav-border, var(--accent));
+  font-weight: 600;
+}
 
-.topbar-right { display: flex; align-items: center; gap: 8px; }
+.topbar-right { display: flex; align-items: center; gap: 10px; }
 
 .notify-wrap { position: relative; }
 .notify-badge {
@@ -265,11 +278,11 @@ math { font-size: 1.05em; }
 }
 
 /* ---------- 基础控件 ---------- */
-.app { max-width: 1280px; margin: 0 auto; padding: 20px 22px 70px; }
+.app { max-width: 1560px; margin: 0 auto; padding: 24px 28px 80px; }
 
 .page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 14px; }
-.page-title { font-size: 20px; font-weight: 700; color: var(--page-title-color); margin: 0; }
-.page-sub { color: var(--page-desc-color); font-size: 12.5px; }
+.page-title { font-size: 22px; font-weight: 700; color: var(--page-title-color); margin: 0; }
+.page-sub { color: var(--page-desc-color); font-size: 13.5px; }
 .spacer { flex: 1 1 auto; }
 
 .btn {
@@ -282,7 +295,7 @@ math { font-size: 1.05em; }
   border-radius: 6px;
   background: var(--bg-soft);
   color: var(--text);
-  font-size: 13px;
+  font-size: 13.5px;
   font-family: inherit;
   cursor: pointer;
   white-space: nowrap;
@@ -379,7 +392,7 @@ hr.soft { border: 0; border-top: 1px solid var(--border); margin: 14px 0; }
 .select-th input, .select-cell input { width: 15px; height: 15px; cursor: pointer; }
 
 .table-wrap { width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tbl th {
   text-align: left;
   font-weight: 600;
@@ -536,7 +549,7 @@ tr:hover .ptitle { color: var(--accent); }
   border-radius: 8px;
   margin-bottom: 10px;
   overflow: hidden;
-  background: var(--bg-soft);
+  background: color-mix(in srgb, var(--bg-soft) var(--sample-percent, 73%), transparent);
 }
 .sample-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 10px; font-size: 11.5px; color: var(--text-muted); border-bottom: 1px solid var(--border); }
 .sample pre { margin: 0; padding: 8px 12px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: break-word; color: var(--text-strong); }
@@ -730,9 +743,9 @@ body.has-wallpaper .auth-card,
 body.has-wallpaper .notify-panel,
 body.has-wallpaper .problem-layout > .pane { background: var(--surface-bg); -webkit-backdrop-filter: var(--surface-blur); backdrop-filter: var(--surface-blur); border-color: var(--surface-border); }
 body.has-wallpaper .topbar { position: sticky; }
-body.has-wallpaper .ed-body { background-image: var(--wallpaper); background-size: cover; background-position: center; }
-body.has-wallpaper .ed-body::before { content: ""; position: absolute; inset: 0; background: var(--editor-bg); opacity: .84; pointer-events: none; z-index: 0; }
-body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpaper .ed-complete { z-index: 1; }
+/* 编辑区不再单独铺一张壁纸：让题面面板/网页背景直接透出。 */
+body.has-wallpaper .editor,
+body.has-wallpaper .ed-body { background: transparent; }
 
 .ed-highlight {
   position: absolute;
@@ -820,6 +833,12 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
   background: var(--bg-soft);
   padding: 14px 16px;
 }
+body.has-wallpaper .result-card {
+  background: var(--surface-bg);
+  border-color: var(--surface-border);
+}
+.result-hint { color: #000; }
+html[data-theme="dark"] .result-hint { color: #fff; }
 .verdict { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 20px; font-weight: 800; letter-spacing: .5px; }
 .verdict.ac { color: var(--ok); }
 .verdict.wa { color: var(--bad); }
@@ -987,6 +1006,23 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
 .color-preview { margin-top: 10px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--bg); border-radius: 4px; }
 .color-preview b { display: block; font-size: 15px; color: var(--page-title-color); }
 .color-preview span { display: block; margin-top: 3px; font-size: 11.5px; color: var(--page-desc-color); }
+.color-nav-preview .color-nav-demo { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.color-nav-preview .color-nav-demo span {
+  display: inline-block;
+  margin: 0;
+  padding: 4px 9px;
+  border: 1px solid var(--nav-border, color-mix(in srgb, var(--text) 28%, transparent));
+  border-radius: 6px;
+  color: var(--nav-color, var(--text));
+  font-size: 12px;
+  line-height: 1.3;
+}
+.color-nav-preview .color-nav-demo span.active {
+  background: var(--accent-weak);
+  color: var(--nav-color, var(--accent));
+  border-color: var(--nav-border, var(--accent));
+  font-weight: 600;
+}
 @media (max-width: 720px) { .color-grid { grid-template-columns: 1fr; } }
 .form-row { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
 .form-row > label { color: var(--text-muted); font-size: 12.5px; }
@@ -1028,7 +1064,7 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 12px 14px;
-  font-family: var(--mono);
+  font-family: var(--code-font, var(--mono));
   font-size: 12.5px;
   line-height: 20px;
   white-space: pre;
@@ -1036,6 +1072,10 @@ body.has-wallpaper .ed-highlight, body.has-wallpaper .ed-input, body.has-wallpap
   max-height: 480px;
   color: var(--code-text);
 }
+
+/* 浏览器默认的 code { font-family: monospace } 会覆盖父级字体；
+   Windows 的 generic monospace 常落到 Courier New，表现为衬线字体。 */
+.code-view code { font-family: inherit; }
 
 /* ---------- 模态框 ---------- */
 .modal-mask {
@@ -1255,4 +1295,8 @@ body.has-wallpaper .tbl.sticky-problems tbody tr:hover .stick-right {
   .problem-search-panel .form-grid { grid-template-columns: 1fr; }
   .search-result { flex-wrap: wrap; }
   .search-result-meta { width: 100%; }
+}
+@media (max-width: 720px) {
+  .app { padding: 18px 14px 60px; }
+  .page-title { font-size: 20px; }
 }

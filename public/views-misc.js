@@ -12,14 +12,18 @@
   }
 
   const COLOR_PRESETS = [
-    ['#f97316', '橙色'], ['#22c55e', '绿色'], ['#ffffff', '白色'],
-    ['#111827', '黑色'], ['#3b82f6', '蓝色'], ['#a855f7', '紫色'], ['#ef4444', '红色']
+    ['#f97316', '橙色'], ['#22c55e', '绿色'], ['#ffffff', '白色'], ['#ef4444', '红色'],
+    ['#00ffe0', '霓虹青'], ['#ff2400', '猩红'], ['#8b00ff', '电紫']
   ];
 
   function colorInfo(target) {
-    return target === 'title'
-      ? { key: 'headingColor', storage: 'ojq.headingColor', fallback: '#e7e7e7', label: '主标题' }
-      : { key: 'descColor', storage: 'ojq.descColor', fallback: '#8b8b8b', label: '说明文字' };
+    const presets = {
+      title: { key: 'headingColor', storage: 'ojq.headingColor', fallback: '#e7e7e7', label: '主标题' },
+      desc: { key: 'descColor', storage: 'ojq.descColor', fallback: '#8b8b8b', label: '说明文字' },
+      nav: { key: 'navColor', storage: 'ojq.navColor', fallback: '#c9c9c9', label: '顶栏导航文字' },
+      navBorder: { key: 'navBorderColor', storage: 'ojq.navBorderColor', fallback: '#5a5a5a', label: '顶栏导航边框' }
+    };
+    return presets[target] || presets.desc;
   }
 
   function colorRowHTML(target, label) {
@@ -58,15 +62,13 @@
       if (value) localStorage.setItem(info.storage, value);
       else localStorage.removeItem(info.storage);
     } catch (e) { /* ignore */ }
-    if (target === 'title') S.headingColor = value;
-    else S.descColor = value;
     App.applyUiPrefs();
     syncColorInputs(target);
     return true;
   }
 
   function bindColorControls() {
-    ['title', 'desc'].forEach(function (target) {
+    ['title', 'desc', 'nav', 'navBorder'].forEach(function (target) {
       const text = App.$('#' + target + 'ColorText');
       const pick = App.$('#' + target + 'ColorPick');
       if (text) text.addEventListener('change', function () {
@@ -414,12 +416,17 @@
       '<div class="opacity-head"><label>默认模式不透明度</label><input class="opacity-range" id="setUiOpacity" type="range" min="40" max="100" step="1" value="' + S.uiOpacity + '">' +
       '<input class="input opacity-number" id="setUiOpacityNum" type="number" min="40" max="100" step="1" value="' + S.uiOpacity + '"><span class="muted small">%</span></div>' +
       '<div class="opacity-note">数值越低，界面主体越透明；亚克力与液态玻璃使用固定材质，不显示此滑块。</div></div>' +
+      '<div class="material-controls" id="sampleOpacityControls">' +
+      '<div class="opacity-head"><label>样例框不透明度</label><input class="opacity-range" id="setSampleOpacity" type="range" min="0" max="100" step="1" value="' + S.sampleOpacity + '">' +
+      '<input class="input opacity-number" id="setSampleOpacityNum" type="number" min="0" max="100" step="1" value="' + S.sampleOpacity + '"><span class="muted small">%</span></div>' +
+      '<div class="opacity-note">单独控制题面样例输入/输出框的透明程度；数值越低，背景壁纸越明显。</div></div>' +
       '<div class="muted small">跟随系统时，随操作系统深浅色自动切换；也可固定为深色或浅色。</div></div>' +
 
       '<div class="settings-card"><div class="settings-title">文字颜色</div>' +
-      '<div class="muted small" style="margin-bottom:10px;">可调整各页面主标题与说明文字；支持预设色、#RGB / #RRGGBB，以及 rgb(r,g,b) 或三个 0–255 数字。</div>' +
-      '<div class="color-grid">' + colorRowHTML('title', '主标题颜色') + colorRowHTML('desc', '说明文字颜色') + '</div>' +
+      '<div class="muted small" style="margin-bottom:10px;">可调整各页面主标题、说明文字与顶栏导航；支持预设色、#RGB / #RRGGBB，以及 rgb(r,g,b) 或三个 0–255 数字。</div>' +
+      '<div class="color-grid">' + colorRowHTML('title', '主标题颜色') + colorRowHTML('desc', '说明文字颜色') + colorRowHTML('nav', '顶栏导航文字') + colorRowHTML('navBorder', '顶栏导航边框') + '</div>' +
       '<div class="color-preview"><b>页面主标题预览</b><span>说明文字预览：题库、题单、提交记录与设置的辅助信息。</span></div>' +
+      '<div class="color-preview color-nav-preview"><b>顶栏导航预览</b><div class="color-nav-demo"><span class="active">题库</span><span>提交记录</span><span>题单 / 考试</span><span>统计</span><span>设置</span><span>关于</span></div></div>' +
       '</div>' +
 
       '<div class="settings-card"><div class="settings-title">编辑器与界面</div>' +
@@ -634,6 +641,25 @@
     if (opacityNum) opacityNum.addEventListener('change', function () {
       setUiOpacity(this.value);
       if (Number(this.value) < 40) this.value = 40;
+      if (Number(this.value) > 100) this.value = 100;
+    });
+    function setSampleOpacity(v) {
+      const n = Number(v);
+      const safe = Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : 73;
+      S.sampleOpacity = safe;
+      try { localStorage.setItem('ojq.sampleOpacity', String(safe)); } catch (e) { /* ignore */ }
+      const range = App.$('#setSampleOpacity');
+      const num = App.$('#setSampleOpacityNum');
+      if (range) range.value = safe;
+      if (num) num.value = safe;
+      App.applyUiPrefs();
+    }
+    const sampleOpacityRange = App.$('#setSampleOpacity');
+    const sampleOpacityNum = App.$('#setSampleOpacityNum');
+    if (sampleOpacityRange) sampleOpacityRange.addEventListener('input', function () { setSampleOpacity(this.value); });
+    if (sampleOpacityNum) sampleOpacityNum.addEventListener('change', function () {
+      setSampleOpacity(this.value);
+      if (Number(this.value) < 0) this.value = 0;
       if (Number(this.value) > 100) this.value = 100;
     });
     bindColorControls();
