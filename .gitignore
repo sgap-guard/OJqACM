@@ -125,3 +125,16 @@ desktop.ini
 .vscode/
 .idea/
 *.code-workspace
+# ── 9. 桌面端（Go + Wails）构建产物 ──────────────────────────────
+desktop/web/public/
+desktop/internal/store/seed/
+desktop/frontend/
+desktop/build/bin/
+desktop/build/dist/
+desktop/build/staging/
+desktop/build/windows/installer/licenses/
+desktop/build/windows/installer/tmp/
+desktop/build/windows/installer/wails_tools.nsh
+desktop/build/windows/installer/license.txt
+desktop/wailsjs/
+desktop/*.exe

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "ojqacm-desktop",
+  "outputfilename": "OJqACM",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "auto",
+  "author": {
+    "name": "SGAP"
+  },
+  "info": {
+    "companyName": "SGAP",
+    "productName": "OJqACM",
+    "productVersion": "1.5.0",
+    "copyright": "Copyright (C) 2026 OJqACM SGAP",
+    "comments": "OJqACM 本地 Online Judge 桌面端"
+  }
+}

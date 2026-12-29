@@ -1,0 +1,40 @@
+Name: ojqacm
+Version: @VERSION@
+Release: 1
+Summary: OJqACM local Online Judge desktop application
+License: GPL-3.0-or-later
+URL: https://atomgit.com/sgap_guard/OJqACM
+Source0: %{name}-%{version}.tar.gz
+BuildArch: x86_64
+AutoReqProv: no
+Requires: gtk3
+Requires: webkit2gtk4.1
+%global debug_package %{nil}
+%global __os_install_post %{nil}
+
+%description
+OJqACM is a local Online Judge desktop application built with Go and Wails.
+The HTTP service and frontend are embedded; compilers and interpreters are
+provided by the system and are not bundled in this package.
+
+%prep
+%setup -q
+
+%build
+
+%install
+rm -rf %{buildroot}
+install -d %{buildroot}%{_bindir}
+install -m 0755 ojqacm %{buildroot}%{_bindir}/ojqacm
+install -d %{buildroot}%{_datadir}/applications
+install -m 0644 ojqacm.desktop %{buildroot}%{_datadir}/applications/ojqacm.desktop
+install -d %{buildroot}%{_datadir}/icons/hicolor/256x256/apps
+install -m 0644 ojqacm.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/ojqacm.png
+install -d %{buildroot}%{_datadir}/doc/ojqacm
+install -m 0644 LICENSE THIRD_PARTY_NOTICE THIRD_PARTY_NOTICE_GO.md third-party.md SOURCE.txt README.txt %{buildroot}%{_datadir}/doc/ojqacm/
+
+%files
+%{_bindir}/ojqacm
+%{_datadir}/applications/ojqacm.desktop
+%{_datadir}/icons/hicolor/256x256/apps/ojqacm.png
+%{_datadir}/doc/ojqacm/*

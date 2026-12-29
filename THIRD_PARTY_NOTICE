@@ -1,5 +1,7 @@
 # THIRD_PARTY_NOTICE — 第三方组件与许可证原文
 
+> 桌面端（desktop/）可执行文件内嵌的 Go 模块许可证原文见同目录 THIRD_PARTY_NOTICE_GO.md；NSIS 安装包内嵌的 Microsoft Edge WebView2 引导程序受 Microsoft 软件许可约束，不在本文件列出。
+
 OJqACM 的源代码本身按 GNU General Public License v3（或更高版本）发布，全文见
 `LICENSE`。本文件汇总本项目运行时调用的第三方组件及其许可证原文，便于分发时
 一并保留。标有“不随本项目分发”的组件由用户系统安装，本项目不复制其二进制或源码。

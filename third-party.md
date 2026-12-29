@@ -4,6 +4,29 @@
 
 **一句话结论**：本仓库的源代码为本项目原创，**不内置任何第三方 JavaScript 库**（无 `package.json`、无 `node_modules`、页面不引用任何 CDN）；下面列出的组件都由系统在**运行时**提供，不随本项目的压缩包分发，**版权各归其作者/组织所有**。
 
+**桌面端补充**：`desktop/` 可执行文件静态链接 Wails v2 等 19 个 Go 模块（清单与原文见 [`THIRD_PARTY_NOTICE_GO.md`](THIRD_PARTY_NOTICE_GO.md)），并依赖系统 WebView2 / GTK / WebKitGTK；详见下文第 0 节。
+
+---
+
+## 0. 桌面端（desktop/）内嵌 Go 模块与平台运行时
+
+桌面端可执行文件（Windows / Linux）静态链接 Wails v2 等 19 个 Go 模块；完整清单、版本、许可证与原文见 [`THIRD_PARTY_NOTICE_GO.md`](THIRD_PARTY_NOTICE_GO.md)。关键组件：
+
+| 组件 | 版本 | 用途 | 许可证 | 版权归属 |
+| --- | --- | --- | --- | --- |
+| Wails v2 | v2.17.6 | 桌面窗口、资源服务与构建框架 | MIT | © 2018-Present Lea Anthony |
+| go-webview2 | v1.0.22 | Windows WebView2 绑定 | MIT | © 2020 John Chadwick；部分 © 2017 Serge Zaitsev |
+| golang.org/x/crypto / x/net / x/sys / x/text | v0.57.0 / v0.60.0 / v0.48.0 / v0.42.0 | scrypt、AES-GCM、网络 / 系统 / 文本支持 | BSD-3-Clause | © 2009 The Go Authors |
+| 其余 13 个间接模块 | 见通知文件 | 日志 / 终端、mime、uuid、反射等 | MIT / BSD-2-Clause / BSD-3-Clause / Apache-2.0 / Unlicense OR MIT | 各自作者（见通知文件） |
+| Microsoft Edge WebView2 Runtime | 系统版本 | Windows 窗口渲染（系统提供） | Microsoft 专有软件许可 | © Microsoft |
+| AppImage runtime | AppImageKit | Linux AppImage 运行时 | MIT | © AppImage 项目贡献者 |
+
+说明：
+
+- 桌面端不捆绑编译器、解释器、isolate、Node.js 或 GTK / WebKit 库；Linux 包依赖系统的 `libgtk-3-0` / `libwebkit2gtk-4.1-0`（Fedora：`gtk3` / `webkit2gtk4.1`），其许可证由各发行版履行。
+- NSIS 安装包内嵌 Microsoft 官方 WebView2 引导程序，仅在系统缺少运行时用于安装；该组件受 Microsoft 许可证约束，不改变本项目 GPLv3 许可。
+- 构建期工具（Go 工具链、Wails CLI、NSIS、rpmbuild、appimagetool 等）不随分发包分发。
+
 ---
 
 ## 1. 运行时依赖（外部程序，不随包分发）

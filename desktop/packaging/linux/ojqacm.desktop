@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=OJqACM
+Name[zh_CN]=OJqACM 本地 Online Judge
+Comment=Local Online Judge desktop application
+Comment[zh_CN]=本地 Online Judge 桌面端
+Exec=ojqacm
+Icon=ojqacm
+Terminal=false
+Categories=Development;Education;
+StartupNotify=true
+StartupWMClass=OJqACM

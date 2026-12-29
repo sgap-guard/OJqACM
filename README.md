@@ -7,7 +7,8 @@
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
 支持 34 种编程语言（C/C++/Python 为必装，其余只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
-- 在线版：Windows 推荐 WSL（3.0）；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`
+- 在线版：Windows 推荐 WSL（3.0）；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`。不想安装 Node 或想要原生窗口时，可改用下文桌面二进制包；Node 运行版也已打包为 `OJqACM-1.5.0-node.zip`，见「桌面端安装与分发」
+- 桌面端（Windows / Linux）：Go + Wails 原生窗口应用，后端已编译进软件本体，无需安装 Node；Windows 提供便携 zip 与 NSIS 安装包，Linux 提供 AppImage / deb / rpm / tar.gz，安装与许可合规见「桌面端安装与分发」；暂不提供 macOS 二进制
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
 - 不需要 `npm install`，只需要 Node.js 和本机编译器
 - 许可证：**GPL-3.0-or-later**，全文见 [`LICENSE`](LICENSE)；第三方组件与版权归属见 [`third-party.md`](third-party.md)，各依赖许可证原文见 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)
@@ -82,6 +83,90 @@
 
 ---
 
+## 桌面端安装与分发（Windows / Linux）
+
+桌面端位于 [`desktop/`](desktop/)，使用 **Go + Wails v2** 构建：后端（HTTP 服务、判题、账号、存储等）编译进可执行文件本体，**运行时不依赖 Node.js**；前端仍为 `public/` 原样嵌入。当前版本 **1.5.0**，仅提供 **Windows x64** 与 **Linux x86_64**，**暂不提供 macOS 二进制分发**（macOS 用户可在源码目录按第 3 节使用 Node 在线版）。
+
+构建产物位于 `desktop/build/dist/`，文件名如下（`1.5.0` 随 `desktop/wails.json` 的 `productVersion` 变化）：
+
+| 平台 | 分发包 | 用途 |
+| --- | --- | --- |
+| Windows x64 | `OJqACM-1.5.0-windows-amd64-portable.zip` | 便携版，解压即用 |
+| Windows x64 | `OJqACM-1.5.0-windows-amd64-setup.exe` | NSIS 安装包（当前用户安装，无需管理员） |
+| Linux x86_64 | `OJqACM-1.5.0-linux-x86_64.AppImage` | 单文件可执行（系统需有 GTK3 + WebKitGTK 4.1） |
+| Linux x86_64 | `ojqacm_1.5.0_amd64.deb` | Debian / Ubuntu 系安装包 |
+| Linux x86_64 | `ojqacm-1.5.0-1.x86_64.rpm` | Fedora / RHEL 系安装包 |
+| Linux x86_64 | `OJqACM-1.5.0-linux-amd64.tar.gz` | 便携压缩包，含可执行文件与桌面集成文件 |
+| Windows / Linux | `OJqACM-1.5.0-node.zip` | Node 运行版 zip（需本机 Node.js，双端共用，见下文） |
+
+上述 6 个桌面二进制包均包含 `LICENSE`、`THIRD_PARTY_NOTICE`、`THIRD_PARTY_NOTICE_GO.md`、`third-party.md` 与 `SOURCE.txt`（Linux 包位于 `/usr/share/doc/ojqacm/`，Windows 安装包位于安装目录的 `licenses\` 或压缩包根目录）；Node 运行版 zip 仅随附 `LICENSE`（以及 `public/fonts/` 内字体许可说明），不含其余桌面通知文件。校验值见 `SHA256SUMS-windows.txt`、`SHA256SUMS-linux.txt` 与 `SHA256SUMS-node.txt`。许可与源码提供义务见第 16 章「桌面端分发包的许可与源码提供」。
+
+### 两种使用方式与 Node 运行版 zip
+
+除桌面二进制包外，也可以继续使用原来的 Node 版本（浏览器访问 `http://localhost:<端口>`）。该版本已打包为 **`OJqACM-1.5.0-node.zip`**（位于 `desktop/build/dist/`），Windows / Linux 双端共用同一个 zip；它**不内置 Go 后端与原生窗口**，需要按第 3 节先安装 Node.js。
+
+- **压缩包只保留双端运行所需文件**：`server.js`、`lib/`、`public/`、`start-local.bat`、`start-local.sh`、`stop.bat`、`stop.sh`、`stop.ps1`、`tools/isolate-setup.sh`；另外保留 `LICENSE` 与 `public/fonts/` 内的字体许可说明。**不包含** `data/`、`desktop/`、`build-offline.js`、根目录的 README / CONTRIBUTING / SECURITY / RELEASE_NOTES / third-party.md / THIRD_PARTY_NOTICE_GO.md 等文档。
+- **Windows**：解压后双击 `start-local.bat`（或在该目录执行 `node server.js`）。
+- **Linux / WSL / Git Bash / macOS**：执行 `./start-local.sh`（或 `node server.js`）；停止用 `./stop.sh` 或 `stop.bat`。
+- 数据首次启动时自动生成在解压目录的 `data/`；监听 `127.0.0.1:28500`（`PORT` 可覆盖）；判题、隔离沙箱与语言环境同第 3、5、12 章。
+- **与桌面二进制的区别**：Node 版依赖本机 Node.js，用浏览器使用；桌面端不需要 Node，直接以原生窗口运行，数据默认在系统配置目录，可用 `OJQ_DATA_DIR` 指向 Node 版 `data/` 共用题库与账号数据。
+- 打包脚本：`python tools/package-node-zip.py`（输出 `desktop/build/dist/OJqACM-1.5.0-node.zip` 与 `SHA256SUMS-node.txt`，`.sh` 保留 0755 可执行权限）。
+
+### 桌面端通用说明
+
+- **不需要安装 Node.js**；编译器、解释器与 isolate 仍不随包分发，需按第 3 节自行安装（C / C++ / Python 为必装）。
+- 数据目录：Windows `%APPDATA%\OJqACM\data`，Linux `~/.config/OJqACM/data`；可用环境变量 `OJQ_DATA_DIR` 指向已有 Node 版 `data/` 复用数据。Windows 的 WebView 缓存默认在 `%APPDATA%\OJqACM\webview`（`OJQ_WEBVIEW_DATA` 覆盖）。
+- 服务只监听 `127.0.0.1`，默认端口 `28500`，可用 `OJQ_PORT` 覆盖；单实例锁为 `com.sgap.ojqacm`。
+- 判题后端：Windows 默认本机进程；Linux（Debian / Ubuntu 系）检测到 isolate 且 cgroup 可用时自动使用 isolate 沙箱，其余发行版使用本机进程；原生 Windows 可选 WSL2 isolate（需自行安装 WSL2 与 isolate，并设置 `OJQ_SANDBOX=wsl`）。
+
+### Windows 安装与使用
+
+要求：Windows 10/11 x64；WebView2 Runtime（Windows 11 自带，Windows 10 缺失时由 NSIS 安装包自动引导安装）。当前二进制未做代码签名，首次运行可能出现 SmartScreen 提示，请确认来源后选择「更多信息 → 仍要运行」。
+
+**便携版 zip**：解压 `OJqACM-1.5.0-windows-amd64-portable.zip`，双击目录内 `OJqACM.exe` 即可运行；不写系统目录，删除解压目录即可移除程序。
+
+**NSIS 安装包**：
+- 双击 `OJqACM-1.5.0-windows-amd64-setup.exe`，按向导安装（向导含 GPL 许可证页）；当前用户安装到 `%LOCALAPPDATA%\Programs\OJqACM`，**无需管理员权限**，创建桌面与开始菜单快捷方式。
+- 静默安装：`OJqACM-1.5.0-windows-amd64-setup.exe /S`；自定义目录：`OJqACM-1.5.0-windows-amd64-setup.exe /S /D=D:\Apps\OJqACM`（`/D=` 必须是最后一个参数）。
+- 卸载：Windows「设置 → 应用」中卸载，或运行安装目录内 `uninstall.exe`（静默 `/S`）；卸载只删除程序和快捷方式，**保留** `%APPDATA%\OJqACM` 中的用户数据与题面附件。
+
+### Linux 安装与使用
+
+要求：x86_64；GTK 3 与 WebKitGTK 4.1 运行库：
+
+```bash
+# Debian / Ubuntu
+sudo apt update
+sudo apt install -y libgtk-3-0 libwebkit2gtk-4.1-0
+# Fedora
+sudo dnf install -y gtk3 webkit2gtk4.1
+```
+
+Wayland 桌面可以运行，但窗口位置可能由合成器决定，中文输入法（fcitx5 / ibus）与分数缩放建议实机确认；如遇兼容问题可用 `GDK_BACKEND=x11` 回退到 X11。
+
+- **deb**：`sudo apt install ./ojqacm_1.5.0_amd64.deb`（自动安装依赖；等价于 `sudo dpkg -i` 后补依赖）。安装后从应用菜单启动或执行 `ojqacm`；卸载用 `sudo apt remove ojqacm`。文档位于 `/usr/share/doc/ojqacm/`。
+- **rpm**：`sudo dnf install ./ojqacm-1.5.0-1.x86_64.rpm`（或 `sudo rpm -Uvh ...`）。安装后执行 `ojqacm`；卸载用 `sudo dnf remove ojqacm`。依赖 `gtk3` 与 `webkit2gtk4.1`，文档位于 `/usr/share/doc/ojqacm/`。
+- **AppImage**：`chmod +x OJqACM-1.5.0-linux-x86_64.AppImage && ./OJqACM-1.5.0-linux-x86_64.AppImage`。AppImage 不内置 GTK / WebKit，需系统已安装上述运行库；若系统无 FUSE，可执行 `./OJqACM-1.5.0-linux-x86_64.AppImage --appimage-extract-and-run`，或配合 AppImageLauncher 做桌面集成。
+- **tar.gz**：`tar -xzf OJqACM-1.5.0-linux-amd64.tar.gz && cd OJqACM-1.5.0-linux-amd64 && ./ojqacm`。可选桌面集成：
+
+```bash
+mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
+cp ojqacm ~/.local/bin/
+cp ojqacm.desktop ~/.local/share/applications/
+cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
+```
+
+- Linux 上 Debian / Ubuntu 系启用 isolate 沙箱见 12.3；Fedora / Arch 等没有本项目支持的 isolate 安装路径，自动使用本机进程。
+
+### 从源码构建分发包
+
+- **Windows**：需 Go 1.26+、Wails CLI v2.17.6（`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6`）与 NSIS 3（`makensis` 在 PATH，默认安装于 `C:\Program Files (x86)\NSIS`）。在 PowerShell 执行 `powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\package-windows.ps1`，生成 portable zip 与 NSIS 安装包。安装界面由 `desktop/build/windows/installer/project.nsi` 自定义（中文界面、许可证页、随包许可文件、当前用户安装）。
+- **Linux**：在 Linux 或 WSL2（Ubuntu 26.04 实测）执行 `bash desktop/scripts/package-linux.sh`。需 Go 1.26+、gcc、pkg-config、`libgtk-3-dev`、`libwebkit2gtk-4.1-dev`、`dpkg-deb`、`rpmbuild` 与 curl；首次会从 `https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage` 下载 appimagetool 到 `.work/tools/`（可用 `APPIMAGETOOL` 指定本地文件）。
+- 两个脚本都会先执行 `go run scripts/sync-public.go` 同步 `public/` 与种子数据，产物输出到 `desktop/build/dist/`，并生成 `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt`。
+- **Node 运行版 zip**：在仓库根目录执行 `python tools/package-node-zip.py`，输出 `desktop/build/dist/OJqACM-1.5.0-node.zip` 与 `SHA256SUMS-node.txt`（仅收集运行文件，排除 `data/`、`desktop/` 与上层文档；`.sh` 保持可执行权限）。
+
+---
+
 ## 1. 功能一览
 
 - **题库 / 题单 / 考试**：紧凑表格展示 编号 / 题目 / 首页所选语言状态（最多 8 个）/ 运行时间 / 内存 / 最后一次提交时间 / 提交代码；编号、题目、提交列固定，语言列可左右滑动。首页、题单详情和模拟考试共用设置页选择的语言列（最多 8 个），最后提交时间列始终保留。
@@ -130,6 +215,8 @@ D:\OJqACM
 ├─ build-offline.js        # 生成 dist/OJqACM-offline.html
 ├─ LICENSE                 # GNU GPL v3 全文（本项目许可证，未改写条款）
 ├─ THIRD_PARTY_NOTICE      # 第三方依赖许可证原文
+├─ THIRD_PARTY_NOTICE_GO.md # 桌面端 Go 依赖许可证原文
+├─ desktop/                # 桌面端（Go + Wails）：源码、打包脚本与构建资源（见 desktop/README.md）
 ├─ third-party.md          # 第三方组件与版权清单（运行时依赖 / 未使用的库 / 版权归属）
 ├─ tools/
 │  └─ isolate-setup.sh     # Debian / Ubuntu 安装 isolate 沙箱（安装/修复需 sudo，见 12.3）
@@ -1356,6 +1443,14 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 - 版权声明：`Copyright (C) 2026 OJqACM SGAP`。**分发前请把年份与名称改成你自己的**（例如 `Copyright (C) 2026 张三`）；
 - 如需闭源分发等其它许可安排，须先与作者另行协商——GPLv3 不允许在衍生作品中追加额外限制。
 
+### 桌面端分发包的许可与源码提供
+
+- 桌面端二进制（Windows 与 Linux 的 6 种分发包）同样按 GPL-3.0-or-later 发布；每个包内随附 `LICENSE`、`THIRD_PARTY_NOTICE`、`THIRD_PARTY_NOTICE_GO.md`、`third-party.md` 与 `SOURCE.txt`（NSIS 安装界面显示 GPLv3 许可证页）。Windows 可执行文件的版本资源信息与本仓库版权声明均为 `Copyright (C) 2026 OJqACM SGAP`。
+- 按 GPLv3 第 6 条，分发二进制时必须向接收者提供对应完整源码。发布二进制时请在**同一发布页**同时提供与版本一致的源码归档（例如在版本标签执行 `git archive --format=tar.gz --prefix=OJqACM-1.5.0/ -o OJqACM-1.5.0-source.tar.gz HEAD`，或上传 `desktop/` 所在提交的源码包），或提供 GPLv3 要求的书面源码提供承诺；`SOURCE.txt` 已指向源码仓库 <https://atomgit.com/sgap_guard/OJqACM>。
+- 修改桌面端再分发时，必须保留上述许可与通知文件、标明修改，并以 GPLv3（或更高版本）授权衍生作品，不得追加额外限制。
+- 桌面端可执行文件静态链接的 Go 模块（Wails v2 等 19 个，MIT / BSD / Apache-2.0 / Unlicense）均与 GPLv3 兼容，完整清单与许可证原文见 [`THIRD_PARTY_NOTICE_GO.md`](THIRD_PARTY_NOTICE_GO.md)。NSIS 安装包内嵌 Microsoft Edge WebView2 引导程序（`MicrosoftEdgeWebview2Setup.exe`）仅用于系统缺少运行时时的安装，该微软组件受 Microsoft 软件许可约束，不属于本项目 GPL 许可范围；在 Linux 上，GTK 3 与 WebKitGTK 4.1 运行库由系统提供。本项目不捆绑任何编译器、解释器或 isolate。
+- 上述软件按 GPLv3 第 15、16 条不提供任何担保。
+
 ## 17. 第三方组件
 
 完整清单（组件用途、版本、许可证、版权归属、来源链接、GPL 兼容性说明）见 **[`third-party.md`](third-party.md)**；各依赖许可证原文见 **[`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)**。摘要：
@@ -1370,9 +1465,14 @@ A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消�
 | Go（实测 1.26.8） | 编译并运行 Go 提交 | BSD-3-Clause | 否，系统安装 |
 | systemd（实测 255） | 仅 Linux：cgroup 限额（isolate cg-keeper） | LGPL-2.1-or-later | 否，系统包 |
 | 系统工具（bash / coreutils / curl / tar / make / apt） | `tools/isolate-setup.sh` 在 Debian / Ubuntu 上安装沙箱时调用 | 各自许可证 | 否，系统 |
+| Wails v2 v2.17.6 | 桌面端窗口、资源服务与构建框架（编译进 Windows / Linux 可执行文件） | MIT | 是，随桌面端二进制分发（许可证原文见 THIRD_PARTY_NOTICE_GO.md） |
+| Go 模块（19 个：Wails 依赖、golang.org/x/crypto、x/net、x/sys、x/text 等） | 桌面端后端、窗口绑定与协议支持，静态链接进可执行文件 | MIT / BSD-2-Clause / BSD-3-Clause / Apache-2.0 / Unlicense OR MIT | 是，随桌面端二进制分发（见 THIRD_PARTY_NOTICE_GO.md） |
+| Microsoft Edge WebView2 Runtime | Windows 桌面端窗口渲染（Windows 11 自带） | Microsoft 专有许可 | 否，系统提供；NSIS 安装包内嵌微软官方引导程序，仅缺失时安装 |
+| AppImage runtime（AppImageKit） | Linux AppImage 自解包运行时，由 appimagetool 嵌入 | MIT | 是，嵌入 AppImage 文件 |
 
 说明：
 
 - 本项目自身代码为原创，**没有内置任何第三方 JavaScript 库**：无 `package.json`、无 `node_modules`、页面不引用任何 CDN；编辑器、Markdown、LaTeX→MathML、ZIP 读写、WebSocket 均自研（详见 `third-party.md` 第 2 节）。
 - **第三方组件的版权各归其作者/组织所有**，本项目不对其主张任何权利，本清单也不改变它们的许可条款。
 - 若你把第三方二进制一起打进自己的发行包，需自行履行其许可义务（例如 isolate 的 GPL-2.0+ 要求分发时附带对应源码或书面报价）。
+- 桌面端内嵌的 Go 模块许可证原文见 [`THIRD_PARTY_NOTICE_GO.md`](THIRD_PARTY_NOTICE_GO.md)，与 GPLv3 兼容；WebView2 引导程序按 Microsoft 许可分发，不改变本项目 GPLv3 许可。

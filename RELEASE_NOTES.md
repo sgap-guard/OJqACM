@@ -6,6 +6,43 @@
 
 ---
 
+## v1.5.0（2026-12-30）
+
+**一句话**：新增 Go + Wails 桌面端与 Windows / Linux 六种分发包、Node 运行版 zip；同步近三次提交的外观配色、全屏布局、界面设置、内置字体与题面导出更新，并补齐贡献指南与版权许可文档。
+
+### 桌面端（新增，Go + Wails）
+
+- **原生桌面端**：新增 `desktop/`（Go 1.26 + Wails v2.17.6），单进程内嵌 HTTP 服务并嵌入原 `public/` 前端，运行时不依赖 Node.js；接口路径、JSON 结构、Cookie 语义与 Node 版一致，兼容既有 `data/*.json` 与默认账号 `user/user`。
+- **判题与后端**：完成 M0–M2 范围：内嵌服务、基础 API、34 门语言编译与判题、本机进程与 Linux isolate / WSL2 isolate 执行器、SPJ、WebSocket 判题广播、重判、环境探测等。Windows 默认使用本机进程；Debian / Ubuntu 检测到 isolate 且 cgroup 可用时自动启用隔离；原生 Windows 可通过 `OJQ_SANDBOX=wsl` 选用 WSL2 isolate。
+- **性能修复**：登录后首屏等待从首次约 40 秒压到约 0.3 秒（环境探测并行、Windows PATH 直接查找、后台预热）；跳转等待点优化（启动预热串行、WSL 探测合并、`/api/problems` 版本缓存，设置页 / 提交详情 / 草稿读取毫秒级）；Windows 判题内存采样由每次 `tasklist`（约 1.35–1.48 秒）改为 `psapi!GetProcessMemoryInfo`，计时扣除句柄与 Job 准备开销，C/C++/Python 稳态提交快于 Node 版。
+- **分发包（1.5.0）**：Windows portable zip 与 NSIS 安装包（当前用户安装、无需管理员，中文界面、GPL 许可证页、随包许可文件、保留用户数据）；Linux AppImage、deb、rpm、tar.gz；新增 Node 运行版 `OJqACM-1.5.0-node.zip`（仅保留双端运行文件：`server.js`、`lib/`、`public/`、`start-local.bat/.sh`、`stop.bat/.sh/.ps1`、`tools/isolate-setup.sh` 与 `LICENSE`，可直接 `node server.js` 或 `start-local.bat(.sh)`，不包含 `data/`、`desktop/` 与上层说明文档）。
+- **打包与构建**：`desktop/scripts/package-windows.ps1`、`desktop/scripts/package-linux.sh`、`tools/package-node-zip.py`；产物位于 `desktop/build/dist/`，生成 `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt` / `SHA256SUMS-node.txt`。暂不提供 macOS 二进制分发。
+- **许可与版权**：桌面端与分发包按 GPL-3.0-or-later 发布，版权声明统一为 `Copyright (C) 2026 OJqACM SGAP`；随包附带 `LICENSE`、`THIRD_PARTY_NOTICE`、`THIRD_PARTY_NOTICE_GO.md`（19 个内嵌 Go 模块许可证原文）、`third-party.md` 与 `SOURCE.txt`；README 补齐桌面端安装说明与 GPLv3 源码提供义务（二进制发布须在同一发布页附对应版本源码或在 `SOURCE.txt` 给出获取方式）。
+
+### 外观配色、答题区与全屏布局（7f6444b）
+
+- **顶栏导航配色**：新增顶栏导航文字颜色与边框颜色设置，深色壁纸下顶栏保持可读；品牌 `q` 跟随主标题颜色；预设颜色调整为 `#00ffe0` / `#ff2400` / `#8b00ff`。
+- **答题区与结果背景**：题面样例输入/输出框新增独立「样例框不透明度」滑块（0–100%，默认 73%）；答题框不再另铺壁纸，结果提示文字固定（默认黑色、深色主题白色），自定义输入处与结果方框同色。
+- **全屏与间距**：全屏 `.app` 最宽 1560 px，放大各级字号，顶栏按键间距增至 8 px；1303 px 视口无横向溢出；壁纸铺满整页并固定显示。
+
+### 界面设置、内置字体与题面导出（5c7b546）
+
+- **内置字体**：新增 6 个 SIL OFL 1.1 Latin 子集 WOFF2 字体（Noto Sans Mono、Source Code Pro、JetBrains Mono、Fira Code、Cascadia Code、Monaspace Neon），设置页可切换代码字体并显示 52 字母 / 10 数字 / 常见符号快速预览；保留本机字体优先与中文界面字体回退；补充字体版权表、`public/fonts/OFL-1.1.txt`、`public/fonts/README.md` 与 `third-party.md` 第 3 节。
+- **界面设置**：新增界面材质（默认 / 亚克力 / 液态玻璃）、默认模式不透明度、壁纸铺满整页固定显示；补充「vibe coding / AI 生成」项目性质说明与界面材质/配色实验性提示。
+- **题面导出**：题单 / 题面支持导出题面 PDF 与题面包 zip（登录用户），个人题目导出与统计导出入口继续保留；相关按钮与说明同步更新。
+
+### 文档与协作（caa7863）
+
+- 扩写 `CONTRIBUTING.md` 与 `CODE_OF_CONDUCT.md`，补齐贡献流程、行为准则与协作约定。
+
+### 验证与限制
+
+- 已通过全部 JavaScript `node --check`、`git diff --check`、桌面端 Go 单元测试与判题集成测试（AC/WA/PE/CE/RE/TLE/MLE、Python/Java/SPJ/RunOnce；Linux isolate 与 WSL2 isolate 集成通过）；Windows Wails 构建、NSIS 安装 / 启动 `/api/ping` / 卸载清理验证通过；Linux deb/rpm 元数据与文件清单、tar.gz 结构、AppImage 解包与 xvfb 下启动 `/api/ping` 验证通过；Node zip 解压后 `node server.js` 与 `start-local.sh` 均可启动并自动生成 `data/`。
+- 限制：Windows 二进制未签名；rpm 未在 Fedora 实机安装，deb 未在真实 Ubuntu 桌面通过 apt 安装；AppImage 仅 xvfb 无头冒烟，Wayland、中文输入法与分数缩放未实机验证；macOS 二进制暂不提供；桌面端 M3 剩余模块（站外拉题、AI、题目 / 题单写操作与导入导出、个人资料导入导出、题目澄清等）尚未迁移。
+- 本次仅生成本地 commit 与 1.5.0 分发包，**未执行推送、创建 tag 或创建 Release**，由仓库维护者自行发布；发布二进制时请按 README 第 16 章在同一发布页附对应版本源码归档。
+
+---
+
 ## v1.2.0（2026-12-25）
 
 **一句话**：Windows 推荐在 WSL 中按原生 Ubuntu 运行并保留 isolate，新增分页与分类搜索、站点图标；README 精简并同步 WSL、多用户、导出与 Java 17 / 21 / 27 说明。

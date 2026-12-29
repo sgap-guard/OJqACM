@@ -1,0 +1,19 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: OJqACM
+Upstream-Contact: sgap_guard <2420606353@qq.com>
+Source: https://atomgit.com/sgap_guard/OJqACM
+Files: *
+Copyright: 2026 OJqACM SGAP
+License: GPL-3.0-or-later
+ This program is free software: you can redistribute it and/or modify it under
+ the terms of the GNU General Public License as published by the Free Software
+ Foundation, either version 3 of the License, or (at your option) any later
+ version.
+ .
+ This program is distributed in the hope that it will be useful, but WITHOUT
+ ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ .
+ On Debian/Ubuntu systems the complete text is also available at
+ /usr/share/common-licenses/GPL-3; a copy is installed at
+ /usr/share/doc/ojqacm/LICENSE.
