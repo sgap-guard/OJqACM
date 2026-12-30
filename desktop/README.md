@@ -109,7 +109,7 @@ M1 阶段曾未迁移的接口（题目与题单写操作/导入导出、个人�
 
 - **Windows**（`scripts/package-windows.ps1`）：调用 Wails 构建 `OJqACM.exe`，并执行 `wails build -nsis -installscope user -webview2 download` 生成 NSIS 安装包。`build/windows/installer/project.nsi` 覆盖 Wails 默认模板：中文安装界面、GPL 许可证页（`license.txt`）、随包安装 `licenses/`（LICENSE、THIRD_PARTY_NOTICE、THIRD_PARTY_NOTICE_GO.md、third-party.md、SOURCE.txt、README.txt）、当前用户安装到 `%LOCALAPPDATA%\Programs\OJqACM`、桌面与开始菜单快捷方式；卸载保留 `%APPDATA%\OJqACM` 用户数据。另生成 portable zip（`OJqACM.exe` + 许可与说明文件）。
 - **Linux**（`scripts/package-linux.sh`）：在 Linux / WSL 用 `go build -trimpath -buildvcs=false -tags "desktop,production,webkit2_41" -ldflags "-w -s" -o build/bin/ojqacm .` 构建，生成 tar.gz、deb（`Depends: libgtk-3-0 | libgtk-3-0t64, libwebkit2gtk-4.1-0`，文档在 `/usr/share/doc/ojqacm/`）、rpm（`Requires: gtk3, webkit2gtk4.1`）与 AppImage（依赖系统 GTK3 / WebKitGTK 4.1）。appimagetool 首次从 `https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage` 下载到 `.work/tools/`（可用 `APPIMAGETOOL` 覆盖）。deb / rpm 在 `/tmp` 临时目录构建，避免 WSL `/mnt/*` 权限位问题。
-- **产物**：`desktop/build/dist/`（已 gitignore），包含 6 个分发包与 `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt`；版本取自 `wails.json` 的 `productVersion`（1.5.0）。
+- **产物**：`desktop/build/dist/`（已 gitignore），包含 6 个分发包与 `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt`；版本取自 `wails.json` 的 `productVersion`（1.5.3）。
 - **许可合规**：各包携带 GPLv3 全文、第三方通知（含 `THIRD_PARTY_NOTICE_GO.md` 的 19 个 Go 模块许可证原文）与 `SOURCE.txt`；按 GPLv3 第 6 条，二进制发布须在同一发布页提供对应源码归档。构建工具与编译器 / 解释器 / isolate 均不随包分发；NSIS 内嵌的 Microsoft WebView2 引导程序受 Microsoft 许可约束（见根 README 第 16、17 章与 `third-party.md`）。
 - **macOS**：暂不提供二进制分发（按用户要求本轮不处理）。
 

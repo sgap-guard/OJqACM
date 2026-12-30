@@ -6,6 +6,24 @@
 
 ---
 
+## v1.5.3（2026-12-30）
+
+**一句话**：补齐 Linux RPM 与 AppImage 的分发配置，使其与 deb 包的文档、许可、依赖与桌面集成口径一致，并构建 1.5.3 Linux 分发包。
+
+### Linux 打包配置
+
+- **RPM**：补充 `Recommends: gcc` 与 `Recommends: python3`；随包加入 `copyright`；保留 `gtk3`、`webkit2gtk4.1` 运行依赖与 `/usr/share/doc/ojqacm/` 文档目录。
+- **AppImage**：补充 `/usr/share/doc/ojqacm/copyright`；桌面文件、256×256 图标、`LICENSE`、第三方通知、源码说明与 deb 包保持一致。
+- **版本**：`server.js`、`desktop/wails.json`、`desktop/internal/server/server.go`、`project.nsi` 及 README 中的当前版本统一为 1.5.3。
+- **构建**：在 WSL Ubuntu 26.04 执行 `bash desktop/scripts/package-linux.sh`，生成 tar.gz、deb、rpm、AppImage 与 `SHA256SUMS-linux.txt`。
+
+### 验证与限制
+
+- 已生成 1.5.3 六个桌面分发包与 Node 运行版 zip：Windows portable zip / NSIS setup.exe，Linux tar.gz / deb / rpm / AppImage，以及 `OJqACM-1.5.3-node.zip`。
+- 已核对 RPM 元数据包含 `gtk3`、`webkit2gtk4.1`、`gcc`、`python3`，且包内包含 `copyright`；AppImage 解包后包含 desktop 文件、图标、`copyright`、`LICENSE` 与 `SOURCE.txt`。
+- 校验值位于 `desktop/build/dist/SHA256SUMS-windows.txt`、`SHA256SUMS-linux.txt` 与 `SHA256SUMS-node.txt`。
+- 本轮不修改 tag、不创建 Release、不执行 commit/push；发布由维护者自行完成。
+
 ## v1.5.0（2026-12-30）
 
 **一句话**：新增 Go + Wails 桌面端与 Windows / Linux 六种分发包、Node 运行版 zip；同步近三次提交的外观配色、全屏布局、界面设置、内置字体与题面导出更新，并补齐贡献指南与版权许可文档。

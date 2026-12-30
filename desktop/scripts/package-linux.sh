@@ -110,6 +110,7 @@ install -m 0644 "$DESKTOP/packaging/linux/ojqacm.desktop" "$RPM_SRC/ojqacm.deskt
 install -m 0644 "$DESKTOP/build/appicon.png" "$RPM_SRC/ojqacm.png"
 install -m 0644 "$DESKTOP/packaging/linux/README-linux.txt" "$RPM_SRC/README.txt"
 stage_docs "$RPM_SRC"
+install -m 0644 "$DESKTOP/packaging/linux/copyright" "$RPM_SRC/copyright"
 tar -C "$RPM_TOP/src" -czf "$RPM_TOP/SOURCES/ojqacm-$VERSION.tar.gz" "ojqacm-$VERSION"
 sed "s/@VERSION@/$VERSION/g" "$DESKTOP/packaging/linux/ojqacm.spec.in" > "$RPM_TOP/SPECS/ojqacm.spec"
 rpmbuild -bb --define "_topdir $RPM_TOP" "$RPM_TOP/SPECS/ojqacm.spec" >/dev/null
@@ -123,6 +124,7 @@ install -m 0644 "$DESKTOP/packaging/linux/ojqacm.desktop" "$APPDIR/usr/share/app
 install -m 0644 "$DESKTOP/build/appicon.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/ojqacm.png"
 stage_docs "$APPDIR/usr/share/doc/ojqacm"
 install -m 0644 "$DESKTOP/packaging/linux/README-linux.txt" "$APPDIR/usr/share/doc/ojqacm/README.txt"
+install -m 0644 "$DESKTOP/packaging/linux/copyright" "$APPDIR/usr/share/doc/ojqacm/copyright"
 cp "$DESKTOP/packaging/linux/ojqacm.desktop" "$APPDIR/ojqacm.desktop"
 cp "$DESKTOP/build/appicon.png" "$APPDIR/ojqacm.png"
 ln -sf usr/bin/ojqacm "$APPDIR/AppRun"

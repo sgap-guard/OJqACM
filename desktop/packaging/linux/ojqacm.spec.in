@@ -9,6 +9,8 @@ BuildArch: x86_64
 AutoReqProv: no
 Requires: gtk3
 Requires: webkit2gtk4.1
+Recommends: gcc
+Recommends: python3
 %global debug_package %{nil}
 %global __os_install_post %{nil}
 
@@ -31,7 +33,7 @@ install -m 0644 ojqacm.desktop %{buildroot}%{_datadir}/applications/ojqacm.deskt
 install -d %{buildroot}%{_datadir}/icons/hicolor/256x256/apps
 install -m 0644 ojqacm.png %{buildroot}%{_datadir}/icons/hicolor/256x256/apps/ojqacm.png
 install -d %{buildroot}%{_datadir}/doc/ojqacm
-install -m 0644 LICENSE THIRD_PARTY_NOTICE THIRD_PARTY_NOTICE_GO.md third-party.md SOURCE.txt README.txt %{buildroot}%{_datadir}/doc/ojqacm/
+install -m 0644 LICENSE THIRD_PARTY_NOTICE THIRD_PARTY_NOTICE_GO.md third-party.md SOURCE.txt README.txt copyright %{buildroot}%{_datadir}/doc/ojqacm/
 
 %files
 %{_bindir}/ojqacm
