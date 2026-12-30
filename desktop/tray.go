@@ -32,20 +32,42 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	if a.exitRequested.Load() {
 		return false
 	}
-	if a.tray == nil || !a.tray.Ready() {
-		// 没有可用托盘时按普通关闭处理，OnShutdown 会停止服务。
-		return false
+	if a.tray != nil && a.tray.Ready() {
+		switch showClosePrompt(ctx) {
+		case closeChoiceTray:
+			go a.hideWindow()
+			return true
+		case closeChoiceExit:
+			go a.requestExit()
+			return true
+		default:
+			return true
+		}
 	}
-	switch showClosePrompt() {
+	// Linux/macOS 没有系统托盘；Windows 托盘尚未就绪时也走这里。
+	// 延后到 goroutine 弹窗，避免在 OnBeforeClose 主线程里阻塞。
+	if !a.closePrompting.CompareAndSwap(false, true) {
+		return true
+	}
+	go a.promptNoTrayClose(ctx)
+	return true
+}
+
+func (a *App) promptNoTrayClose(ctx context.Context) {
+	defer a.closePrompting.Store(false)
+	switch showClosePrompt(ctx) {
 	case closeChoiceTray:
-		go a.hideWindow()
-		return true
+		a.minimizeWindow()
 	case closeChoiceExit:
-		go a.requestExit()
-		return true
-	default:
-		return true
+		a.requestExit()
 	}
+}
+
+func (a *App) minimizeWindow() {
+	if a.ctx == nil {
+		return
+	}
+	runtime.WindowMinimise(a.ctx)
 }
 
 func (a *App) showWindow() {

@@ -53,10 +53,27 @@ func (h *Handle) Port() int { return h.port }
 // URL 本机访问地址。
 func (h *Handle) URL() string { return fmt.Sprintf("http://127.0.0.1:%d/", h.port) }
 
-// RedirectHandler 供 Wails AssetServer 使用：内层协议收到任意请求后 302 到内嵌 HTTP 服务。
+// RedirectHandler 供 Wails AssetServer 使用。
+// 根路径返回启动 HTML，避免 Linux WebKit 把 302 的默认响应体显示成 "Found" 链接页；
+// 其余资源仍 302 到内嵌 HTTP 服务，保持前端在标准同源 origin 下运行。
 func (h *Handle) RedirectHandler() http.Handler {
 	target := h.URL()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "" || r.URL.Path == "/" || r.URL.Path == "/index.html" {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			fmt.Fprintf(w, `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="0;url=%s">
+<title>OJqACM</title>
+<style>html,body{margin:0;height:100%%;background:#1e1e1e;color:#ddd;font:14px system-ui,sans-serif}body{display:flex;align-items:center;justify-content:center}</style>
+</head>
+<body><p>正在启动 OJqACM…</p><script>location.replace(%q);</script></body>
+</html>`, target, target)
+			return
+		}
 		http.Redirect(w, r, target, http.StatusFound)
 	})
 }

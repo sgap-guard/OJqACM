@@ -73,6 +73,40 @@ func TestStaticAndNotFound(t *testing.T) {
 	}
 }
 
+func TestRedirectHandlerServesBootstrap(t *testing.T) {
+	h := &Handle{port: 28500}
+	handler := h.RedirectHandler()
+	for _, p := range []string{"/", "/index.html"} {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s status = %d, want 200", p, rec.Code)
+		}
+		if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
+			t.Fatalf("%s Content-Type = %q", p, ct)
+		}
+		body := rec.Body.String()
+		if !strings.Contains(body, "http://127.0.0.1:28500/") {
+			t.Fatalf("%s bootstrap target missing: %q", p, body)
+		}
+		if !strings.Contains(body, "location.replace") {
+			t.Fatalf("%s bootstrap script missing: %q", p, body)
+		}
+	}
+}
+
+func TestRedirectHandlerAssetsUse302(t *testing.T) {
+	h := &Handle{port: 28500}
+	rec := httptest.NewRecorder()
+	h.RedirectHandler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app.js", nil))
+	if rec.Code != http.StatusFound {
+		t.Fatalf("status = %d, want 302", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "http://127.0.0.1:28500/" {
+		t.Fatalf("Location = %q", loc)
+	}
+}
+
 func TestUnimplementedAPI(t *testing.T) {
 	h := NewHandler(testAssets(), 28500, nil, nil)
 	rec := httptest.NewRecorder()

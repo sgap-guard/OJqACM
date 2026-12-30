@@ -16,13 +16,14 @@ import (
 
 // App 持有桌面端生命周期内需要清理的资源（内嵌 HTTP 服务、判题子进程、WebSocket 连接）。
 type App struct {
-	srv           *server.Handle
-	judge         *judge.Judge
-	hub           *ws.Hub
-	ctx           context.Context
-	tray          systemTray
-	exitRequested atomic.Bool
-	shutdownOnce  sync.Once
+	srv            *server.Handle
+	judge          *judge.Judge
+	hub            *ws.Hub
+	ctx            context.Context
+	tray           systemTray
+	exitRequested  atomic.Bool
+	closePrompting atomic.Bool
+	shutdownOnce   sync.Once
 }
 
 func (a *App) startup(ctx context.Context) {

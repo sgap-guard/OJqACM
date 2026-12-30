@@ -6,6 +6,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"sync"
 	"unsafe"
@@ -84,7 +85,7 @@ var (
 )
 
 // showClosePrompt 返回 closeChoiceTray / closeChoiceExit / closeChoiceCancel。
-func showClosePrompt() int {
+func showClosePrompt(ctx context.Context) int {
 	const (
 		mbYesNoCancel  = 0x00000003
 		mbIconQuestion = 0x00000020
@@ -92,9 +93,9 @@ func showClosePrompt() int {
 		idNo           = 7
 	)
 	title, _ := windows.UTF16PtrFromString("OJqACM")
-	prompt := `关闭窗口后要驻留任务栏吗？
+	prompt := `关闭窗口后要最小化到托盘任务栏吗？
 
-“是”：隐藏窗口并驻留任务栏，后台服务继续运行。
+“是”：隐藏窗口并驻留托盘，后台服务继续运行。
 “否”：退出 OJqACM 并关闭本地服务。
 “取消”：返回窗口。`
 	text, _ := windows.UTF16PtrFromString(prompt)
