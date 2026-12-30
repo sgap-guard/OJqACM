@@ -1,6 +1,6 @@
 # OJqACM 桌面端（Go + Wails）
 
-当前交付：M0 骨架 + M1 基础后端 API + M2 判题核心 + M4 分发包（Windows portable zip / NSIS；Linux AppImage / deb / rpm / tar.gz）。**弃用 Node 服务，后端以 Go 编译进软件本体**（Wails v2 窗口 + 内嵌 net/http 服务）。M3 中的 external / ai、题目与题单写操作 / 导入导出、个人资料导入导出、题目澄清尚未迁移。
+当前交付：M0 骨架 + M1 基础后端 API + M2 判题核心 + M3 其余后端 API + M4 分发包（Windows portable zip / NSIS；Linux AppImage / deb / rpm / tar.gz）。**弃用 Node 服务，后端以 Go 编译进软件本体**（Wails v2 窗口 + 内嵌 net/http 服务）。M3 的 external / ai、题目与题单写操作 / 导入导出、个人资料导入导出、题目澄清已迁移完成；未知 /api 路径仍走 501 兜底（Node 版为 404）。桌面端默认固定监听 `127.0.0.1:28500`，不静默回退随机端口；Windows 任务栏图标右键提供「打开主界面」与「退出服务」，关闭窗口会提示驻留任务栏或退出并关闭服务。
 
 ## 结构
 
@@ -13,7 +13,9 @@ desktop/
 ├── wails.json                 # Wails CLI 配置
 ├── internal/
 │   ├── server/                # 内嵌 HTTP 服务：静态资源 + /api/ping + 挂载 API
-│   ├── api/                   # API 与单测（api.go/data.go/notify.go/uploads.go/judge_api.go）
+│   ├── api/                   # API 与单测（api.go/data.go/notify.go/uploads.go/judge_api.go；M3：problems_write.go/profile.go/ai_m3.go/m3_common.go）
+│   ├── pack/                  # 题目包/题面包 zip 读写（移植 lib/zip.js、lib/transfer.js、lib/statements.js）
+│   ├── extsvc/                # 站外拉题/题单/HTML→Markdown/浏览器 Cookie 自动读取（移植 lib/external.js）
 │   ├── judge/                 # 判题核心（移植 lib/judge.js、lib/spj.js、lib/isolate.js）
 │   │   ├── judge.go           # 队列、后端选择、提交/自测组织、重判、通知与 WS 广播
 │   │   ├── compile.go         # 34 门语言编译命令与错误文案（compileSubmission）
@@ -63,7 +65,7 @@ desktop/
 - 题库/题单/提交/通知只读与基础写：`GET /api/problems`、`GET /api/problems/{id}`、`GET /api/lists`、`GET /api/lists/{id}`、`GET /api/submissions`、`GET /api/submissions/{sid}`、`GET /api/notifications`、`POST /api/notifications/read`、`POST /api/notifications/announce`
 - 数据兼容：`data/*.json` 与 Node 版同格式读写，支持读取已有数据（`OJQ_DATA_DIR` 指向旧 `data/` 即可）；首次空库自动写入内置 62 题（基础 22 + 算法 40）与 2 个题单，默认账号 `user` / `user`。
 
-M1 阶段未迁移（返回 `501` JSON）：题目与题单写操作/导入导出、个人资料导入导出、AI、Cookie 与站外拉题、题目澄清（判题与 WS 已在 M2 迁移）。
+M1 阶段曾未迁移的接口（题目与题单写操作/导入导出、个人资料导入导出、AI、Cookie 与站外拉题、题目澄清）已在 M3 全部迁移；已无遗留的 501 业务接口（仅未知 `/api/*` 路径仍返回 501 兜底）。
 
 数据目录：默认 `%APPDATA%\OJqACM\data`，可用 `OJQ_DATA_DIR` 覆盖；首次启动不会改动仓库内 `data/`。
 
@@ -90,6 +92,18 @@ M1 阶段未迁移（返回 `501` JSON）：题目与题单写操作/导入导�
   - **Windows WSL2 isolate**（可选，需 `OJQ_SANDBOX=wsl` 或 `isolate`）：探测 WSL2 Debian/Ubuntu 发行版中的 isolate，通过 `wsl.exe -d <distro> --exec` 在 WSL 文件系统内编译与运行，编译器和运行结果受 isolate 限制；WSL 不可用时自动回退到 Windows 本机（`fallback` 记录原因）。每次操作都需要启动 `wsl.exe`，单次提交明显慢于本机执行器，因此不再作为 Windows 默认。
 - 后端选择：`OJQ_SANDBOX=local` 强制本机；Linux 原生 isolate 可用→`isolate`；Windows 默认 `local`，仅显式 `OJQ_SANDBOX=wsl`（或 `isolate`）且 WSL isolate 可用时→`isolate`（`runner=wsl`）。`/api/sandbox` 返回 `{mode, backend, platform, isolate, fallback, runner, wsl}`。
 - 回归：同一批 T0001–T0006 提交（C++ AC/WA/PE/CE/RE/TLE/MLE、Python AC、Java AC、SPJ float AC/WA、SPJ code AC/WA）与 6 个 `/api/run` 场景在 Go 桌面端（本机后端）与 Node 版逐字段一致（见 `.work/logs/m2-reg-result.log`、`m2-reg-pw.log`）；WSL isolate 后端另有单测 `TestWSLBackendJudgeIntegration` 覆盖 C++/Python/Java/Go/TLE 与自测。
+
+## M3 范围（其余后端 API）
+
+已实现（接口路径、JSON 结构、状态码与 Node server.js 对齐；Go 单测与 Node 对照验证）：
+
+- 题目写操作与导入导出：`POST /api/problems`、`PUT/DELETE /api/problems/{id}`、`GET /api/problems/{id}/export`、`POST /api/problems/export`、`POST /api/problems/statements`、`POST /api/problems/import`（题目包 zip 导入导出与题面包 zip 导出；`internal/pack` 移植 `lib/zip.js`、`lib/transfer.js`、`lib/statements.js`）。
+- 题单写操作与比赛增强：`POST /api/lists`、`PUT/DELETE /api/lists/{id}`、`GET /api/lists/{id}/export`（考试数据 JSON）、`GET/POST /api/lists/{id}/clarifications`、`POST /api/clarifications/answer`、`POST /api/lists/{id}/announce`、`POST/DELETE /api/lists/{id}/virtual`。
+- 个人资料：`GET /api/profile/export`、`POST /api/profile/import`（不导入密码与 AI Key；私有题/题单按题目 ID 映射恢复）。
+- AI 编题：`GET/PUT /api/ai/config`、`POST /api/ai/test`、`POST /api/ai/generate`、`POST /api/ai/tests`；API Key 使用与 Node 版兼容的 AES-256-GCM + scrypt（主密钥来自 `OJ_AI_MASTER_KEY` 或 `data/ai-master.key`），参考程序与 20 个测试点通过 `judge.RunOnce` 验证。
+- Cookie 与站外拉题：`GET/PUT /api/cookies`、`POST /api/cookies/auto`、`POST /api/external/fetch`、`POST /api/external/list/preview`、`POST /api/external/list/import`；`internal/extsvc` 移植 PTA/牛客/洛谷/VJudge/计蒜客抓取、HTML→Markdown 与题单解析；启动时清理旧 PTA 题面。
+- 回归：Go 单测覆盖题目/题单/澄清/资料/Cookie/AI 配置与 mock 对话；Node 对照测试逐项比对题目、题单、澄清、通知、Cookie、AI 配置、个人资料与题目包互认（见 `.dumate/task-context-3koeB2-8.md`）。
+- 已知限制：未知 `/api/*` 路径桌面端返回 501 兜底（Node 为 404）；站外拉题依赖外部站点页面结构/Cookie，本次仅做解析实现与离线/对照验证，未逐站联网实测；Windows 浏览器 Cookie 自动读取采用纯 Go 只读解析 SQLite + DPAPI，本次未在真实浏览器环境实测；托盘菜单为 Windows 实现，Linux 无系统托盘，关闭窗口即退出并停止服务。
 
 ## M4 范围（分发包）
 
@@ -147,4 +161,4 @@ wails build
 - ~~M1：store / users / auth / config / env / templates / drafts / uploads 等基础 API~~（已完成）。
 - ~~M2：judge 队列、spj、isolate / WSL / Windows 本机执行器、WebSocket 广播~~（已完成）。
 - ~~M4：Windows portable zip + NSIS 安装包；Linux AppImage / deb / rpm / tar.gz；根 README 与许可通知~~（已完成，macOS 二进制暂不提供）。
-- M3（剩余）：external / ai、题目与题单写操作/导入导出、个人资料导入导出、题目澄清、`data/` 迁移与回归验证。
+- ~~M3（剩余）：external / ai、题目与题单写操作/导入导出、个人资料导入导出、题目澄清、`data/` 迁移与回归验证~~（已完成；未知 `/api/*` 路径 501 兜底、站外拉题未逐站联网与浏览器 Cookie 自动读取未做实机验证为剩余差异）。

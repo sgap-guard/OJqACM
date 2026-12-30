@@ -30,6 +30,7 @@ const Version = "1.5.0"
 type Options struct {
 	Assets        fs.FS
 	PreferredPort int
+	StrictPort    bool         // true：PreferredPort 被占用时直接报错，不退回随机端口
 	AccessLog     string       // 可选：访问日志文件路径（排查/验证用）
 	API           http.Handler // 可选：/api 与 /uploads 业务处理器（M1 起由 internal/api 提供）
 	WS            http.Handler // 可选：WebSocket 升级处理器（任意路径，与 Node server.on('upgrade') 一致）
@@ -60,13 +61,13 @@ func (h *Handle) RedirectHandler() http.Handler {
 	})
 }
 
-// Start 在 127.0.0.1 上启动 HTTP 服务；优先 PreferredPort，被占用则退回系统分配端口。
+// Start 在 127.0.0.1 上启动 HTTP 服务；默认优先 PreferredPort，被占用则退回系统分配端口。
 func Start(opt Options) (*Handle, error) {
 	if opt.Assets == nil {
 		return nil, errors.New("未提供前端静态资源")
 	}
 
-	ln, err := listen(opt.PreferredPort)
+	ln, err := listen(opt.PreferredPort, opt.StrictPort)
 	if err != nil {
 		return nil, err
 	}
@@ -101,10 +102,14 @@ func Start(opt Options) (*Handle, error) {
 	return h, nil
 }
 
-func listen(preferred int) (net.Listener, error) {
+func listen(preferred int, strict bool) (net.Listener, error) {
 	if preferred > 0 && preferred < 65536 {
-		if ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", preferred)); err == nil {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", preferred))
+		if err == nil {
 			return ln, nil
+		}
+		if strict {
+			return nil, fmt.Errorf("绑定 127.0.0.1:%d 失败（桌面端固定端口，请先关闭占用该端口的旧 OJqACM 实例）: %w", preferred, err)
 		}
 	}
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

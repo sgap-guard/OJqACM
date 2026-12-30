@@ -19,6 +19,7 @@ import (
 
 	"ojqacm/desktop/internal/api"
 	"ojqacm/desktop/internal/envdetect"
+	"ojqacm/desktop/internal/extsvc"
 	"ojqacm/desktop/internal/judge"
 	"ojqacm/desktop/internal/server"
 	"ojqacm/desktop/internal/store"
@@ -39,6 +40,9 @@ func main() {
 	st, err := store.Open(dataDir)
 	if err != nil {
 		log.Fatalf("初始化数据存储失败: %v", err)
+	}
+	if extsvc.CleanLegacyPTAProblems(st) {
+		log.Printf("[store] 已清理旧 PTA 题面中的 <br> 与重复样例段")
 	}
 	userMgr := users.New(st)
 	if err := userMgr.EnsureSeed(); err != nil {
@@ -67,6 +71,7 @@ func main() {
 	srv, err := server.Start(server.Options{
 		Assets:        publicFS,
 		PreferredPort: preferredPort(),
+		StrictPort:    true,
 		AccessLog:     os.Getenv("OJQ_ACCESS_LOG"),
 		API:           apiHandler,
 		WS:            hub,
@@ -94,8 +99,9 @@ func main() {
 		AssetServer: &assetserver.Options{
 			Handler: srv.RedirectHandler(),
 		},
-		OnStartup:  app.startup,
-		OnShutdown: app.shutdown,
+		OnStartup:     app.startup,
+		OnShutdown:    app.shutdown,
+		OnBeforeClose: app.beforeClose,
 		Windows: &windows.Options{
 			WebviewUserDataPath: webviewDataDir(),
 		},

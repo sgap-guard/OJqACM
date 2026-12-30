@@ -85,7 +85,7 @@
 
 ## 桌面端安装与分发（Windows / Linux）
 
-桌面端位于 [`desktop/`](desktop/)，使用 **Go + Wails v2** 构建：后端（HTTP 服务、判题、账号、存储等）编译进可执行文件本体，**运行时不依赖 Node.js**；前端仍为 `public/` 原样嵌入。当前版本 **1.5.0**，仅提供 **Windows x64** 与 **Linux x86_64**，**暂不提供 macOS 二进制分发**（macOS 用户可在源码目录按第 3 节使用 Node 在线版）。
+桌面端位于 [`desktop/`](desktop/)，使用 **Go + Wails v2** 构建：后端（HTTP 服务、判题、账号、存储等）编译进可执行文件本体，**运行时不依赖 Node.js**；前端仍为 `public/` 原样嵌入。当前版本 **1.5.0**，仅提供 **Windows x64** 与 **Linux x86_64**，**暂不提供 macOS 二进制分发**（macOS 用户可在源码目录按第 3 节使用 Node 在线版）。M3 其余后端 API（AI 编题、题目/题单写操作与导入导出、个人资料导入导出、题目澄清、Cookie 与站外拉题）已迁移到 Go 后端，详见 [`desktop/README.md`](desktop/README.md)；桌面端固定监听 `127.0.0.1:28500`，Windows 任务栏图标右键可「打开主界面」或「退出服务」，关闭窗口会提示驻留任务栏或退出。已知差异：未知 `/api/*` 路径桌面端返回 501 兜底（Node 为 404），站外拉题尚未逐站联网验证，本次未重新构建分发包。
 
 构建产物位于 `desktop/build/dist/`，文件名如下（`1.5.0` 随 `desktop/wails.json` 的 `productVersion` 变化）：
 

@@ -258,13 +258,13 @@ func TestM1DraftsUploadsConfigNotificationsUsers(t *testing.T) {
 		t.Fatalf("users/ai user = %v", u["user"])
 	}
 
-	// M2 起 /api/submit 已迁移（此处未注入判题器）；仍属未迁移写接口的题目 POST 返回 501。
+	// M2 起 /api/submit 已迁移（此处未注入判题器）；M3 起题目 POST 已迁移。
 	code, data = doReq(t, c, "POST", ts.URL+"/api/submit", map[string]any{})
 	if code != http.StatusServiceUnavailable {
 		t.Fatalf("submit without judge = %d %s", code, data)
 	}
 	code, data = doReq(t, c, "POST", ts.URL+"/api/problems", map[string]any{"title": "x"})
-	if code != http.StatusNotImplemented || !strings.Contains(string(data), "尚未") {
-		t.Fatalf("deferred problems POST = %d %s", code, data)
+	if code != http.StatusCreated || !strings.Contains(string(data), "\"title\":\"x\"") {
+		t.Fatalf("problems POST = %d %s", code, data)
 	}
 }

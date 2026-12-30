@@ -140,3 +140,16 @@ func TestStartFallsBackWhenPreferredPortBusy(t *testing.T) {
 		t.Fatalf("WaitReady: %v", err)
 	}
 }
+
+func TestStartStrictPortFailsWhenPreferredPortBusy(t *testing.T) {
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("占用端口失败: %v", err)
+	}
+	defer busy.Close()
+	busyPort := busy.Addr().(*net.TCPAddr).Port
+
+	if _, err := Start(Options{Assets: testAssets(), PreferredPort: busyPort, StrictPort: true}); err == nil {
+		t.Fatalf("StrictPort 为 true 时占用端口 %d 仍启动成功", busyPort)
+	}
+}
