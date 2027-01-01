@@ -7,7 +7,69 @@
   const S = App.S;
   const esc = App.esc;
 
-  const listFilters = App.listFilters = { kw: '', source: '', tag: '', status: '', page: 1, pageSize: 20 };
+  const listFilters = App.listFilters = { kw: '', source: '', tags: [], status: '', page: 1, pageSize: 20 };
+  const DEFAULT_TAGS = App.DEFAULT_TAGS || ['洛谷', '牛客', 'VJudge', '拼题A', '基础', '算法', 'NOI', '拔高'];
+
+  function problemTagFilterHTML(tags, selected, allowAdd) {
+    const picked = Array.isArray(selected) ? selected : [];
+    return '<details class="tag-filter-details"><summary>标签筛选' + (picked.length ? '（' + picked.length + '）' : '') + '</summary>' +
+      '<div class="tag-filter tag-filter-scroll">' +
+      '<input type="search" class="input tag-search" data-problem-tag-search placeholder="搜索标签…">' +
+      tags.map(function (t) {
+        return '<label class="tag-choice"><input type="checkbox" data-problem-tag="' + esc(t) + '"' +
+          (picked.indexOf(t) >= 0 ? ' checked' : '') + '> #' + esc(t) + '</label>';
+      }).join('') + '</div></details>' +
+      (allowAdd ? '<button type="button" class="btn small" data-problem-tag-add>+ 新增标签</button>' : '');
+  }
+
+  function bindProblemTagFilter(state, render) {
+    function attach(el) {
+      el.addEventListener('change', function () {
+        const tag = el.getAttribute('data-problem-tag');
+        const idx = state.tags.indexOf(tag);
+        if (el.checked && idx < 0) state.tags.push(tag);
+        if (!el.checked && idx >= 0) state.tags.splice(idx, 1);
+        state.page = 1;
+        render();
+      });
+    }
+    App.$$('input[data-problem-tag]').forEach(attach);
+    function filterProblemTagChoices() {
+      const kw = String((App.$('[data-problem-tag-search]') || {}).value || '').trim().toLowerCase();
+      App.$$('.tag-filter-details .tag-choice').forEach(function (label) {
+        label.style.display = (!kw || label.textContent.toLowerCase().indexOf(kw) >= 0) ? '' : 'none';
+      });
+    }
+    const tagSearch = App.$('[data-problem-tag-search]');
+    if (tagSearch) tagSearch.addEventListener('input', filterProblemTagChoices);
+    const add = App.$('[data-problem-tag-add]');
+    if (add) add.addEventListener('click', function () {
+      const raw = window.prompt('新增标签名称（最多 40 字）：');
+      if (raw == null) return;
+      const tag = String(raw).trim().slice(0, 40);
+      if (!tag) { App.toast('标签名不能为空', 'err'); return; }
+      const already = App.$$('input[data-problem-tag]').some(function (x) { return x.value === tag; });
+      if (already) {
+        App.toast('标签已存在', 'err'); return;
+      }
+      App.addCustomTag(tag);
+      const box = App.$('.tag-filter-details .tag-filter');
+      if (box) {
+        const label = document.createElement('label');
+        label.className = 'tag-choice';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = tag;
+        cb.setAttribute('data-problem-tag', tag);
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(' #' + tag));
+        box.appendChild(label);
+        attach(cb);
+        filterProblemTagChoices();
+      }
+      App.toast('标签已添加：' + tag, 'ok');
+    });
+  }
 
   function examWindow(list) {
     if (!list || list.mode !== 'exam') return false;
@@ -58,12 +120,13 @@
   function publicProblemsView() {
     const state = App.listFilters;
     const sources = Array.from(new Set(S.problems.map(function (p) { return p.source; }).filter(Boolean))).sort();
-    const tagSet = new Set();
+    const tagSet = new Set(DEFAULT_TAGS);
+    App.getCustomTags().forEach(function (t) { tagSet.add(t); });
     S.problems.forEach(function (p) {
       (p.tags || []).forEach(function (t) { tagSet.add(t); });
       (p.knowledge || []).forEach(function (t) { tagSet.add(t); });
     });
-    const tags = Array.from(tagSet).sort();
+    const tags = Array.from(tagSet);
 
     function filtered() {
       const kw = state.kw.trim().toLowerCase();
@@ -73,9 +136,9 @@
           if (hay.indexOf(kw) < 0) return false;
         }
         if (state.source && p.source !== state.source) return false;
-        if (state.tag) {
+        if (state.tags.length) {
           const all = (p.tags || []).concat(p.knowledge || []);
-          if (all.indexOf(state.tag) < 0) return false;
+          for (const t of state.tags) if (all.indexOf(t) < 0) return false;
         }
         return true;
       });
@@ -91,9 +154,7 @@
       '<select id="fSource" class="select"><option value="">全部来源</option>' +
       sources.map(function (s) { return '<option value="' + esc(s) + '"' + (state.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
       '</select>' +
-      '<select id="fTag" class="select"><option value="">全部标签</option>' +
-      tags.map(function (t) { return '<option value="' + esc(t) + '"' + (state.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
-      '</select></div>' +
+      problemTagFilterHTML(tags, state.tags, !App.isGuest()) + '</div>' +
       '<div id="problemTableBox"></div>' +
       '<div id="problemPager"></div>' +
       '<div id="countInfo" class="muted small" style="margin-top:8px;"></div>'
@@ -123,7 +184,7 @@
       state.kw = e.target.value; state.page = 1; render();
     }, 120));
     App.$('#fSource').addEventListener('change', function (e) { state.source = e.target.value; state.page = 1; render(); });
-    App.$('#fTag').addEventListener('change', function (e) { state.tag = e.target.value; state.page = 1; render(); });
+    bindProblemTagFilter(state, render);
     App.$('#guestProblemsLogin').addEventListener('click', function () {
       App.showLogin('登录后可提交代码并查看个人记录');
     });
@@ -133,12 +194,13 @@
     if (App.isGuest()) { publicProblemsView(); return; }
     const meta = App.computeProblemMeta(S.submissions.filter(function (s) { return s.user === S.user; }));
     const sources = Array.from(new Set(S.problems.map(function (p) { return p.source; }).filter(Boolean))).sort();
-    const tagSet = new Set();
+    const tagSet = new Set(DEFAULT_TAGS);
+    App.getCustomTags().forEach(function (t) { tagSet.add(t); });
     S.problems.forEach(function (p) {
       (p.tags || []).forEach(function (t) { tagSet.add(t); });
       (p.knowledge || []).forEach(function (t) { tagSet.add(t); });
     });
-    const tags = Array.from(tagSet).sort();
+    const tags = Array.from(tagSet);
     function statusOf(p) {
       const m = meta[p.id];
       if (!m) return 'todo';
@@ -155,9 +217,9 @@
           if (hay.indexOf(kw) < 0) return false;
         }
         if (listFilters.source && p.source !== listFilters.source) return false;
-        if (listFilters.tag) {
+        if (listFilters.tags.length) {
           const all = (p.tags || []).concat(p.knowledge || []);
-          if (all.indexOf(listFilters.tag) < 0) return false;
+          for (const t of listFilters.tags) if (all.indexOf(t) < 0) return false;
         }
         if (listFilters.status) {
           const st = statusOf(p);
@@ -185,9 +247,7 @@
       '<select id="fSource" class="select"><option value="">全部来源</option>' +
       sources.map(function (s) { return '<option value="' + esc(s) + '"' + (listFilters.source === s ? ' selected' : '') + '>' + esc(s) + '</option>'; }).join('') +
       '</select>' +
-      '<select id="fTag" class="select"><option value="">全部标签</option>' +
-      tags.map(function (t) { return '<option value="' + esc(t) + '"' + (listFilters.tag === t ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') +
-      '</select>' +
+      problemTagFilterHTML(tags, listFilters.tags, !App.isGuest()) +
       '<select id="fStatus" class="select">' +
       '<option value="">全部状态</option>' +
       '<option value="todo"' + (listFilters.status === 'todo' ? ' selected' : '') + '>未尝试</option>' +
@@ -280,7 +340,7 @@
       listFilters.kw = e.target.value; listFilters.page = 1; render();
     }, 120));
     App.$('#fSource').addEventListener('change', function (e) { listFilters.source = e.target.value; listFilters.page = 1; render(); });
-    App.$('#fTag').addEventListener('change', function (e) { listFilters.tag = e.target.value; listFilters.page = 1; render(); });
+    bindProblemTagFilter(listFilters, render);
     App.$('#fStatus').addEventListener('change', function (e) { listFilters.status = e.target.value; listFilters.page = 1; render(); });
     App.$('#fetchBtn').addEventListener('click', openFetchModal);
     App.$('#batchClear').addEventListener('click', function () {

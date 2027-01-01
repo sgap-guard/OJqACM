@@ -314,6 +314,18 @@ func chooseProblemIDM3(st interface {
 			}
 		}
 	}
+	if origin == "nowcoder" && m3IDRe.MatchString(official) {
+		base := "N" + official
+		if st.GetProblem(base) == nil {
+			return base
+		}
+		for i := 2; i < 1000; i++ {
+			cand := base + "-" + strconv.Itoa(i)
+			if st.GetProblem(cand) == nil {
+				return cand
+			}
+		}
+	}
 	return st.NextProblemID(problemIDPrefix(origin))
 }
 

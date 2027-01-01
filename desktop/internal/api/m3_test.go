@@ -148,6 +148,7 @@ func TestM3ListsVirtualClarifyProfileCookies(t *testing.T) {
 
 	code, data = doReq(t, c, "POST", ts.URL+"/api/lists", map[string]any{
 		"name": "M3 题单", "mode": "exam", "scoring": "points", "problemIds": []any{pid, "NOTEXIST"}, "freezeMinutes": 30,
+		"tags": []any{"洛谷", "牛客"},
 	})
 	if code != http.StatusCreated {
 		t.Fatalf("create list = %d %s", code, data)
@@ -156,6 +157,9 @@ func TestM3ListsVirtualClarifyProfileCookies(t *testing.T) {
 	lid := list["id"].(string)
 	if len(list["problemIds"].([]any)) != 1 || list["problemIds"].([]any)[0] != pid {
 		t.Fatalf("list problemIds = %v", list["problemIds"])
+	}
+	if tags, _ := list["tags"].([]any); len(tags) != 2 || tags[0] != "洛谷" || tags[1] != "牛客" {
+		t.Fatalf("list tags = %v", list["tags"])
 	}
 
 	code, data = doReq(t, c, "PUT", ts.URL+"/api/lists/"+lid, map[string]any{"name": "M3 改名题单", "mode": "free"})
@@ -420,5 +424,52 @@ func TestM3ImportExternalSetAcceptsMapSlice(t *testing.T) {
 	}
 	if len(res2["created"].([]any)) != 0 || len(res2["reused"].([]any)) != 1 {
 		t.Fatalf("second import result = %v", res2)
+	}
+	if tags, _ := list["tags"].([]any); len(tags) != 1 || tags[0] != "拼题A" {
+		t.Fatalf("import list tags = %v", list["tags"])
+	}
+	if tags, _ := problem["tags"].([]any); !hasTagM3(tags, "拼题A") {
+		t.Fatalf("import problem tags = %v", problem["tags"])
+	}
+}
+
+func TestM3ImportExternalSetLuoguTag(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	um := users.New(st)
+	if err := um.EnsureSeed(); err != nil {
+		t.Fatal(err)
+	}
+	set := map[string]any{
+		"site":  "luogu",
+		"title": "洛谷题单",
+		"problems": []map[string]any{
+			{"title": "洛谷测试题", "origin": "luogu", "externalId": "L1", "officialId": "P1000"},
+		},
+	}
+	var res map[string]any
+	err = st.Update(func(state *store.State) error {
+		var ierr error
+		res, _, ierr = importExternalSetM3(state, set, "user")
+		return ierr
+	})
+	if err != nil {
+		t.Fatalf("import luogu: %v", err)
+	}
+	list := res["list"].(map[string]any)
+	if tags, _ := list["tags"].([]any); len(tags) != 1 || tags[0] != "洛谷" {
+		t.Fatalf("luogu list tags = %v", list["tags"])
+	}
+	var imported map[string]any
+	st.View(func(state *store.State) {
+		imported = state.GetProblem("P1000")
+	})
+	if imported == nil {
+		t.Fatalf("luogu problem not found: %v", res)
+	}
+	if tags, _ := imported["tags"].([]any); !hasTagM3(tags, "洛谷") {
+		t.Fatalf("luogu problem tags = %v", imported["tags"])
 	}
 }

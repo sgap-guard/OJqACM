@@ -14,19 +14,20 @@ import (
 )
 
 var (
-	ncQuestionRe      = regexp.MustCompile("(?i)<div[^>]*class=\"[^\"]*subject-question[^\"]*\"[^>]*>([\\s\\S]*?)</div>")
-	ncInputDescRe     = regexp.MustCompile("(?i)输入描述:\\s*</h2>\\s*<pre[^>]*>([\\s\\S]*?)</pre>")
-	ncOutputDescRe    = regexp.MustCompile("(?i)输出描述:\\s*</h2>\\s*<pre[^>]*>([\\s\\S]*?)</pre>")
-	ncClipboardRe     = regexp.MustCompile("(?i)<textarea[^>]*data-clipboard-text-id=\"(input|output)(\\d+)\"[^>]*>([\\s\\S]*?)</textarea>")
-	ncTimeLimitRe     = regexp.MustCompile("(?i)时间限制：C/C\\+\\+/Rust/Pascal\\s*(\\d+)\\s*秒")
-	ncMemoryLimitRe   = regexp.MustCompile("(?i)空间限制：C/C\\+\\+/Rust/Pascal\\s*(\\d+)\\s*M")
-	ncContestPathRe   = regexp.MustCompile("/acm/contest/(\\d+)")
-	ncContestBareRe   = regexp.MustCompile("(?i)^contest/(\\d+)$")
+	ncQuestionRe       = regexp.MustCompile("(?i)<div[^>]*class=\"[^\"]*subject-question[^\"]*\"[^>]*>([\\s\\S]*?)</div>")
+	ncInputDescRe      = regexp.MustCompile("(?i)输入描述:\\s*</h2>\\s*<pre[^>]*>([\\s\\S]*?)</pre>")
+	ncOutputDescRe     = regexp.MustCompile("(?i)输出描述:\\s*</h2>\\s*<pre[^>]*>([\\s\\S]*?)</pre>")
+	ncClipboardRe      = regexp.MustCompile("(?i)<textarea[^>]*data-clipboard-text-id=\"(input|output)(\\d+)\"[^>]*>([\\s\\S]*?)</textarea>")
+	ncTimeLimitRe      = regexp.MustCompile("(?i)时间限制：C/C\\+\\+/Rust/Pascal\\s*(\\d+)\\s*秒")
+	ncMemoryLimitRe    = regexp.MustCompile("(?i)空间限制：C/C\\+\\+/Rust/Pascal\\s*(\\d+)\\s*M")
+	ncContestPathRe    = regexp.MustCompile("/acm/contest/(\\d+)")
+	ncTopicRe          = regexp.MustCompile("(?i)(?:[?&]topicId=|^topicId=)(\\d+)")
+	ncContestBareRe    = regexp.MustCompile("(?i)^contest/(\\d+)$")
 	ncCollectionPathRe = regexp.MustCompile("/acm/problem/collection/(\\d+)")
 	ncCollectionBareRe = regexp.MustCompile("(?i)^collection/(\\d+)$")
-	ncPracticeRe      = regexp.MustCompile("/practice/([A-Za-z0-9]+)")
-	ncProblemPathRe   = regexp.MustCompile("(?:problem/)(\\d+)(?:[/?#]|$)")
-	ncProblemBareRe   = regexp.MustCompile("(?i)\\b(NC)?(\\d{3,})\\b")
+	ncPracticeRe       = regexp.MustCompile("/practice/([A-Za-z0-9]+)")
+	ncProblemPathRe    = regexp.MustCompile("(?:problem/)(\\d+)(?:[/?#]|$)")
+	ncProblemBareRe    = regexp.MustCompile("(?i)\\b(NC)?(\\d{3,})\\b")
 
 	ncCollectionRowRe   = regexp.MustCompile("(?i)<tr[^>]*data-problemId=[\"'](\\d+)[\"'][^>]*>([\\s\\S]*?)</tr>")
 	ncCollectionNameRe  = regexp.MustCompile("(?i)<a[^>]*class=[\"'][^\"']*title[^\"']*[\"'][^>]*>([\\s\\S]*?)</a>")
@@ -103,6 +104,18 @@ func parseNowcoderProblem(html string, extra map[string]any) (map[string]any, er
 		description += "\n\n### 输出描述\n\n" + HTML2MD(out[1])
 	}
 	if strings.TrimSpace(description) == "" {
+		main := regexp.MustCompile(`(?i)<div[^>]*style="[^"]*top:-[^"]*"[^>]*>([\s\S]*?)<h5><b>输入描述:`).FindStringSubmatch(html)
+		in2 := regexp.MustCompile(`(?i)<h5><b>输入描述:</b></h5>\s*<pre[^>]*>([\s\S]*?)</pre>`).FindStringSubmatch(html)
+		out2 := regexp.MustCompile(`(?i)<h5><b>输出描述:</b></h5>\s*<pre[^>]*>([\s\S]*?)</pre>`).FindStringSubmatch(html)
+		if main != nil && in2 != nil {
+			description = HTML2MD(main[1])
+			description += "\n\n### 输入描述\n\n" + HTML2MD(in2[1])
+			if out2 != nil {
+				description += "\n\n### 输出描述\n\n" + HTML2MD(out2[1])
+			}
+		}
+	}
+	if strings.TrimSpace(description) == "" {
 		return nil, errors.New("未能解析牛客题目内容（可能需要 Cookie 或页面结构变化）")
 	}
 	samples := []map[string]any{}
@@ -129,6 +142,25 @@ func parseNowcoderProblem(html string, extra map[string]any) (map[string]any, er
 	for _, k := range keys {
 		if outText, ok := outputs[k]; ok {
 			samples = append(samples, map[string]any{"input": inputs[k], "output": outText})
+		}
+	}
+	if len(samples) == 0 {
+		ins, outs := []string{}, []string{}
+		re2 := regexp.MustCompile(`(?i)<textarea[^>]*data-type="(input|output)"[^>]*>([\s\S]*?)</textarea>`)
+		for _, m := range re2.FindAllStringSubmatch(html, -1) {
+			text := decodeEntities(anyTagRe.ReplaceAllString(m[2], ""))
+			if m[1] == "input" {
+				ins = append(ins, text)
+			} else {
+				outs = append(outs, text)
+			}
+		}
+		n := len(ins)
+		if len(outs) < n {
+			n = len(outs)
+		}
+		for i := 0; i < n; i++ {
+			samples = append(samples, map[string]any{"input": ins[i], "output": outs[i]})
 		}
 	}
 	timeVal := 1.0
@@ -210,7 +242,84 @@ func fetchNowcoderPractice(problemId string, headers map[string]string) (map[str
 	return data, nil
 }
 
+func fetchNowcoderTopicSet(raw string, headers map[string]string) (map[string]any, error) {
+	m := ncTopicRe.FindStringSubmatch(raw)
+	if m == nil {
+		return nil, errors.New("请输入牛客题库链接，例如 https://www.nowcoder.com/exam/oj?topicId=383")
+	}
+	topicID := m[1]
+	items := []map[string]any{}
+	for page := 1; page <= 10; page++ {
+		api := fmt.Sprintf("https://www.nowcoder.com/api/questiontraining/coding/getTopicQuestion?topicId=%s&page=%d&pageSize=50", topicID, page)
+		res, err := httpGet(api, headers, defaultRedirects)
+		if err != nil {
+			return nil, err
+		}
+		if res.Status < 200 || res.Status >= 400 {
+			return nil, fmt.Errorf("牛客题库列表返回 HTTP %d", res.Status)
+		}
+		var root map[string]any
+		if err := json.Unmarshal(res.Body, &root); err != nil {
+			return nil, errors.New("牛客题库列表返回非 JSON")
+		}
+		if int(numOr(root["code"], -1)) != 0 {
+			return nil, errors.New("牛客题库列表读取失败：" + jsString(root["msg"]))
+		}
+		data := asMap(root["data"])
+		items = append(items, asMapSlice(data["questions"])...)
+		if len(items) >= 200 || page >= int(numOr(data["totalPage"], 1)) {
+			break
+		}
+	}
+	if len(items) == 0 {
+		return nil, errors.New("牛客题库没有题目，或需要有效 Cookie")
+	}
+	if len(items) > 200 {
+		items = items[:200]
+	}
+	problems := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		uuid := jsString(item["questionUUid"])
+		var data map[string]any
+		if uuid != "" {
+			res, err := httpGet("https://www.nowcoder.com/practice/"+encodeURIComponent(uuid), headers, defaultRedirects)
+			if err == nil && res.Status >= 200 && res.Status < 400 {
+				if parsed, perr := parseNowcoderProblem(string(res.Body), map[string]any{}); perr == nil {
+					data = parsed
+				}
+			}
+		}
+		if data == nil {
+			data = map[string]any{
+				"description": "从牛客题库导入；题面解析失败，可能需要 Cookie 或页面结构已变化。",
+				"inputFormat": "", "outputFormat": "", "hint": "",
+				"samples": []any{}, "tests": []any{},
+				"timeLimit": 1000, "memoryLimit": 256, "codeLimitKB": 600, "stackLimitKB": 0,
+			}
+		}
+		data["title"] = jsString(firstTruthy(item["questionTitle"], "牛客题"))
+		data["source"] = "牛客"
+		data["origin"] = "nowcoder"
+		data["externalId"] = "NOWCODER:topic:" + topicID + ":" + jsString(firstTruthy(item["questionNo"], uuid))
+		data["officialId"] = jsString(firstTruthy(item["questionNo"], uuid))
+		tags := []any{"牛客"}
+		if arr, ok := item["tags"].([]any); ok {
+			tags = append(tags, arr...)
+		}
+		data["tags"] = tags
+		problems = append(problems, data)
+	}
+	return map[string]any{
+		"site": "nowcoder", "sourceUrl": raw, "setId": topicID, "title": "牛客基础题库 " + topicID,
+		"description": "从牛客基础题库导入：" + raw, "mode": "free", "scoring": "acm",
+		"start": "", "end": "", "totalScore": 0, "problemCount": len(problems), "problems": problems,
+	}, nil
+}
+
 func fetchNowcoderSet(raw string, headers map[string]string) (map[string]any, error) {
+	if m := ncTopicRe.FindStringSubmatch(raw); m != nil {
+		return fetchNowcoderTopicSet(raw, headers)
+	}
 	m := ncContestPathRe.FindStringSubmatch(raw)
 	if m == nil {
 		m = ncContestBareRe.FindStringSubmatch(raw)

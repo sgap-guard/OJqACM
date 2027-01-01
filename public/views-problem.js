@@ -556,6 +556,16 @@
       return { input: t.input || '', output: t.output || '', points: typeof t.points === 'number' ? t.points : null };
     });
     const canAi = !!(S.online && S.auth.user && (S.auth.user.role === 'admin' || S.auth.user.aiAllowed));
+    const problemTagChoices = [];
+    function addProblemTagChoice(t) {
+      const tag = String(t == null ? '' : t).trim().slice(0, 40);
+      if (tag && problemTagChoices.indexOf(tag) < 0) problemTagChoices.push(tag);
+    }
+    (App.DEFAULT_TAGS || ['洛谷', '牛客', 'VJudge', '拼题A', '基础', '算法', 'NOI', '拔高']).concat(
+      App.getCustomTags ? App.getCustomTags() : [],
+      Array.isArray(base.tags) ? base.tags : []
+    ).forEach(addProblemTagChoice);
+    const selectedProblemTags = Array.isArray(base.tags) ? base.tags.map(function (t) { return String(t || '').trim(); }).filter(Boolean) : [];
 
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/problems">← 返回题库</a>' +
@@ -579,7 +589,15 @@
       '<div class="field"><label>内存限制（MB）</label><input id="pf_mem" class="input" type="number" min="16" max="4096"></div>' +
       '<div class="field"><label>代码长度上限（KB）</label><input id="pf_code" class="input" type="number" min="1" max="1024"></div>' +
       '<div class="field"><label>栈限制（KB，0=不限制）</label><input id="pf_stack" class="input" type="number" min="0" max="65536"></div>' +
-      '<div class="field"><label>标签（逗号分隔）</label><input id="pf_tags" class="input" placeholder="基础, 模拟"></div>' +
+      '<div class="field"><label>标签（可多选，逗号分隔）</label>' +
+      '<div id="pf_tag_picker" class="tag-picker">' +
+      '<input type="search" id="pf_tag_search" class="input tag-search" placeholder="搜索标签…">' +
+      problemTagChoices.map(function (t) {
+        return '<label class="tag-choice"><input type="checkbox" value="' + esc(t) + '"' +
+          (selectedProblemTags.indexOf(t) >= 0 ? ' checked' : '') + '> #' + esc(t) + '</label>';
+      }).join('') +
+      '<button type="button" class="tag-choice tag-add-choice" id="pf_tag_add_inline">+ 新增标签</button></div>' +
+      '<input id="pf_tags" class="input" placeholder="基础, 模拟"></div>' +
       '<div class="field"><label>知识点（可选，逗号分隔）</label><input id="pf_knowledge" class="input" placeholder="二分, 动态规划"></div>' +
       '<div class="field"><label>输出比对</label><label class="inline"><input type="checkbox" id="pf_strict"> 严格比对（默认忽略行末空格与末尾空行）</label></div>' +
       '<div class="field"><label>气球颜色（可选）</label><input id="pf_balloon" class="input" maxlength="20" placeholder="#ef4444，留空按题序自动分配"></div>' +
@@ -632,6 +650,45 @@
     App.$('#pf_code').value = base.codeLimitKB || 600;
     App.$('#pf_stack').value = base.stackLimitKB || 0;
     App.$('#pf_tags').value = (base.tags || []).join(', ');
+    function attachProblemTagChoice(cb) {
+      cb.addEventListener('change', function () {
+        const picked = App.$$('#pf_tag_picker input[type="checkbox"]')
+          .filter(function (x) { return x.checked; }).map(function (x) { return x.value; });
+        App.$('#pf_tags').value = picked.join(', ');
+      });
+    }
+    App.$$('#pf_tag_picker input[type="checkbox"]').forEach(attachProblemTagChoice);
+    const pfTagSearch = App.$('#pf_tag_search');
+    function filterProblemEditorTags() {
+      const kw = String((pfTagSearch || {}).value || '').trim().toLowerCase();
+      App.$$('#pf_tag_picker .tag-choice').forEach(function (label) {
+        label.style.display = (!kw || label.textContent.toLowerCase().indexOf(kw) >= 0) ? '' : 'none';
+      });
+    }
+    if (pfTagSearch) pfTagSearch.addEventListener('input', filterProblemEditorTags);
+    const problemTagAdd = App.$('#pf_tag_add_inline');
+    if (problemTagAdd) problemTagAdd.addEventListener('click', function () {
+      const raw = window.prompt('新增标签名称（最多 40 字）：');
+      if (raw == null) return;
+      const tag = String(raw).trim().slice(0, 40);
+      if (!tag) { App.toast('标签名不能为空', 'err'); return; }
+      const exists = App.$$('#pf_tag_picker input[type="checkbox"]').find(function (x) { return x.value === tag; });
+      if (exists) { exists.checked = true; exists.dispatchEvent(new Event('change')); return; }
+      App.addCustomTag(tag);
+      const picker = App.$('#pf_tag_picker');
+      const label = document.createElement('label');
+      label.className = 'tag-choice';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.value = tag;
+      cb.checked = true;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' #' + tag));
+      picker.insertBefore(label, problemTagAdd);
+      attachProblemTagChoice(cb);
+      cb.dispatchEvent(new Event('change'));
+      filterProblemEditorTags();
+    });
     App.$('#pf_knowledge').value = (base.knowledge || []).join(', ');
     App.$('#pf_strict').checked = !!base.strictOutput;
     App.$('#pf_balloon').value = base.balloonColor || '';

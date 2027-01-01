@@ -7,13 +7,13 @@
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
 支持 34 种编程语言（C/C++/Python 为必装，其余只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
-- 在线版：Windows 推荐 WSL（3.0）；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`。不想安装 Node 或想要原生窗口时，可改用下文桌面二进制包；Node 运行版也已打包为 `OJqACM-1.5.3-node.zip`，见「桌面端安装与分发」
+- 在线版：Windows 推荐 WSL2；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`。不想安装 Node 或想要原生窗口时，可改用下文桌面二进制包；Node 运行版也已打包为 `OJqACM-x.x.x-node.zip`，见「桌面端安装与分发」
 - 桌面端（Windows / Linux）：Go + Wails 原生窗口应用，后端已编译进软件本体，无需安装 Node；Windows 提供便携 zip 与 NSIS 安装包，Linux 提供 AppImage / deb / rpm / tar.gz，安装与许可合规见「桌面端安装与分发」；暂不提供 macOS 二进制
 - 离线版：`dist/OJqACM-offline.html`，双击即可浏览/编辑，不判题
 - 不需要 `npm install`，只需要 Node.js 和本机编译器
 - 许可证：**GPL-3.0-or-later**，全文见 [`LICENSE`](LICENSE)；第三方组件与版权归属见 [`third-party.md`](third-party.md)，各依赖许可证原文见 [`THIRD_PARTY_NOTICE`](THIRD_PARTY_NOTICE)
 
-> **服务管理速查**：Windows 推荐在 WSL 内运行 `./start-local.sh`；原生 Windows 双击 `start-local.bat`。停止用 `./stop.sh`（WSL / Linux / macOS / Git Bash）或 `stop.bat`（原生 Windows），**一次性结束全部服务**。服务默认只监听 `127.0.0.1`；局域网需自行修改监听并承担全部风险，禁止部署到公网。详见第 3 节与 `SECURITY.md`。
+> **服务管理速查**：Windows 推荐在 WSL 内运行 `./start-local.sh`；原生 Windows 双击 `start-local.bat`。停止用 `./stop.sh`（WSL / Linux / macOS / Git Bash）或 `stop.bat`（原生 Windows），**一次性结束全部服务**。服务默认只监听 `127.0.0.1`；局域网需自行修改监听并承担全部风险，禁止部署到公网。详见第 3 节与 [SECURITY.md](./SECURITY.md)。
 
 ---
 
@@ -33,7 +33,7 @@
 
 **这是一个 vibe coding 项目。** 产品方向、功能取舍、验收标准和测试反馈由维护者提供，代码、文档、题面模板、测试脚本与界面文案在 AI 辅助下生成；维护者不是逐行手写全部实现的人。
 
-“vibe coding”在这里描述的是一种开发方式，不是质量保证。AI 生成内容可能包含错误、遗漏、过时信息或不安全的实现；维护者的测试只能覆盖已经记录的场景。部署者仍应阅读 README、Release Notes、SECURITY.md 与源码，自行复核权限、监听地址、判题隔离、外部题源与数据备份。
+“vibe coding”在这里描述的是一种开发方式，不是质量保证。AI 生成内容可能包含错误、遗漏、过时信息或不安全的实现；维护者的测试只能覆盖已经记录的场景。部署者仍应阅读 [README](./README.md)、[Release Notes](./RELEASE_NOTES.md)、[SECURITY.md](./SECURITY.md) 与源码，自行复核权限、监听地址、判题隔离、外部题源与数据备份。
 
 因此，除本 README 已说明的功能、限制、许可与实测结果外，本项目不构成任何其他问题、承诺或保证。判题会编译并执行提交的代码，使用前请按第 12 章的安全说明自行审查、测试并承担相应风险。
 
@@ -43,18 +43,18 @@
 
 | 字体 | 来源 / 许可 | 分发方式 |
 | --- | --- | --- |
-| Noto Sans Mono | Google Fonts / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| Source Code Pro | Google Fonts / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| JetBrains Mono | JetBrains / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| Fira Code | Fira Code contributors / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| Cascadia Code | Microsoft / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| Monaspace Neon | GitHub Next / SIL OFL 1.1 | WOFF2 拉丁子集 |
-| Noto Sans Mono CJK | Google / SIL OFL 1.1 | 使用本机系统字体，不随仓库分发 |
-| Consolas | Microsoft | 使用本机系统字体，不随仓库分发 |
-| Menlo | Apple | 使用本机系统字体，不随仓库分发 |
-| Monaco | Apple | 使用本机系统字体，不随仓库分发 |
-| Courier New | Monotype / Microsoft | 使用本机系统字体，不随仓库分发 |
-| Cascadia Next | Microsoft | 本机字体优先，缺失时回退 Cascadia Code；不随仓库分发 |
+| `Noto Sans Mono` | Google Fonts / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `Source Code Pro` | Google Fonts / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `JetBrains Mono` | JetBrains / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `Fira Code` | Fira Code contributors / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `Cascadia Code` | Microsoft / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `Monaspace Neon` | GitHub Next / SIL OFL 1.1 | WOFF2 拉丁子集 |
+| `Noto Sans Mono CJK` | Google / SIL OFL 1.1 | 使用本机系统字体，不随仓库分发 |
+| `Consolas` | Microsoft | 使用本机系统字体，不随仓库分发 |
+| `Menlo` | Apple | 使用本机系统字体，不随仓库分发 |
+| `Monaco` | Apple | 使用本机系统字体，不随仓库分发 |
+| `Courier New` | Monotype / Microsoft | 使用本机系统字体，不随仓库分发 |
+| `Cascadia Next` | Microsoft | 本机字体优先，缺失时回退 Cascadia Code；不随仓库分发 |
 
 字体名称与版权归各自作者/组织所有；本项目仅按其许可证分发上述开源字体子集。完整来源、版权与许可见 [public/fonts/README.md](public/fonts/README.md)，SIL OFL 1.1 全文见 [public/fonts/OFL-1.1.txt](public/fonts/OFL-1.1.txt)。
 
@@ -79,7 +79,9 @@
 - 行为准则：[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 - 支持范围：[SUPPORT.md](SUPPORT.md)
 
-**本项目只接受 AtomGit 平台上的 Issue 和 PR：<https://atomgit.com/sgap_guard/OJqACM>。Gitee、GitHub 等其他平台提交的 Issue/PR 不纳入处理范围，可能被忽略。** 安全问题不要开公开 Issue，请先按 `SECURITY.md` 通过私密渠道联系维护者。
+**本项目只接受 AtomGit 平台上的 Issue 和 PR：<https://atomgit.com/sgap_guard/OJqACM>。
+
+Gitee、GitHub 等其他平台提交的 Issue/PR 不纳入处理范围，可能被忽略。** 安全问题不要开公开 Issue，请先按 `SECURITY.md` 通过私密渠道联系维护者。
 
 ---
 
@@ -87,30 +89,30 @@
 
 桌面端位于 [`desktop/`](desktop/)，使用 **Go + Wails v2** 构建：后端（HTTP 服务、判题、账号、存储等）编译进可执行文件本体，**运行时不依赖 Node.js**；前端仍为 `public/` 原样嵌入。当前版本 **1.5.3**，仅提供 **Windows x64** 与 **Linux x86_64**，**暂不提供 macOS 二进制分发**（macOS 用户可在源码目录按第 3 节使用 Node 在线版）。M3 其余后端 API（AI 编题、题目/题单写操作与导入导出、个人资料导入导出、题目澄清、Cookie 与站外拉题）已迁移到 Go 后端，详见 [`desktop/README.md`](desktop/README.md)；桌面端固定监听 `127.0.0.1:28500`，Windows 任务栏图标右键可「打开主界面」或「退出服务」，关闭窗口会提示驻留任务栏或退出。已知差异：未知 `/api/*` 路径桌面端返回 501 兜底（Node 为 404），站外拉题尚未逐站联网验证，本次已完成 1.5.3 的 Windows、Linux 与 Node 分发包构建。
 
-构建产物位于 `desktop/build/dist/`，文件名如下（`1.5.3` 随 `desktop/wails.json` 的 `productVersion` 变化）：
+构建产物位于 `desktop/build/dist/`，文件名如下（`1.5.0`起）：
 
 | 平台 | 分发包 | 用途 |
 | --- | --- | --- |
-| Windows x64 | `OJqACM-1.5.3-windows-amd64-portable.zip` | 便携版，解压即用 |
-| Windows x64 | `OJqACM-1.5.3-windows-amd64-setup.exe` | NSIS 安装包（当前用户安装，无需管理员） |
-| Linux x86_64 | `OJqACM-1.5.3-linux-x86_64.AppImage` | 单文件可执行（系统需有 GTK3 + WebKitGTK 4.1） |
-| Linux x86_64 | `ojqacm_1.5.3_amd64.deb` | Debian / Ubuntu 系安装包 |
-| Linux x86_64 | `ojqacm-1.5.3-1.x86_64.rpm` | Fedora / RHEL 系安装包 |
-| Linux x86_64 | `OJqACM-1.5.3-linux-amd64.tar.gz` | 便携压缩包，含可执行文件与桌面集成文件 |
-| Windows / Linux | `OJqACM-1.5.3-node.zip` | Node 运行版 zip（需本机 Node.js，双端共用，见下文） |
+| Windows x64 | `OJqACM-x.x.x-windows-amd64-portable.zip` | 便携版，解压即用 |
+| Windows x64 | `OJqACM-x.x.x-windows-amd64-setup.exe` | NSIS 安装包（当前用户安装，无需管理员） |
+| Linux x86_64 | `OJqACM-x.x.x-linux-x86_64.AppImage` | 单文件可执行（系统需有 GTK3 + WebKitGTK 4.1） |
+| Linux x86_64 | `ojqacm-x.x.x_amd64.deb` | Debian / Ubuntu 系安装包 |
+| Linux x86_64 | `ojqacm-x.x.x-1.x86_64.rpm` | Fedora / RHEL 系安装包 |
+| Linux x86_64 | `OJqACM-x.x.x-linux-amd64.tar.gz` | 便携压缩包，含可执行文件与桌面集成文件 |
+| Windows / Linux | `OJqACM-x.x.x-node.zip` | Node 运行版 zip（需本机 Node.js，双端共用，见下文） |
 
 上述 6 个桌面二进制包均包含 `LICENSE`、`THIRD_PARTY_NOTICE`、`THIRD_PARTY_NOTICE_GO.md`、`third-party.md` 与 `SOURCE.txt`（Linux 包位于 `/usr/share/doc/ojqacm/`，Windows 安装包位于安装目录的 `licenses\` 或压缩包根目录）；Node 运行版 zip 仅随附 `LICENSE`（以及 `public/fonts/` 内字体许可说明），不含其余桌面通知文件。校验值见 `SHA256SUMS-windows.txt`、`SHA256SUMS-linux.txt` 与 `SHA256SUMS-node.txt`。许可与源码提供义务见第 16 章「桌面端分发包的许可与源码提供」。
 
 ### 两种使用方式与 Node 运行版 zip
 
-除桌面二进制包外，也可以继续使用原来的 Node 版本（浏览器访问 `http://localhost:<端口>`）。该版本已打包为 **`OJqACM-1.5.3-node.zip`**（位于 `desktop/build/dist/`），Windows / Linux 双端共用同一个 zip；它**不内置 Go 后端与原生窗口**，需要按第 3 节先安装 Node.js。
+除桌面二进制包外，也可以继续使用原来的 Node 版本（浏览器访问 `http://localhost:<端口>`）。该版本已打包为 **`OJqACM-x.x.x-node.zip`**（位于 `desktop/build/dist/`），Windows / Linux 双端共用同一个 zip；它**不内置 Go 后端与原生窗口**，需要按第 3 节先安装 Node.js。
 
 - **压缩包只保留双端运行所需文件**：`server.js`、`lib/`、`public/`、`start-local.bat`、`start-local.sh`、`stop.bat`、`stop.sh`、`stop.ps1`、`tools/isolate-setup.sh`；另外保留 `LICENSE` 与 `public/fonts/` 内的字体许可说明。**不包含** `data/`、`desktop/`、`build-offline.js`、根目录的 README / CONTRIBUTING / SECURITY / RELEASE_NOTES / third-party.md / THIRD_PARTY_NOTICE_GO.md 等文档。
 - **Windows**：解压后双击 `start-local.bat`（或在该目录执行 `node server.js`）。
 - **Linux / WSL / Git Bash / macOS**：执行 `./start-local.sh`（或 `node server.js`）；停止用 `./stop.sh` 或 `stop.bat`。
 - 数据首次启动时自动生成在解压目录的 `data/`；监听 `127.0.0.1:28500`（`PORT` 可覆盖）；判题、隔离沙箱与语言环境同第 3、5、12 章。
 - **与桌面二进制的区别**：Node 版依赖本机 Node.js，用浏览器使用；桌面端不需要 Node，直接以原生窗口运行，数据默认在系统配置目录，可用 `OJQ_DATA_DIR` 指向 Node 版 `data/` 共用题库与账号数据。
-- 打包脚本：`python tools/package-node-zip.py`（输出 `desktop/build/dist/OJqACM-1.5.3-node.zip` 与 `SHA256SUMS-node.txt`，`.sh` 保留 0755 可执行权限）。
+- 打包脚本：`python tools/package-node-zip.py`（输出 `desktop/build/dist/OJqACM-x.x.x-node.zip` 与 `SHA256SUMS-node.txt`，`.sh` 保留 0755 可执行权限）。
 
 ### 桌面端通用说明
 
@@ -123,11 +125,11 @@
 
 要求：Windows 10/11 x64；WebView2 Runtime（Windows 11 自带，Windows 10 缺失时由 NSIS 安装包自动引导安装）。当前二进制未做代码签名，首次运行可能出现 SmartScreen 提示，请确认来源后选择「更多信息 → 仍要运行」。
 
-**便携版 zip**：解压 `OJqACM-1.5.3-windows-amd64-portable.zip`，双击目录内 `OJqACM.exe` 即可运行；不写系统目录，删除解压目录即可移除程序。
+**便携版 zip**：解压 `OJqACM-x.x.x-windows-amd64-portable.zip`，双击目录内 `OJqACM.exe` 即可运行；不写系统目录，删除解压目录即可移除程序。
 
 **NSIS 安装包**：
-- 双击 `OJqACM-1.5.3-windows-amd64-setup.exe`，按向导安装（向导含 GPL 许可证页）；当前用户安装到 `%LOCALAPPDATA%\Programs\OJqACM`，**无需管理员权限**，创建桌面与开始菜单快捷方式。
-- 静默安装：`OJqACM-1.5.3-windows-amd64-setup.exe /S`；自定义目录：`OJqACM-1.5.3-windows-amd64-setup.exe /S /D=D:\Apps\OJqACM`（`/D=` 必须是最后一个参数）。
+- 双击 `OJqACM-x.x.x-windows-amd64-setup.exe`，按向导安装（向导含 GPL 许可证页）；当前用户安装到 `%LOCALAPPDATA%\Programs\OJqACM`，**无需管理员权限**，创建桌面与开始菜单快捷方式。
+- 静默安装：`OJqACM-x.x.x-windows-amd64-setup.exe /S`；自定义目录：`OJqACM-x.x.x-windows-amd64-setup.exe /S /D=D:\Apps\OJqACM`（`/D=` 必须是最后一个参数）。
 - 卸载：Windows「设置 → 应用」中卸载，或运行安装目录内 `uninstall.exe`（静默 `/S`）；卸载只删除程序和快捷方式，**保留** `%APPDATA%\OJqACM` 中的用户数据与题面附件。
 
 ### Linux 安装与使用
@@ -144,10 +146,10 @@ sudo dnf install -y gtk3 webkit2gtk4.1
 
 Wayland 桌面可以运行，但窗口位置可能由合成器决定，中文输入法（fcitx5 / ibus）与分数缩放建议实机确认；如遇兼容问题可用 `GDK_BACKEND=x11` 回退到 X11。
 
-- **deb**：`sudo apt install ./ojqacm_1.5.3_amd64.deb`（自动安装依赖；等价于 `sudo dpkg -i` 后补依赖）。安装后从应用菜单启动或执行 `ojqacm`；卸载用 `sudo apt remove ojqacm`。文档位于 `/usr/share/doc/ojqacm/`。
-- **rpm**：`sudo dnf install ./ojqacm-1.5.3-1.x86_64.rpm`（或 `sudo rpm -Uvh ...`）。安装后执行 `ojqacm`；卸载用 `sudo dnf remove ojqacm`。依赖 `gtk3` 与 `webkit2gtk4.1`，文档位于 `/usr/share/doc/ojqacm/`。
-- **AppImage**：`chmod +x OJqACM-1.5.3-linux-x86_64.AppImage && ./OJqACM-1.5.3-linux-x86_64.AppImage`。AppImage 不内置 GTK / WebKit，需系统已安装上述运行库；若系统无 FUSE，可执行 `./OJqACM-1.5.3-linux-x86_64.AppImage --appimage-extract-and-run`，或配合 AppImageLauncher 做桌面集成。
-- **tar.gz**：`tar -xzf OJqACM-1.5.3-linux-amd64.tar.gz && cd OJqACM-1.5.3-linux-amd64 && ./ojqacm`。可选桌面集成：
+- **deb**：`sudo apt install ./ojqacm_x.x.x_amd64.deb`（自动安装依赖；等价于 `sudo dpkg -i` 后补依赖）。安装后从应用菜单启动或执行 `ojqacm`；卸载用 `sudo apt remove ojqacm`。文档位于 `/usr/share/doc/ojqacm/`。
+- **rpm**：`sudo dnf install ./ojqacm-x.x.x-1.x86_64.rpm`（或 `sudo rpm -Uvh ...`）。安装后执行 `ojqacm`；卸载用 `sudo dnf remove ojqacm`。依赖 `gtk3` 与 `webkit2gtk4.1`，文档位于 `/usr/share/doc/ojqacm/`。
+- **AppImage**：`chmod +x OJqACM-x.x.x-linux-x86_64.AppImage && ./OJqACM-x.x.x-linux-x86_64.AppImage`。AppImage 不内置 GTK / WebKit，需系统已安装上述运行库；若系统无 FUSE，可执行 `./OJqACM-x.x.x-linux-x86_64.AppImage --appimage-extract-and-run`，或配合 AppImageLauncher 做桌面集成。
+- **tar.gz**：`tar -xzf OJqACM-x.x.x-linux-amd64.tar.gz && cd OJqACM-x.x.x-linux-amd64 && ./ojqacm`。可选桌面集成：
 
 ```bash
 mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
@@ -163,7 +165,7 @@ cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
 - **Windows**：需 Go 1.26+、Wails CLI v2.17.6（`go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.6`）与 NSIS 3（`makensis` 在 PATH，默认安装于 `C:\Program Files (x86)\NSIS`）。在 PowerShell 执行 `powershell -NoProfile -ExecutionPolicy Bypass -File desktop\scripts\package-windows.ps1`，生成 portable zip 与 NSIS 安装包。安装界面由 `desktop/build/windows/installer/project.nsi` 自定义（中文界面、许可证页、随包许可文件、当前用户安装）。
 - **Linux**：在 Linux 或 WSL2（Ubuntu 26.04 实测）执行 `bash desktop/scripts/package-linux.sh`。需 Go 1.26+、gcc、pkg-config、`libgtk-3-dev`、`libwebkit2gtk-4.1-dev`、`dpkg-deb`、`rpmbuild` 与 curl；首次会从 `https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage` 下载 appimagetool 到 `.work/tools/`（可用 `APPIMAGETOOL` 指定本地文件）。
 - 两个脚本都会先执行 `go run scripts/sync-public.go` 同步 `public/` 与种子数据，产物输出到 `desktop/build/dist/`，并生成 `SHA256SUMS-windows.txt` / `SHA256SUMS-linux.txt`。
-- **Node 运行版 zip**：在仓库根目录执行 `python tools/package-node-zip.py`，输出 `desktop/build/dist/OJqACM-1.5.3-node.zip` 与 `SHA256SUMS-node.txt`（仅收集运行文件，排除 `data/`、`desktop/` 与上层文档；`.sh` 保持可执行权限）。
+- **Node 运行版 zip**：在仓库根目录执行 `python tools/package-node-zip.py`，输出 `desktop/build/dist/OJqACM-x.x.x-node.zip` 与 `SHA256SUMS-node.txt`（仅收集运行文件，排除 `data/`、`desktop/` 与上层文档；`.sh` 保持可执行权限）。
 
 ---
 
@@ -171,8 +173,17 @@ cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
 
 - **题库 / 题单 / 考试**：紧凑表格展示 编号 / 题目 / 首页所选语言状态（最多 8 个）/ 运行时间 / 内存 / 最后一次提交时间 / 提交代码；编号、题目、提交列固定，语言列可左右滑动。首页、题单详情和模拟考试共用设置页选择的语言列（最多 8 个），最后提交时间列始终保留。
 - **分页与分类搜索**：首页题库、题单详情与模拟考试均支持每页 10 / 20 / 50 / 100 / 200 条，底部提供首页、上一页、下一页、末页和快速跳页；顶部搜索框或 `/` 键打开分类搜索弹窗，可按来源、标签、知识点、难度筛选并直接跳转题目。
-- **判题语言**：C、C++、Python、Java、PyPy3、C#、Kotlin、Scala、Go、Rust、Swift、Objective-C、D、Pascal、Ruby、PHP、JavaScript、TypeScript、Racket、Common Lisp、Haskell、OCaml、Lua、Perl、AWK、Octave、R、Ada、Nim、Prolog、Mono、Crystal、Vala、汇编，共 34 种；每种独立记录 AC 状态。C/C++/Python 为必装，其余只检测不强制；新增语言走本机进程（isolate 仅覆盖原有 5 门）。C / C++ 提交旁边提供 O2 优化开关。
-- **提交状态**：AC、WA、PE、CE、RE、TLE、MLE、OLE、SE，共 9 种。
+- **判题语言**：`C`、`C++`、`Python3`、`Java`、`PyPy3`、`C#`、`Kotlin`、`Scala`、`Go`、`Rust`、`Swift`、`Objective-C`、`D`、`Pascal`、`Ruby`、`PHP`、`JavaScript`、`TypeScript`、`Racket`、`Common Lisp`、 `Haskell`、 `OCaml`、 `Lua`、 `Perl`、 `AWK`、 `Octave`、 `R`、 `Ada`、 `Nim`、 `Prolog`、 `Mono`、 `Crystal`、 	`Vala`、 `汇编`，共 34 种；每种独立记录 AC 状态。`C`/`C++`/`Python3` 为必装，其余只检测不强制；新增语言走本机进程（isolate 仅覆盖原有 5 门）。`C` / `C++` 提交旁边提供 O2 优化开关。
+- **提交状态**：`AC`、`WA`、`PE`、`CE`、`RE`、`TLE`、`MLE`、`OLE`、`SE`，共 9 种。
+
+|代码|解释|代码|解释|
+|:--:|:--:|:--:|:--:|
+|`AC`|Accepted，答案正确|`WA`|Wrong Answer，答案错误|
+|`PE`|Presentation Error，格式错误|`CE`|Compilation Error，编译错误|
+|`RE`|Runtime Error，运行时错误|`TLE`|Time Limit Exceeded，超时 |
+|`MLE`|Memory Limit Exceeded，内存超限|`OLE`|Output Limit Exceeded，输出超限|
+|`SE`|System Error，系统错误|
+
 - **宽松比对**（默认）：忽略 CRLF 差异、每行末尾空格、文件末尾多余空行；若内容等价但排版不同则判 PE；否则 WA 并展示首个不同行的对比。题目可开启“严格比对”。
 - **自测**：运行全部样例，或输入自定义数据运行，不产生提交记录。提交结果为 TLE / MLE / OLE 时会弹窗提示超时、内存或输出超限，并附判题器信息。
 - **富文本题目**：Markdown 渲染（标题、列表、表格、引用、代码块等），支持标签 / 知识点 / 来源。
@@ -192,7 +203,7 @@ cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
 - **题库批量管理**：题库表格支持勾选题目，批量删除、加入现有题单，或创建新题单并加入；题单内题目顺序按选择顺序追加。
 - **题库 / 题单 / 考试语言列**：设置 →「题库 / 题单 / 考试语言列（最多 8 个）」勾选并保存；设置同时作用于首页题库、题单详情和模拟考试表格的语言列，题目详情、提交页和设置页仍支持全部 34 门语言。
 - **站点图标**：`public/favicon.ico` 为多尺寸 ICO，浏览器标签页与本地收藏使用同一图标；离线单文件版在构建时以 data URI 内联。
-- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（全页固定显示，代码框也使用同一张壁纸）、可折叠代码大纲（struct/class 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、主要语言补全（C/C++/Python/Java/Go 的关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；其余语言使用通用高亮回退）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
+- **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（全页固定显示，代码框也使用同一张壁纸）、可折叠代码大纲（`struct`/`class` 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、主要语言补全（`C`/`C++`/`Python`/`Java`/`Go` 的关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；其余语言使用通用高亮回退）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
 - **统计**：个人解题数、AC 率、连续解题天数、近 30 天刷题量、按知识点/标签的 AC 率。
 - **站外拉题（实验性）**：尝试从 洛谷 / 牛客 / 计蒜客 / VJudge / 拼题A PTA 拉取题目与样例，支持手动 Cookie / Token 和自动读取浏览器 Cookie。**该功能经常失效**，界面上已明确标注“实验性”。
@@ -317,7 +328,7 @@ sudo apt install -y build-essential gcc g++ gdb python3 python3-dev python3-pip 
   golang-go binutils libc6-dev ca-certificates-java openjdk-27-jdk
 ```
 
-如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27。项目会分别实测 `javac --release 17/21/27`，不可用的档位不会在页面上提供。
+如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27（如果需要）。项目会分别实测 `javac --release 17/21/27`，不可用的档位不会在页面上提供。
 
 Node.js 按 3.1.1 的 Debian / Ubuntu 命令安装；如果 apt 的 `nodejs` 低于 20，使用同一节的二进制备选。
 
@@ -339,7 +350,7 @@ sudo install -m 0755 -d /etc/apt/keyrings
 curl -fsSL https://www.ucw.cz/isolate/debian/signing-key.asc | sudo tee /etc/apt/keyrings/isolate.asc >/dev/null
 sudo chmod a+r /etc/apt/keyrings/isolate.asc
 
-# 3. 写 deb822 源（Ubuntu 26.04 用 resolute-isolate；22.04/24.04 分别用 jammy-isolate/noble-isolate）
+# 3. 写 deb822 源（Ubuntu 26.04 用 resolute-isolate；22.04/24.04 分别用 jammy-isolate/noble-isolate，其他Debian优先用trixie-isolate，若失败则用jammy-isolate或noble-isolate）
 echo "Types: deb
 URIs: http://www.ucw.cz/isolate/debian/
 Suites: resolute-isolate
@@ -1057,7 +1068,16 @@ int main(int argc, char** argv) {
 - **建议**：刷题者优先考虑从题单拉取，题面和样例更完整，能减少逐题手工录入。
 - **外部题号**：洛谷、计蒜客新导入题目优先使用官方题号（如 `Pxxxx`、`Bxxxx`、`CFxxxx`、`Txxxx`），不再另编 `L0001` 之类的序号；官方题号已被占用时才追加 `-2`、`-3` 兜底。此前已经导入的旧题号保持不变。牛客、PTA 与 VJudge 仍使用内部前缀/编号。基础题与算法题仍为 `A`、`B`。
 
-### 6.2.1 公开题库与个人导入隔离
+### 6.2.1 牛客基础题库（exam/oj）
+
+- **链接构成**：`https://www.nowcoder.com/exam/oj?page=1&tab=...&topicId=<topicId>`。其中 `topicId` 是题库主题，`tab` 只是页面分类标签，`page` 为页码；清单中的主题为 `383`、`385`、`386`、`388`（算法学习篇）和 `290`、`314`、`220`、`225`、`291`（语法篇）。
+- **导入原理**：先用 `topicId` 调取主题信息和题目列表，再按列表中的 `questionUUid` 读取单题页，解析标题、题面、输入/输出描述与公开样例；只使用 Cookie，不要求账号密码。Cookie 在「设置 → 站外 Cookie」保存，或使用浏览器 Cookie 自动读取。
+- **题号规则**：牛客列表里的 `questionNo` 保留原文，新导入本地题号为 `N` + 原题号（例如 `noob1` → `Nnoob1`）；冲突时追加 `-2`、`-3`。
+- **可见性**：导入产生的题目和题单均为个人私有（`private` + `owner`），不进入公开种子、公开题库或离线构建；仅导入者与管理员可见。
+- **边界**：单题页的隐藏测试数据无法通过公开接口获取，导入只包含公开样例；Cookie 失效、风控、页面改版或未登录时可能只导入标题/占位题面，可在题库中补录。
+- **测试环境实测**：牛客基础题单（`exam/oj?topicId=...`）在测试环境**未成功导入**；牛客单题样例、tracker 链接和竞赛题单在测试环境**可成功导入**。结果会受 Cookie、风控和站点版本影响。
+
+### 6.2.2 公开题库与个人导入隔离
 
 - **公开范围**：仓库中的公开种子与用户自行生成的离线构建只包含内置的基础 22 题（A0001–A0022）和算法 40 题（B0001–B0040），以及 S0001、S0002 两个默认题单。
 - **个人数据**：外部拉取的题目、题单标记为 `private` 并记录 `owner`，属于个人相关数据；仅导入者（管理员可审计）可见，不会进入公开题库。
@@ -1136,7 +1156,7 @@ int main(int argc, char** argv) {
 
 ## 7. 编辑器与快捷键
 
-- 语法高亮：C / C++ / Python / Java / Go 为完整高亮，其余 29 门语言使用通用高亮回退；跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
+- 语法高亮：`C` / `C++` / `Python` / `Java` / `Go` 为完整高亮，其余 29 门语言使用通用高亮回退；跟随全局“浅色 / 深色”主题（VS Code 2026 配色）。
 - 代码补全：输入时弹出候选，`Ctrl+Space` 主动触发。**优先列出你在当前代码里声明的名字**，并带类型提示：
   - 基础变量与常量：`int a,b;`、`const int MAXN=1005;`、`long long sum=0;`（单字符名也支持）；
   - 数组：静态多维数组 `int mat[100][100];` 提示「数组 · int[…]」，动态数组 `vector<int> v(n);` 提示「变量 · vector<int>」；
@@ -1347,50 +1367,83 @@ sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair  # 只修权限
 
 ## 13. 常见问题
 
-**Q：端口 28500 被占用？**
-A：先双击 `stop.bat`（或 `./stop.sh`）结束已有服务；仍被其他程序占用时，可换端口启动，例如 `PORT=28501 ./start-local.sh`、cmd 里 `set PORT=28501 && start-local.bat`，或 `PORT=28501 node server.js`。
+<summary><strong>Q：端口 28500 被占用？</strong></summary>
 
-**Q：怎么一次性结束所有服务？**
-A：Windows 双击 `stop.bat`，Linux / macOS / Git Bash 运行 `./stop.sh`。它会结束所有端口上的实例并清理 `.ojq.pid`；按 `Ctrl+C` 或关闭启动窗口只会停掉当前那一个实例。
+<details>
 
-**Q：设置页显示未检测到编译器？**
-A：确认安装路径；在该页填写完整可执行文件路径（如 `D:\mingw64\bin\g++.exe`）并保存，或点“仅重新检测”。Java 需同时能运行 `javac` 与 `java`。
+<p> A：先双击 <code>stop.bat</code>（或 <code>./stop.sh</code>）结束已有服务；仍被其他程序占用时，可换端口启动，例如 <code>PORT=28501 ./start-local.sh</code>、cmd 里 <code>set PORT=28501 && start-local.bat</code>，或 <code>PORT=28501 node server.js</code>。
 
-**Q：Java 一直 CE？**
-A：类名必须是 `Main` 且为 `public class Main`；不要使用包名；文件名由系统固定生成。若选的是 `Java 27`，而本机 JDK 版本低于 27，`javac --release 27` 会失败——在设置页看该标准是否标了「✗」，换成 17 / 21 即可。
+</details>
 
-**Q：初始账号是什么？忘记密码怎么办？**
-A：首次启动会自动创建 `user` / `user`（管理员），登录后请立即在右上角账户菜单修改密码。忘记密码时停止服务，删除 `data/users.json` 再启动，会重新生成默认账号（同时删除其他账号与登录状态，提交与题目不受影响）。
+<summary><strong>Q：怎么一次性结束所有服务？</strong></summary>
+<details>
+<p> A：Windows 双击 <code>stop.bat</code>，Linux / macOS / Git Bash 运行 <code>./stop.sh</code>。它会结束所有端口上的实例并清理 `.ojq.pid`；按 `Ctrl+C` 或关闭启动窗口只会停掉当前那一个实例。
+</details>
 
-**Q：多个用户如何各自使用？**
-A：在登录页注册新账号，或点右上角用户名 →「切换账户」输入另一账号的用户名 / 密码。提交、草稿、通知与考试成绩按账号归属，提交记录页默认只看当前账号（可切「全部用户」）；题库、题单与代码模板是共享的。
+<summary><strong>Q：设置页显示未检测到编译器？</strong></summary>
+<details>
+<p> A：确认安装路径；在该页填写完整可执行文件路径（如 <code>D:\mingw64\bin\g++.exe</code>）并保存，或点“仅重新检测”。Java 需同时能运行 <code>javac</code> 与 <code>java</code>。
+</details>
 
-**Q：为什么很快的程序内存显示“—”或 0？**
-A：本机进程后端通过轮询采样内存（Windows 用 `tasklist`，Linux 读 `/proc/<pid>/status`），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 `max-rss`，即使程序极短也有值。
+<summary><strong>Q：Java 一直 CE？</strong></summary>
+<details>
+<p> A：类名必须是 <code>Main</code> 且为 <code>public class Main</code>；不要使用包名；文件名由系统固定生成。若选的是 <code>Java 27</code>，而本机 JDK 版本低于 27，<code>javac --release 27</code> 会失败——在设置页看该标准是否标了「✗」，换成 17 / 21 即可。
+</details>
 
-**Q：isolate 已安装但设置页仍检测不到怎么办？**
-A：先退出当前终端重新登录，执行 `isolate --version` 检查。WSL 登录就是 root 时不需要 `adduser`，按 3.0.5 的四步手动安装 isolate 后直接启动；如果当前是普通用户而只是用 `sudo su` 做安装，安装时用 `OJ_USER=<普通用户名> bash tools/isolate-setup.sh`（或手动四步后执行 `OJ_USER=<普通用户名> bash tools/isolate-setup.sh --repair`），确认后 `exit` 回普通用户，再重启服务或点「重新检测」。root 服务只建议本机实验，不要用于局域网/公网。
+<summary><strong>Q：初始账号是什么？忘记密码怎么办？</strong></summary>
+<details>
+<p> A：首次启动会自动创建 <code>user</code> / <code>user</code>（管理员），登录后请立即在右上角账户菜单修改密码。忘记密码时停止服务，删除 <code>data/users.json</code> 再启动，会重新生成默认账号（同时删除其他账号与登录状态，提交与题目不受影响）。
+</details>
 
-**Q：设置页显示「isolate 不可用」怎么办？**
-A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 `bash tools/isolate-setup.sh --detect` 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 `bash tools/isolate-setup.sh`，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 `isolate --version`（若报“权限不够”，按 12.3 的「授权普通用户」加 ACL 或 isolate 组）、`isolate --print-cg-root`、`systemctl is-active isolate.service`（或 `isolate-cg-keeper.service`）是否正常，再点设置页「重新检测 isolate」。原生 Windows 固定本机进程判题，显示不可用也属正常；WSL 内按 3.0.5 安装 isolate 后即可启用沙箱。未装 isolate 时判题仍可用，只是回退本机进程。
+<summary><strong>Q：多个用户如何各自使用？</strong></summary>
+<details>
+<p>A：在登录页注册新账号，或点右上角用户名 →「切换账户」输入另一账号的用户名 / 密码。提交、草稿、通知与考试成绩按账号归属，提交记录页默认只看当前账号（可切「全部用户」）；题库、题单与代码模板是共享的。
+</details>
+<summary><strong>Q：为什么很快的程序内存显示“—”或 0？</strong></summary>
+<details>
+<p> A：本机进程后端通过轮询采样内存（Windows 用 <code>tasklist</code>，Linux 读 <code>/proc/<pid>/status</code>），判题前会先空跑一次做预热并同步采一次兜底；程序短到两次都没赶上时显示「—」或 0。isolate 后端直接读沙箱 meta 的 <code>max-rss</code>，即使程序极短也有值。
+</details>
 
-**Q：Debian / Ubuntu 该用哪个 isolate 源套件？**
-A：运行 `bash tools/isolate-setup.sh --detect`，它会读取 `/etc/os-release`，按“已知代号 → 仓库同名套件 → 版本号 → 就近 LTS”的顺序给出建议，并检查仓库里是否存在该套件。正式安装时脚本走同一套检测逻辑；仍不确定可用 `ISOLATE_SUITE=<套件>` 覆盖（例如 `ISOLATE_SUITE=noble-isolate`）。非 Debian / Ubuntu 系统不需要选套件，判题直接使用本机进程。
+<summary><strong>Q：isolate 已安装但设置页仍检测不到怎么办？</strong></summary>
+<details>
+<p>A：先退出当前终端重新登录，执行 <code>isolate --version</code> 检查。WSL 登录就是 root 时不需要 <code>adduser</code>，按 3.0.5 的四步手动安装 isolate 后直接启动；如果当前是普通用户而只是用 <code>sudo su</code> 做安装，安装时用 <code>OJ_USER=<普通用户名> bash tools/isolate-setup.sh</code>（或手动四步后执行 <code>OJ_USER=<普通用户名> bash tools/isolate-setup.sh --repair</code>），确认后 <code>exit</code> 回普通用户，再重启服务或点「重新检测」。root 服务只建议本机实验，不要用于局域网/公网。
+</details>
 
-**Q：isolate 下提示「编译器不在沙箱可见路径内」？**
-A：沙箱只挂载 `/usr`、`/bin`、`/lib`、`/lib64`，如果在设置里把 gcc / python 指到了家目录或 `/opt` 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 `/usr/bin/g++`、`/usr/bin/python3`）后点「重新检测」；如果 isolate 已检测到但编译器仍不可见，本次提交会失败而不会切回本机。
+<summary><strong>Q：设置页显示「isolate 不可用」怎么办？</strong></summary>
+<details>
+<p>A：先确认系统是不是 Debian / Ubuntu 系。Fedora、Arch、RHEL 等其他 Linux 发行版没有本项目支持的 isolate 安装路径，显示不可用属正常，判题会自动使用本机进程。Debian / Ubuntu 上先运行 <code>bash tools/isolate-setup.sh --detect</code> 看系统识别与源套件是否匹配，再按 12.3 的 apt 源命令安装（或运行 <code>bash tools/isolate-setup.sh</code>，会自动 sudo 提权并完成安装与授权）；已装过则确认普通用户能执行 <code>isolate --version</code>（若报“权限不够”，按 12.3 的「授权普通用户」加 ACL 或 isolate 组）、<code>isolate --print-cg-root</code>、<code>systemctl is-active isolate.service</code>（或 <code>isolate-cg-keeper.service</code>）是否正常，再点设置页「重新检测 isolate」。原生 Windows 固定本机进程判题，显示不可用也属正常；WSL 内按 3.0.5 安装 isolate 后即可启用沙箱。未装 isolate 时判题仍可用，只是回退本机进程。
+</details>
 
-**Q：首次判题特别慢？**
-A：Windows Defender 等安全软件会扫描新编译的可执行文件；后续测试点通常明显更快。可将 `data/runs` 或项目目录加入排除项。
+<summary><strong>Q：Debian / Ubuntu 该用哪个 isolate 源套件？</strong></summary>
+<details>
+<p>A：运行 <code>bash tools/isolate-setup.sh --detect</code>，它会读取 <code>/etc/os-release</code>，按“已知代号 → 仓库同名套件 → 版本号 → 就近 LTS”的顺序给出建议，并检查仓库里是否存在该套件。正式安装时脚本走同一套检测逻辑；仍不确定可用 <code>ISOLATE_SUITE=<套件></code> 覆盖（例如 <code>ISOLATE_SUITE=noble-isolate</code>）。非 Debian / Ubuntu 系统不需要选套件，判题直接使用本机进程。
+</details>
 
-**Q：站外拉题失败？**
-A：该功能本身就是实验性，目标站点改版或风控都会导致失败；可手动粘贴 Cookie 后重试，或直接手动录入题目。
 
-**Q：其他设备能访问这个服务吗？**
-A：默认不能。服务默认只监听 `127.0.0.1`，设计上以单机使用为主，本项目不提供官方局域网 / 公网部署方案。若自行修改 `server.js` 的 `HOST` 常量用于局域网，需自行补上访问控制、防火墙和隔离措施，维护者不保证安全性或可行性；禁止公网部署（参见第 12 节与 `SECURITY.md`）。
+<summary><strong>Q：isolate 下提示「编译器不在沙箱可见路径内」？</strong></summary>
+<details>
+<p>A：沙箱只挂载 <code>/usr</code>、<code>/bin</code>、<code>/lib</code>、<code>/lib64</code>，如果在设置里把 gcc / python 指到了家目录或 <code>/opt</code> 之外的路径（如 conda、自编译工具链），isolate 内看不到它。改成系统路径（如 <code>/usr/bin/g++</code>、<code>/usr/bin/python3</code>）后点「重新检测」；如果 isolate 已检测到但编译器仍不可见，本次提交会失败而不会切回本机。
+</details>
 
-**Q：时间限制为什么 Python / Java 更宽？**
-A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消解释器/JVM 启动与运行开销。
+<summary><strong>Q：首次判题特别慢？</strong></summary>
+<details>
+<p>A：Windows Defender 等安全软件会扫描新编译的可执行文件；后续测试点通常明显更快。可将 <code>data/runs</code> 或项目目录加入排除项。
+</details>
+
+<summary><strong>Q：站外拉题失败？</strong></summary>
+<details>
+<p>A：该功能本身就是实验性，目标站点改版或风控都会导致失败；可手动粘贴 Cookie 后重试，或直接手动录入题目。
+</details>
+
+<summary><strong>Q：其他设备能访问这个服务吗？</strong></summary>
+<details>
+<p>A：默认不能。服务默认只监听 <code>127.0.0.1</code>，设计上以单机使用为主，本项目不提供官方局域网 / 公网部署方案。若自行修改 <code>server.js</code> 的 <code>HOST</code> 常量用于局域网，需自行补上访问控制、防火墙和隔离措施，维护者不保证安全性或可行性；禁止公网部署（参见第 12 节与 <code>SECURITY.md</code>）。
+</details>
+
+<summary><strong>Q：时间限制为什么 Python / Java / 其他语言更宽？</strong></summary>
+<details>
+<p>A：判题时按语言倍率换算：Python 3×、Java 2×；这是为了抵消解释器/JVM 启动与运行开销。
+</details>
 
 ---
 

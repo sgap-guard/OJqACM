@@ -181,6 +181,14 @@ function chooseProblemId(data, site) {
       if (!store.getProblem(candidate)) return candidate;
     }
   }
+  if (origin === 'nowcoder' && /^[A-Za-z0-9_-]{1,40}$/.test(official)) {
+    const base = 'N' + official;
+    if (!store.getProblem(base)) return base;
+    for (let i = 2; i < 1000; i++) {
+      const candidate = base + '-' + i;
+      if (!store.getProblem(candidate)) return candidate;
+    }
+  }
   return store.nextProblemId(problemIdPrefix(origin));
 }
 
@@ -199,6 +207,9 @@ function importExternalSet(set, userName) {
   const ids = [];
   const created = [];
   const reused = [];
+  const siteName = set.site === 'nowcoder' ? '牛客' : set.site === 'luogu' ? '洛谷' :
+    set.site === 'vjudge' ? 'VJudge' : set.site === 'jisuanke' ? '计蒜客' : 'PTA';
+  const siteTag = siteName === 'PTA' ? '拼题A' : siteName;
   for (const raw of set.problems) {
     const data = normalizeProblem(raw);
     if (!data.title) continue;
@@ -210,7 +221,9 @@ function importExternalSet(set, userName) {
       continue;
     }
     const id = chooseProblemId(data, set.site);
-    const problem = { id, ...data, visibility: 'private', owner: userName, createdAt: now, updatedAt: now };
+    const problemTags = safeTags(data.tags);
+    if (problemTags.indexOf(siteTag) < 0) problemTags.push(siteTag);
+    const problem = { id, ...data, tags: problemTags, visibility: 'private', owner: userName, createdAt: now, updatedAt: now };
     store.state.problems.push(problem);
     existing.set(key, problem);
     ids.push(id);
@@ -218,8 +231,6 @@ function importExternalSet(set, userName) {
   }
   if (!ids.length) throw new Error('题单没有可导入的有效题目');
   const listId = store.nextListId();
-  const siteName = set.site === 'nowcoder' ? '牛客' : set.site === 'luogu' ? '洛谷' :
-    set.site === 'vjudge' ? 'VJudge' : set.site === 'jisuanke' ? '计蒜客' : 'PTA';
   const list = {
     id: listId,
     name: set.title || (siteName + ' 题单 ' + listId),
@@ -230,6 +241,7 @@ function importExternalSet(set, userName) {
     start: set.start || '',
     end: set.end || '',
     freezeMinutes: 0,
+    tags: [siteTag],
     visibility: 'private',
     owner: userName,
     createdAt: now,
@@ -279,6 +291,9 @@ function normalizeList(body, existing) {
     start: safeString(body.start, 40),
     end: safeString(body.end, 40),
     freezeMinutes: clampInt(body.freezeMinutes, 0, 100000, 0),
+    tags: Array.isArray(body.tags)
+      ? safeTags(body.tags)
+      : (existing && Array.isArray(existing.tags) ? safeTags(existing.tags) : []),
     updatedAt: new Date().toISOString()
   };
   return list;
@@ -423,6 +438,7 @@ function importProfile(me, payload) {
       start: safeString(raw && raw.start, 40),
       end: safeString(raw && raw.end, 40),
       freezeMinutes: clampInt(raw && raw.freezeMinutes, 0, 100000, 0),
+      tags: safeTags(raw && raw.tags),
       visibility: 'private',
       owner: userName,
       createdAt: raw && raw.createdAt ? String(raw.createdAt).slice(0, 40) : now,

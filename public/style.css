@@ -1300,3 +1300,93 @@ body.has-wallpaper .tbl.sticky-problems tbody tr:hover .stick-right {
   .app { padding: 18px 14px 60px; }
   .page-title { font-size: 20px; }
 }
+
+
+/* ---------- 题单标签 ---------- */
+.list-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.list-tags .chip { margin-right: 0; }
+.detail-tags { margin-top: 8px; }
+.tag-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tag-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elev);
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.tag-choice input { margin: 0; }
+.tag-add-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 7px;
+}
+.list-filters .tag-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+
+.tag-filter-details { position: relative; }
+.tag-filter-details summary {
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 12px;
+  user-select: none;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.tag-filter-details[open] summary { border-color: var(--accent); color: var(--accent); }
+.tag-filter-scroll {
+  max-width: min(520px, 78vw);
+  max-height: 190px;
+  overflow: auto;
+  padding: 7px;
+  margin-top: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+
+
+.tag-search {
+  flex-basis: 100%;
+  width: 100%;
+  margin: 0 0 6px;
+  min-height: 30px;
+  font-size: 12px;
+}
+.tag-filter .tag-search { box-sizing: border-box; }
+
+
+/* 牛客/长 URL 题单描述：强制换行，最多展示 5 行。 */
+.list-card .desc {
+  line-height: 1.55;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  max-height: calc(5 * 1.55em);
+}

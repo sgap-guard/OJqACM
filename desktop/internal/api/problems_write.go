@@ -78,6 +78,10 @@ func normalizeListM3(st *store.State, body map[string]any, existing map[string]a
 			}
 		}
 	}
+	tags := safeTagsM3(body["tags"])
+	if _, ok := body["tags"]; !ok && existing != nil {
+		tags = safeTagsM3(existing["tags"])
+	}
 	return map[string]any{
 		"name":          name,
 		"description":   safeStringM3(body["description"], 20000),
@@ -87,8 +91,18 @@ func normalizeListM3(st *store.State, body map[string]any, existing map[string]a
 		"start":         safeStringM3(body["start"], 40),
 		"end":           safeStringM3(body["end"], 40),
 		"freezeMinutes": clampIntJS(body["freezeMinutes"], 0, 100000, 0),
+		"tags":          tags,
 		"updatedAt":     store.NowISO(),
 	}
+}
+
+func hasTagM3(tags []any, want string) bool {
+	for _, tag := range tags {
+		if jsString(tag) == want {
+			return true
+		}
+	}
+	return false
 }
 
 /* ---------------- 个人资料导出/导入 ---------------- */
@@ -699,6 +713,7 @@ func (h *Handler) listExport(w http.ResponseWriter, r *http.Request) {
 			"start":         valueOr(list, "start", ""),
 			"end":           valueOr(list, "end", ""),
 			"freezeMinutes": valueOr(list, "freezeMinutes", 0),
+			"tags":          valueOr(list, "tags", []any{}),
 		}
 		data = map[string]any{
 			"exportedAt": store.NowISO(),
@@ -1237,6 +1252,22 @@ func importExternalSetM3(st *store.State, set map[string]any, userName string) (
 		}
 		existing[strVal(p, "origin")+"\x00"+strVal(p, "externalId")] = p
 	}
+	site := strVal(set, "site")
+	siteName := "PTA"
+	switch site {
+	case "nowcoder":
+		siteName = "牛客"
+	case "luogu":
+		siteName = "洛谷"
+	case "vjudge":
+		siteName = "VJudge"
+	case "jisuanke":
+		siteName = "计蒜客"
+	}
+	siteTag := siteName
+	if siteName == "PTA" {
+		siteTag = "拼题A"
+	}
 	ids := []string{}
 	created := []any{}
 	reused := []any{}
@@ -1257,7 +1288,12 @@ func importExternalSetM3(st *store.State, set map[string]any, userName string) (
 		for k, v := range data {
 			problem[k] = v
 		}
+		problemTags := safeTagsM3(data["tags"])
+		if !hasTagM3(problemTags, siteTag) {
+			problemTags = append(problemTags, siteTag)
+		}
 		problem["id"] = id
+		problem["tags"] = problemTags
 		problem["visibility"] = "private"
 		problem["owner"] = userName
 		problem["createdAt"] = now
@@ -1271,18 +1307,6 @@ func importExternalSetM3(st *store.State, set map[string]any, userName string) (
 		return nil, nil, &httpErrorM3{status: 502, msg: "题单没有可导入的有效题目"}
 	}
 	listID := st.NextListID()
-	site := strVal(set, "site")
-	siteName := "PTA"
-	switch site {
-	case "nowcoder":
-		siteName = "牛客"
-	case "luogu":
-		siteName = "洛谷"
-	case "vjudge":
-		siteName = "VJudge"
-	case "jisuanke":
-		siteName = "计蒜客"
-	}
 	listName := strVal(set, "title")
 	if listName == "" {
 		listName = siteName + " 题单 " + listID
@@ -1306,7 +1330,7 @@ func importExternalSetM3(st *store.State, set map[string]any, userName string) (
 		"id": listID, "name": listName, "description": descOut,
 		"mode": mode, "scoring": scoring, "problemIds": toAnyStrings(ids),
 		"start": jsString(set["start"]), "end": jsString(set["end"]), "freezeMinutes": 0,
-		"visibility": "private", "owner": userName, "createdAt": now, "updatedAt": now,
+		"tags": []any{siteTag}, "visibility": "private", "owner": userName, "createdAt": now, "updatedAt": now,
 	}
 	st.Lists = append(st.Lists, list)
 	if err := st.Save("problems"); err != nil {

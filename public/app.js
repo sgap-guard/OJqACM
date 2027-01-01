@@ -72,6 +72,33 @@
     try { localStorage.setItem(key, val); } catch (e) { /* ignore */ }
   }
 
+  const CUSTOM_TAGS_KEY = 'ojq.customTags';
+  function readCustomTags() {
+    try {
+      const raw = storageGet(CUSTOM_TAGS_KEY, '[]');
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return [];
+      const out = [];
+      arr.forEach(function (x) {
+        const tag = String(x == null ? '' : x).trim().slice(0, 40);
+        if (tag && out.indexOf(tag) < 0) out.push(tag);
+      });
+      return out.slice(0, 100);
+    } catch (e) { return []; }
+  }
+  App.DEFAULT_TAGS = ['洛谷', '牛客', 'VJudge', '拼题A', '基础', '算法', 'NOI', '拔高'];
+  App.getCustomTags = readCustomTags;
+  App.addCustomTag = function (tag) {
+    const clean = String(tag == null ? '' : tag).trim().slice(0, 40);
+    if (!clean) return readCustomTags();
+    const list = readCustomTags();
+    if (list.indexOf(clean) < 0) {
+      list.push(clean);
+      storageSet(CUSTOM_TAGS_KEY, JSON.stringify(list.slice(0, 100)));
+    }
+    return readCustomTags();
+  };
+
   const S = App.S = {
     online: false,
     offlineBuild: !!window.OJ_OFFLINE_BUILD,
@@ -438,20 +465,87 @@ function fmtTime(ms) {
   }
   App.renderMath = renderMath;
 
+  const MD_HTML_TAGS = {
+    a: 1, img: 1, b: 1, strong: 1, i: 1, em: 1, u: 1, s: 1, del: 1,
+    code: 1, pre: 1, blockquote: 1, ul: 1, ol: 1, li: 1, p: 1, div: 1,
+    span: 1, br: 1, hr: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1,
+    table: 1, thead: 1, tbody: 1, tr: 1, th: 1, td: 1, sup: 1, sub: 1
+  };
+  const MD_HTML_BLOCK_TAGS = {
+    table: 1, thead: 1, tbody: 1, tfoot: 1, tr: 1, td: 1, th: 1,
+    div: 1, p: 1, blockquote: 1, pre: 1, ul: 1, ol: 1, li: 1,
+    h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1, hr: 1
+  };
+
+  function safeMdUrl(v) {
+    const s = String(v == null ? '' : v).trim();
+    return /^(https?:\/\/|\/|#)/i.test(s) ? s : '';
+  }
+
+  function mdAttr(raw, name) {
+    const re = new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i');
+    const m = re.exec(raw);
+    return m ? (m[1] != null ? m[1] : (m[2] != null ? m[2] : m[3] || '')) : '';
+  }
+
+  function safeMdStyle(v) {
+    let s = String(v == null ? '' : v).trim();
+    if (!s) return '';
+    s = s.replace(/url\s*\([^)]*\)/gi, '').replace(/expression\s*\([^)]*\)/gi, '')
+      .replace(/javascript:/gi, '').replace(/@import/gi, '').replace(/behavior\s*:/gi, '');
+    return s.slice(0, 600);
+  }
+
+  function protectMdHtml(s, store) {
+    return String(s == null ? '' : s).replace(/<\/?([a-z][a-z0-9]*)(?:\s[^>]*)?\/?>/gi, function (raw, name) {
+      const tag = String(name || '').toLowerCase();
+      if (!MD_HTML_TAGS[tag]) return raw;
+      let out = '';
+      if (raw.charAt(1) === '/') out = '</' + tag + '>';
+      else if (tag === 'br' || tag === 'hr') out = '<' + tag + '>';
+      else if (tag === 'img') {
+        const src = safeMdUrl(mdAttr(raw, 'src'));
+        if (!src) return '';
+        const alt = mdAttr(raw, 'alt');
+        out = '<img class="md-img" alt="' + esc(alt) + '" src="' + esc(src) + '" loading="lazy">';
+      } else {
+        const attrs = [];
+        if (tag === 'a') {
+          const href = safeMdUrl(mdAttr(raw, 'href'));
+          attrs.push('href="' + esc(href) + '" target="_blank" rel="noopener"');
+        }
+        if (tag === 'td' || tag === 'th') {
+          ['colspan', 'rowspan'].forEach(function (k) {
+            const n = mdAttr(raw, k);
+            if (/^\d{1,3}$/.test(n)) attrs.push(k + '="' + n + '"');
+          });
+        }
+        const style = safeMdStyle(mdAttr(raw, 'style'));
+        if (style) attrs.push('style="' + esc(style) + '"');
+        out = '<' + tag + (attrs.length ? ' ' + attrs.join(' ') : '') + '>';
+      }
+      store.push(out);
+      return '\u0003' + (store.length - 1) + '\u0003';
+    });
+  }
+
   function inlineMd(s) {
     const codes = [];
     const maths = [];
+    const htmlTags = [];
     let t = String(s == null ? '' : s);
+    // 行内代码先整体保护，避免代码里的 HTML 标签被当成原始 HTML 渲染
+    t = t.replace(/`([^`]+)`/g, function (m, c) {
+      codes.push('<code>' + esc(c) + '</code>');
+      return '\u0001' + (codes.length - 1) + '\u0001';
+    });
+    t = protectMdHtml(t, htmlTags);
     // 公式要在转义前提取，否则 \frac 的 {}、& 会被 HTML 转义破坏
     t = t.replace(/\$([^$\n]+?)\$/g, function (m, tex) {
       maths.push(renderMath(tex, false));
       return '\u0002' + (maths.length - 1) + '\u0002';
     });
     t = esc(t);
-    t = t.replace(/`([^`]+)`/g, function (m, c) {
-      codes.push('<code>' + c + '</code>');
-      return '\u0001' + (codes.length - 1) + '\u0001';
-    });
     t = t.replace(/\*\*([^*]+?)\*\*/g, '<strong>$1</strong>');
     t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
     t = t.replace(/~~([^~]+?)~~/g, '<del>$1</del>');
@@ -459,6 +553,7 @@ function fmtTime(ms) {
     t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
     t = t.replace(/\u0001(\d+)\u0001/g, function (m, i) { return codes[+i]; });
     t = t.replace(/\u0002(\d+)\u0002/g, function (m, i) { return maths[+i]; });
+    t = t.replace(/\u0003(\d+)\u0003/g, function (m, i) { return htmlTags[+i] || ''; });
     return t;
   }
   function splitRow(line) {
@@ -488,6 +583,24 @@ function fmtTime(ms) {
     }
     while (i < lines.length) {
       const line = lines[i];
+      const hb = /^\s*<([a-z][a-z0-9]*)\b/i.exec(line);
+      if (hb && MD_HTML_BLOCK_TAGS[hb[1].toLowerCase()] && line.trim().charAt(1) !== '/') {
+        flush();
+        const htag = hb[1].toLowerCase();
+        if (htag === 'hr') { out.push(inlineMd(line)); i++; continue; }
+        const parts = [];
+        const openRe = new RegExp('<' + htag + '\\b', 'gi');
+        const closeRe = new RegExp('</' + htag + '\\b', 'gi');
+        let depth = 0;
+        do {
+          const hl = lines[i];
+          parts.push(inlineMd(hl));
+          depth += (hl.match(openRe) || []).length - (hl.match(closeRe) || []).length;
+          i++;
+        } while (i < lines.length && depth > 0);
+        out.push(parts.join('\n'));
+        continue;
+      }
       const cb = /^\u0000CB(\d+)\u0000$/.exec(line.trim());
       if (cb) { flush(); out.push(blocks[+cb[1]]); i++; continue; }
       const mb = /^\u0000MB(\d+)\u0000$/.exec(line.trim());

@@ -29,53 +29,194 @@
     return l.scoring === 'points' ? '按测试点计分（部分分，无罚时）' : 'ACM 罚时（每次非 CE 失败 +20 分钟）';
   }
 
+  const DEFAULT_LIST_TAGS = App.DEFAULT_TAGS || ['洛谷', '牛客', 'VJudge', '拼题A', '基础', '算法', 'NOI', '拔高'];
+  const listFilterState = { kw: '', mode: '', tags: [] };
+
+  function listTagsOf(list) {
+    const out = [];
+    (Array.isArray(list && list.tags) ? list.tags : []).forEach(function (t) {
+      const tag = String(t || '').trim().slice(0, 40);
+      if (tag && out.indexOf(tag) < 0) out.push(tag);
+    });
+    return out;
+  }
+
+  function knownListTags(extra) {
+    const out = DEFAULT_LIST_TAGS.slice();
+    function addTag(t) {
+      const tag = String(t || '').trim().slice(0, 40);
+      if (tag && out.indexOf(tag) < 0) out.push(tag);
+    }
+    (S.lists || []).forEach(function (l) { listTagsOf(l).forEach(addTag); });
+    (extra || []).forEach(addTag);
+    (App.getCustomTags ? App.getCustomTags() : []).forEach(addTag);
+    return out;
+  }
+
+  function tagChipsHTML(list) {
+    return listTagsOf(list).map(function (t) {
+      return '<span class="chip">#' + esc(t) + '</span>';
+    }).join('');
+  }
+
+  function listCardHTML(l, guest) {
+    const count = (l.problemIds || []).length;
+    const st = listState(l);
+    const actions = guest
+      ? '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a></div>'
+      : '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a>' +
+        '<button class="btn small" data-act="edit" data-id="' + esc(l.id) + '">编辑</button>' +
+        '<button class="btn danger small" data-act="del" data-id="' + esc(l.id) + '">删除</button></div>';
+    const tags = tagChipsHTML(l);
+    return '<div class="list-card" data-list-id="' + esc(l.id) + '">' +
+      '<div class="list-head"><span class="badge ' + (l.mode === 'exam' ? 'exam' : 'free') + '">' + (l.mode === 'exam' ? '考试' : '自由练习') + '</span>' +
+      '<span class="badge ' + (l.scoring === 'points' ? 'points' : 'acm') + '">' + (l.scoring === 'points' ? '按测试点' : 'ACM') + '</span>' +
+      '<span class="spacer"></span><span class="small muted">' + esc(l.id) + '</span></div>' +
+      '<h3><a href="#/list/' + esc(l.id) + '">' + esc(l.name) + '</a></h3>' +
+      '<div class="desc">' + esc(l.description || '（无描述）') + '</div>' +
+      (tags ? '<div class="list-tags">' + tags + '</div>' : '') +
+      '<div class="list-meta"><span>' + count + ' 题</span><span>' + esc(st) + '</span>' +
+      (l.mode === 'exam' ? '<span>' + fmtRange(l.start, l.end) + '</span>' : '') + '</div>' +
+      actions + '</div>';
+  }
+
   App.route('lists', async function () {
     const guest = App.isGuest();
-    const cards = S.lists.map(function (l) {
-      const count = (l.problemIds || []).length;
-      const st = listState(l);
-      const actions = guest
-        ? '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a></div>'
-        : '<div class="actions-row"><a class="btn small" href="#/list/' + esc(l.id) + '">打开</a>' +
-          '<button class="btn small" data-act="edit" data-id="' + esc(l.id) + '">编辑</button>' +
-          '<button class="btn danger small" data-act="del" data-id="' + esc(l.id) + '">删除</button></div>';
-      return '<div class="list-card">' +
-        '<div class="list-head"><span class="badge ' + (l.mode === 'exam' ? 'exam' : 'free') + '">' + (l.mode === 'exam' ? '考试' : '自由练习') + '</span>' +
-        '<span class="badge ' + (l.scoring === 'points' ? 'points' : 'acm') + '">' + (l.scoring === 'points' ? '按测试点' : 'ACM') + '</span>' +
-        '<span class="spacer"></span><span class="small muted">' + esc(l.id) + '</span></div>' +
-        '<h3><a href="#/list/' + esc(l.id) + '">' + esc(l.name) + '</a></h3>' +
-        '<div class="desc">' + esc(l.description || '（无描述）') + '</div>' +
-        '<div class="list-meta"><span>' + count + ' 题</span><span>' + esc(st) + '</span>' +
-        (l.mode === 'exam' ? '<span>' + fmtRange(l.start, l.end) + '</span>' : '') + '</div>' +
-        actions + '</div>';
-    }).join('');
+    function filteredLists() {
+      const kw = listFilterState.kw.trim().toLowerCase();
+      const need = listFilterState.tags;
+      return (S.lists || []).filter(function (l) {
+        if (kw) {
+          const hay = (l.id + ' ' + l.name + ' ' + (l.description || '') + ' ' + listTagsOf(l).join(' ')).toLowerCase();
+          if (hay.indexOf(kw) < 0) return false;
+        }
+        if (listFilterState.mode && l.mode !== listFilterState.mode) return false;
+        if (need.length) {
+          const tags = listTagsOf(l);
+          for (const t of need) if (tags.indexOf(t) < 0) return false;
+        }
+        return true;
+      });
+    }
+    function bindCards() {
+      App.$$('#listGrid [data-act]').forEach(function (btn) {
+        btn.addEventListener('click', async function () {
+          const id = btn.getAttribute('data-id');
+          const list = S.lists.find(function (l) { return l.id === id; });
+          if (!list) return;
+          if (btn.getAttribute('data-act') === 'edit') openListEditor(list);
+          else {
+            if (!window.confirm('确定删除题单《' + list.name + '》吗？（不会删除题目与提交记录）')) return;
+            try {
+              await App.deleteList(id);
+              App.toast('题单已删除', 'ok');
+              renderGrid();
+            } catch (e) { App.toast('删除失败：' + e.message, 'err'); }
+          }
+        });
+      });
+    }
+    function renderGrid() {
+      const grid = App.$('#listGrid');
+      if (!grid) return;
+      const items = filteredLists();
+      if (!S.lists.length) {
+        grid.className = '';
+        grid.innerHTML = '<div class="empty"><div class="big">还没有题单</div><div>新建一个自由练习或模拟考试题单</div></div>';
+      } else if (!items.length) {
+        grid.className = '';
+        grid.innerHTML = '<div class="empty"><div class="big">没有符合条件的题单</div><div>调整关键词、类型或标签筛选</div></div>';
+      } else {
+        grid.className = 'list-grid';
+        grid.innerHTML = items.map(function (l) { return listCardHTML(l, guest); }).join('');
+      }
+      const count = App.$('#listCount');
+      if (count) count.textContent = '显示 ' + items.length + ' / ' + S.lists.length + ' 个题单';
+      bindCards();
+    }
+    const tags = knownListTags();
     App.setApp('<div class="page-head"><div><h1 class="page-title">题单 / 考试</h1>' +
       '<div class="page-sub">自由练习或模拟考试；考试支持 ACM 罚时 / 按测试点计分、封榜与答卷导出</div></div>' +
       '<span class="spacer"></span>' + (guest ? '<span class="small muted">游客只读 · 登录后可创建和管理题单</span>'
         : '<button class="btn" id="importListBtn">导入外部题单</button>' +
           '<button class="btn primary" id="newListBtn">新建题单</button>') + '</div>' +
-      (S.lists.length ? '<div class="list-grid">' + cards + '</div>'
-        : '<div class="empty"><div class="big">还没有题单</div><div>新建一个自由练习或模拟考试题单</div></div>'));
+      '<div class="filters list-filters">' +
+      '<input id="lf_kw" class="input" placeholder="搜索题单名称 / 描述 / ID" value="' + esc(listFilterState.kw) + '">' +
+      '<select id="lf_mode" class="select">' +
+      '<option value="">全部类型</option>' +
+      '<option value="free"' + (listFilterState.mode === 'free' ? ' selected' : '') + '>自由练习</option>' +
+      '<option value="exam"' + (listFilterState.mode === 'exam' ? ' selected' : '') + '>考试</option></select>' +
+      '<span class="small muted">标签（需同时包含）</span><div class="tag-filter">' +
+      '<input type="search" id="lf_tag_search" class="input tag-search" placeholder="搜索标签…">' +
+      tags.map(function (t) {
+        return '<label class="tag-choice"><input type="checkbox" data-list-tag="' + esc(t) + '"' +
+          (listFilterState.tags.indexOf(t) >= 0 ? ' checked' : '') + '> #' + esc(t) + '</label>';
+      }).join('') + '</div>' +
+      (guest ? '' : '<button type="button" class="btn small" id="lf_add_tag">+ 新增标签</button>') +
+      '<button class="btn small" id="lf_clear">清除筛选</button>' +
+      '<span class="small muted" id="listCount"></span></div>' +
+      '<div id="listGrid"></div>');
     const newListBtn = App.$('#newListBtn');
     if (newListBtn) newListBtn.addEventListener('click', function () { openListEditor(null); });
     const importListBtn = App.$('#importListBtn');
     if (importListBtn) importListBtn.addEventListener('click', openImportListModal);
-    App.$$('.list-grid [data-act]').forEach(function (btn) {
-      btn.addEventListener('click', async function () {
-        const id = btn.getAttribute('data-id');
-        const list = S.lists.find(function (l) { return l.id === id; });
-        if (!list) return;
-        if (btn.getAttribute('data-act') === 'edit') openListEditor(list);
-        else {
-          if (!window.confirm('确定删除题单《' + list.name + '》吗？（不会删除题目与提交记录）')) return;
-          try {
-            await App.deleteList(id);
-            App.toast('题单已删除', 'ok');
-            App.onRoute();
-          } catch (e) { App.toast('删除失败：' + e.message, 'err'); }
-        }
+    App.$('#lf_kw').addEventListener('input', App.debounce(function (e) {
+      listFilterState.kw = e.target.value; renderGrid();
+    }, 120));
+    App.$('#lf_mode').addEventListener('change', function (e) { listFilterState.mode = e.target.value; renderGrid(); });
+    function filterListTagChoices() {
+      const kw = String((App.$('#lf_tag_search') || {}).value || '').trim().toLowerCase();
+      App.$$('.list-filters .tag-filter .tag-choice').forEach(function (label) {
+        label.style.display = (!kw || label.textContent.toLowerCase().indexOf(kw) >= 0) ? '' : 'none';
+      });
+    }
+    const lfTagSearch = App.$('#lf_tag_search');
+    if (lfTagSearch) lfTagSearch.addEventListener('input', filterListTagChoices);
+    App.$$('input[data-list-tag]').forEach(function (el) {
+      el.addEventListener('change', function () {
+        const tag = el.getAttribute('data-list-tag');
+        const idx = listFilterState.tags.indexOf(tag);
+        if (el.checked && idx < 0) listFilterState.tags.push(tag);
+        if (!el.checked && idx >= 0) listFilterState.tags.splice(idx, 1);
+        renderGrid();
       });
     });
+    App.$('#lf_clear').addEventListener('click', function () {
+      listFilterState.kw = ''; listFilterState.mode = ''; listFilterState.tags = [];
+      App.$('#lf_kw').value = ''; App.$('#lf_mode').value = '';
+      App.$$('input[data-list-tag]').forEach(function (el) { el.checked = false; });
+      renderGrid();
+    });
+    const addListTag = App.$('#lf_add_tag');
+    if (addListTag) addListTag.addEventListener('click', function () {
+      const raw = window.prompt('新增标签名称（最多 40 字）：');
+      if (raw == null) return;
+      const tag = String(raw).trim().slice(0, 40);
+      if (!tag) { App.toast('标签名不能为空', 'err'); return; }
+      if (knownListTags().indexOf(tag) >= 0) { App.toast('标签已存在', 'err'); return; }
+      App.addCustomTag(tag);
+      const box = App.$('.list-filters .tag-filter');
+      if (box) {
+        const label = document.createElement('label');
+        label.className = 'tag-choice';
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = tag;
+        cb.setAttribute('data-list-tag', tag);
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(' #' + tag));
+        box.appendChild(label);
+        cb.addEventListener('change', function () {
+          const idx = listFilterState.tags.indexOf(tag);
+          if (cb.checked && idx < 0) listFilterState.tags.push(tag);
+          if (!cb.checked && idx >= 0) listFilterState.tags.splice(idx, 1);
+          renderGrid();
+        });
+        filterListTagChoices();
+      }
+      App.toast('标签已添加：' + tag, 'ok');
+    });
+    renderGrid();
   });
 
   function fmtRange(start, end) {
@@ -178,8 +319,10 @@
     const isEdit = !!existing;
     const l = existing || {
       name: '', description: '', mode: 'free', scoring: 'acm',
-      problemIds: [], start: '', end: '', freezeMinutes: 0
+      problemIds: [], start: '', end: '', freezeMinutes: 0, tags: []
     };
+    const selectedTags = listTagsOf(l);
+    const tagOptions = knownListTags(selectedTags);
     const body = document.createElement('div');
     body.innerHTML =
       '<div class="form-grid">' +
@@ -195,6 +338,15 @@
       '<div class="field" data-exam="1"><label>结束时间</label><input id="le_end" class="input" type="datetime-local" value="' + esc(toLocalInput(l.end)) + '"></div>' +
       '</div>' +
       '<div class="field"><label>描述（Markdown 可选）</label><textarea id="le_desc" class="input" rows="3">' + esc(l.description || '') + '</textarea></div>' +
+      '<div class="field"><label>题单标签（可多选，可新增）</label>' +
+      '<div id="le_tags" class="tag-picker">' +
+      '<input type="search" id="le_tag_search" class="input tag-search" placeholder="搜索标签…">' +
+      tagOptions.map(function (t) {
+        return '<label class="tag-choice"><input type="checkbox" value="' + esc(t) + '"' +
+          (selectedTags.indexOf(t) >= 0 ? ' checked' : '') + '> #' + esc(t) + '</label>';
+      }).join('') +
+      '<button type="button" class="tag-choice tag-add-choice" id="le_tag_add_inline">+ 新增标签</button></div>' +
+      '<div class="tag-add-row"><input id="le_tag_new" class="input" maxlength="40" placeholder="新增标签，例如：动态规划"><button type="button" class="btn small" id="le_tag_add">添加标签</button></div></div>' +
       '<div class="field"><label>选择题目（' + S.problems.length + ' 题）</label>' +
       '<input id="le_search" class="input" placeholder="筛选题目…" style="margin-bottom:6px;">' +
       '<div id="le_problems" style="max-height:240px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:6px 10px;">' +
@@ -230,6 +382,7 @@
               start = s.toISOString(); end = e.toISOString();
             }
             const ids = App.$$('#le_problems input[type="checkbox"]').filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
+            const tags = Array.from(body.querySelectorAll('#le_tags input[type="checkbox"]')).filter(function (c) { return c.checked; }).map(function (c) { return c.value; });
             const payload = {
               name: name,
               description: body.querySelector('#le_desc').value,
@@ -238,7 +391,8 @@
               problemIds: ids,
               start: start,
               end: end,
-              freezeMinutes: freeze
+              freezeMinutes: freeze,
+              tags: tags
             };
             try {
               await App.saveList(payload, l.id);
@@ -264,6 +418,52 @@
           App.$$('#le_problems label[data-search]').forEach(function (lab) {
             lab.style.display = (!kw || lab.getAttribute('data-search').indexOf(kw) >= 0) ? 'flex' : 'none';
           });
+        });
+        const tagAdd = b.querySelector('#le_tag_add');
+        const tagNew = b.querySelector('#le_tag_new');
+        const tagSearch = b.querySelector('#le_tag_search');
+        function filterEditorTagChoices() {
+          const kw = String((tagSearch || {}).value || '').trim().toLowerCase();
+          b.querySelectorAll('#le_tags .tag-choice').forEach(function (label) {
+            label.style.display = (!kw || label.textContent.toLowerCase().indexOf(kw) >= 0) ? '' : 'none';
+          });
+        }
+        if (tagSearch) tagSearch.addEventListener('input', filterEditorTagChoices);
+        function addTagChoice() {
+          const raw = String(tagNew.value || '').trim().slice(0, 40);
+          if (!raw) { App.toast('请输入标签名', 'err'); return; }
+          const choices = b.querySelector('#le_tags');
+          const inputs = Array.from(choices.querySelectorAll('input[type="checkbox"]'));
+          const found = inputs.find(function (c) { return c.value === raw; });
+          if (found) {
+            found.checked = true;
+          } else {
+            const label = document.createElement('label');
+            label.className = 'tag-choice';
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.value = raw;
+            cb.checked = true;
+            label.appendChild(cb);
+            label.appendChild(document.createTextNode(' #' + raw));
+            choices.appendChild(label);
+          }
+          tagNew.value = '';
+          tagNew.focus();
+          filterEditorTagChoices();
+        }
+        if (tagAdd) tagAdd.addEventListener('click', addTagChoice);
+        if (tagNew) tagNew.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); addTagChoice(); }
+        });
+        const inlineAdd = b.querySelector('#le_tag_add_inline');
+        if (inlineAdd) inlineAdd.addEventListener('click', function () {
+          const raw = window.prompt('新增标签名称（最多 40 字）：');
+          if (raw == null) return;
+          const clean = String(raw).trim().slice(0, 40);
+          if (!clean) { App.toast('标签名不能为空', 'err'); return; }
+          tagNew.value = clean;
+          addTagChoice();
         });
       }
     });
@@ -518,7 +718,9 @@
     App.setApp(
       '<div class="page-head"><div><a class="page-sub" href="#/lists">← 返回题单</a>' +
       '<h1 class="page-title">' + esc(list.name) + '</h1>' +
-      '<div class="page-sub">' + esc(list.description || '无描述') + '</div></div>' +
+      '<div class="page-sub">' + esc(list.description || '无描述') + '</div>' +
+      (listTagsOf(list).length ? '<div class="list-tags detail-tags">' + tagChipsHTML(list) + '</div>' : '') +
+      '</div>' +
       '<span class="spacer"></span>' +
       (guest ? '<span class="small muted">游客只读 · 登录后可编辑题单、参赛和查看澄清</span>' : '') +
       (isExam && !guest ? '<button class="btn" id="virtualBtn">虚拟参赛</button>' : '') +
@@ -644,7 +846,8 @@
           list: {
             id: list.id, name: list.name, mode: list.mode, scoring: list.scoring,
             description: list.description, problemIds: list.problemIds,
-            start: list.start, end: list.end, freezeMinutes: list.freezeMinutes
+            start: list.start, end: list.end, freezeMinutes: list.freezeMinutes,
+            tags: list.tags || []
           },
           problems: (list.problemIds || []).map(function (pid) {
             const p = S.problems.find(function (x) { return x.id === pid; });
