@@ -23,8 +23,8 @@ import (
 	"time"
 )
 
-// Version 与项目版本保持一致（README / server.js 的 v1.5.3）。
-const Version = "1.5.3"
+// Version 与项目版本保持一致（README / server.js 的 v1.5.5-alpha1）。
+const Version = "1.5.5-alpha1"
 
 // Options 内嵌服务启动参数。
 type Options struct {

@@ -6,15 +6,16 @@
 !define INFO_PROJECTNAME    "OJqACM"
 !define INFO_COMPANYNAME    "SGAP"
 !define INFO_PRODUCTNAME    "OJqACM"
-!define INFO_PRODUCTVERSION "1.5.3"
+!define INFO_PRODUCTVERSION "1.5.5-alpha1"
+!define INFO_PRODUCTVERSION_NUMERIC "1.5.5.0"
 !define INFO_COPYRIGHT      "Copyright (C) 2026 OJqACM SGAP"
 !define PRODUCT_EXECUTABLE  "OJqACM.exe"
 !define UNINST_KEY_NAME     "OJqACM"
 
 !include "wails_tools.nsh"
 
-VIProductVersion "${INFO_PRODUCTVERSION}.0"
-VIFileVersion    "${INFO_PRODUCTVERSION}.0"
+VIProductVersion "${INFO_PRODUCTVERSION_NUMERIC}"
+VIFileVersion    "${INFO_PRODUCTVERSION_NUMERIC}"
 
 VIAddVersionKey "CompanyName"     "${INFO_COMPANYNAME}"
 VIAddVersionKey "FileDescription" "${INFO_PRODUCTNAME} Installer"
@@ -35,6 +36,7 @@ ManifestDPIAware true
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_LICENSE "license.txt"
 !insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
 
@@ -73,13 +75,19 @@ Section
     File "licenses\SOURCE.txt"
     SetOutPath $INSTDIR
     File "licenses\README.txt"
-
-    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
-    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+    File "..\..\bin\update.exe"
 
     !insertmacro wails.associateFiles
     !insertmacro wails.associateCustomProtocols
     !insertmacro wails.writeUninstaller
+SectionEnd
+
+Section "开始菜单快捷方式" SEC_STARTMENU
+    CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
+SectionEnd
+
+Section "桌面快捷方式" SEC_DESKTOP
+    CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
 SectionEnd
 
 Section "uninstall"

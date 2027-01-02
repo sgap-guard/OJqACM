@@ -32,6 +32,21 @@ type compileOutcome struct {
 
 var publicClassRe = regexp.MustCompile("public\\s+(?:final\\s+)?class\\s+(\\w+)")
 
+var clangHeaderRe = regexp.MustCompile("(?i)#\\s*include\\s*[<\"]bits/stdc\\+\\+\\.h[>\"]")
+
+func isCLangKey(lang string) bool { return lang == "c" || lang == "c_clang" }
+func isCxxLangKey(lang string) bool {
+	return lang == "c" || lang == "cpp" || lang == "c_clang" || lang == "cpp_clang"
+}
+func isClangKey(lang string) bool { return lang == "c_clang" || lang == "cpp_clang" }
+
+func clangHeaderError(lang, code string) string {
+	if !isClangKey(lang) || !clangHeaderRe.MatchString(code) {
+		return ""
+	}
+	return "编译错误：" + langs.ByID[lang].Name + " 模式不允许使用万能头 <bits/stdc++.h>，请改为显式包含所需的 C/C++ 标准头文件。"
+}
+
 func getCompilers(env map[string]any) map[string]any {
 	if env == nil {
 		return nil
@@ -42,6 +57,9 @@ func getCompilers(env map[string]any) map[string]any {
 // cxxBuildArgs C/C++ 编译参数：判题编译与启动基线校准程序必须使用同一套参数。
 func cxxBuildArgs(langKey, std string, stackKB int, src, exe string, o2 bool) []string {
 	args := []string{"-std=" + std}
+	if isClangKey(langKey) {
+		args = append(args, "-pedantic-errors")
+	}
 	if o2 {
 		args = append(args, "-O2")
 	}
@@ -57,7 +75,7 @@ func cxxBuildArgs(langKey, std string, stackKB int, src, exe string, o2 bool) []
 		args = append(args, "-Wl,--stack,"+itoa(stack))
 	}
 	args = append(args, src, "-o", exe)
-	if langKey == "c" {
+	if isCLangKey(langKey) {
 		args = append(args, "-lm")
 	}
 	return args
@@ -135,8 +153,11 @@ func (j *Judge) compileSubmission(langKey, std, code string, o2 bool, dir string
 	}
 
 	toolPath := asString(tool, "path")
+	if err := clangHeaderError(langKey, code); err != "" {
+		return compileOutcome{Error: err}
+	}
 	switch langKey {
-	case "c", "cpp":
+	case "c", "cpp", "c_clang", "cpp_clang":
 		src := write("Main."+meta.Ext, code)
 		args := cxxBuildArgs(langKey, std, stackKB, src, exe, o2)
 		if okc, err := runCompile(toolPath, args, nil); !okc {

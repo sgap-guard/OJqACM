@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) SGAP
 
-// Package langs 携带与 lib/languages.js 一致的 34 门语言元数据。
+// Package langs 携带与 lib/languages.js 一致的 36 门语言元数据。
 package langs
 
 // Language 语言元数据。
@@ -18,8 +18,10 @@ type Language struct {
 
 // All 与 languages.js 的 LANGUAGES 顺序、字段保持一致。
 var All = []Language{
-	{"c", "C", "c", true, 1, "gcc", []string{"gcc"}, []string{"--version"}},
-	{"cpp", "C++", "cpp", true, 1, "gpp", []string{"g++"}, []string{"--version"}},
+	{"c", "C(gcc)", "c", true, 1, "gcc", []string{"gcc"}, []string{"--version"}},
+	{"cpp", "C++(g++)", "cpp", true, 1, "gpp", []string{"g++"}, []string{"--version"}},
+	{"c_clang", "C(clang)", "c", false, 1, "clang", []string{"clang"}, []string{"--version"}},
+	{"cpp_clang", "C++(clang++)", "cpp", false, 1, "clangpp", []string{"clang++"}, []string{"--version"}},
 	{"java", "Java", "java", false, 2, "javac", []string{"javac"}, []string{"-version"}},
 	{"python", "Python", "py", true, 3, "python", []string{"python3", "python"}, []string{"--version"}},
 	{"pypy3", "PyPy3", "py", false, 3, "pypy3", []string{"pypy3"}, []string{"--version"}},

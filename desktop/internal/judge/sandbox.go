@@ -25,7 +25,26 @@ func pySandboxEnv() map[string]string {
 }
 
 func isolateCapable(lang string) bool {
-	return lang == "c" || lang == "cpp" || lang == "python" || lang == "java" || lang == "go"
+	return isCxxLangKey(lang) || lang == "python" || lang == "java" || lang == "go"
+}
+
+// isoCompiler 返回 C/C++ 系语言在 isolate 中使用的编译器路径。
+func (j *Judge) isoCompiler(lang string) string {
+	if isWindows {
+		j.wslMu.Lock()
+		defer j.wslMu.Unlock()
+		switch lang {
+		case "c":
+			return j.wsl.Tools["gcc"]
+		case "cpp":
+			return j.wsl.Tools["g++"]
+		case "c_clang":
+			return j.wsl.Tools["clang"]
+		default:
+			return j.wsl.Tools["clang++"]
+		}
+	}
+	return asString(asMap(getCompilers(j.Env())[lang]), "path")
 }
 
 // isoCompilers 返回当前 isolate 后端使用的编译器路径（原生 Linux 用本机 ENV，Windows WSL 用 WSL 内工具）。
@@ -50,17 +69,16 @@ func (j *Judge) isoCompilers() (c, cpp, python, java, javac, goPath string) {
 
 // isolateLangProblem 判断某语言能否在 isolate 中执行（编译器/解释器必须位于沙箱可见路径内）。
 func (j *Judge) isolateLangProblem(langKey string) string {
-	c, cpp, python, _, javac, goPath := j.isoCompilers()
+	_, _, python, _, javac, goPath := j.isoCompilers()
 	tool := ""
 	name := langKey
 	if meta, ok := langs.ByID[langKey]; ok {
 		name = meta.Name
 	}
+	if isCxxLangKey(langKey) {
+		tool = j.isoCompiler(langKey)
+	}
 	switch langKey {
-	case "c":
-		tool = c
-	case "cpp":
-		tool = cpp
 	case "python":
 		tool = python
 	case "java":
@@ -79,7 +97,7 @@ func (j *Judge) isolateLangProblem(langKey string) string {
 
 // compileInIsolate 在编译 box 内编译提交，产物留在 /box 中。
 func (j *Judge) compileInIsolate(session boxSession, langKey, std, code string, o2 bool, stackLimitKB int) compileOutcome {
-	compC, compCpp, pythonPath, _, javacPath, goPath := j.isoCompilers()
+	_, _, pythonPath, _, javacPath, goPath := j.isoCompilers()
 	meta, ok := langs.ByID[langKey]
 	if !ok {
 		return compileOutcome{Error: "不支持的语言: " + langKey}
@@ -99,21 +117,27 @@ func (j *Judge) compileInIsolate(session boxSession, langKey, std, code string, 
 	}
 
 	switch langKey {
-	case "c", "cpp":
+	case "c", "cpp", "c_clang", "cpp_clang":
+		if err := clangHeaderError(langKey, code); err != "" {
+			return compileOutcome{Error: err}
+		}
 		ext := meta.Ext
 		if err := session.writeFile("compile", "Main."+ext, []byte(code)); err != nil {
 			return compileOutcome{Error: "编译沙箱错误：" + err.Error()}
 		}
-		gcc := compCpp
-		if langKey == "c" {
-			gcc = compC
+		cc := j.isoCompiler(langKey)
+		if cc == "" {
+			return compileOutcome{Error: "未检测到 " + meta.Name + " 编译器"}
 		}
-		argv := []string{gcc, "-std=" + std}
+		argv := []string{cc, "-std=" + std}
+		if isClangKey(langKey) {
+			argv = append(argv, "-pedantic-errors")
+		}
 		if o2 {
 			argv = append(argv, "-O2")
 		}
 		argv = append(argv, "-pipe", "-finput-charset=UTF-8", "/box/Main."+ext, "-o", "/box/main")
-		if langKey == "c" {
+		if isCLangKey(langKey) {
 			argv = append(argv, "-lm")
 		}
 		opt := limits(isolateCompileTimeMs, isolateCompileTimeMs+15000, 2*1024*1024, 256)
@@ -268,7 +292,7 @@ func (j *Judge) runOneTestSandbox(opts sandboxTestOpts) map[string]any {
 	env := map[string]string{}
 	var cgMemKB, memKB, processes int
 	switch {
-	case langKey == "c" || langKey == "cpp" || langKey == "go":
+	case isCxxLangKey(langKey) || langKey == "go":
 		argv = []string{"/box/main"}
 		cgMemKB = memLimitMb * 1024
 		extra := 64

@@ -376,7 +376,7 @@ func measureLaunchOnceMs(exe, cwd string) float64 {
 
 // measureLaunchOverheadMs 返回该语言在本机的启动基线（毫秒）；仅 Windows 的 C/C++ 使用。
 func (j *Judge) measureLaunchOverheadMs(langKey, std string, stackKB int) float64 {
-	if !isWindows || (langKey != "c" && langKey != "cpp") {
+	if !isWindows || !isCxxLangKey(langKey) {
 		return 0
 	}
 	compilers := getCompilers(j.Env())
@@ -398,7 +398,7 @@ func (j *Judge) measureLaunchOverheadMs(langKey, std string, stackKB int) float6
 	if err == nil {
 		defer os.RemoveAll(dir)
 		ext := "cpp"
-		if langKey == "c" {
+		if isCLangKey(langKey) {
 			ext = "c"
 		}
 		src := filepath.Join(dir, "calib."+ext)
@@ -503,7 +503,7 @@ func (j *Judge) runOneTestOnce(opts runLocalOpts) map[string]any {
 	limitMs := int(math.Max(100, math.Round(tlBase*float64(lang.TimeMult))))
 	memLimitMb := int(math.Max(16, numOrZeroFalsy(problem["memoryLimit"], 256)))
 	memCapKB := 0
-	if langKey == "c" || langKey == "cpp" || langKey == "go" {
+	if isCxxLangKey(langKey) || langKey == "go" {
 		memCapKB = memLimitMb * 1024
 	}
 	stackLimitKB := int(math.Max(0, numOrZeroFalsy(problem["stackLimitKB"], 0)))

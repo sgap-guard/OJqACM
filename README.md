@@ -5,7 +5,7 @@
 </p>
 
 一个零依赖的本地 Online Judge：Node.js 原生 HTTP 服务 + 自研代码编辑器内核 + 离线单文件版本。
-支持 34 种编程语言（C/C++/Python 为必装，其余只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
+支持 36 种编程语言（C(gcc)/C++(g++)、Python 为必装；C(clang)/C++(clang++) 等其余语言只检测），在线判题、多用户账号、题单与模拟考试、个人统计、题目 Markdown 编辑，并带 ACM 彩带庆祝效果。
 
 - 在线版：Windows 推荐 WSL2；原生 Windows 用 `start-local.bat`，Linux / WSL / macOS / Git Bash 用 `./start-local.sh`，或直接 `node server.js`；固定仅本机访问 `http://localhost:28500`。不想安装 Node 或想要原生窗口时，可改用下文桌面二进制包；Node 运行版也已打包为 `OJqACM-x.x.x-node.zip`，见「桌面端安装与分发」
 - 桌面端（Windows / Linux）：Go + Wails 原生窗口应用，后端已编译进软件本体，无需安装 Node；Windows 提供便携 zip 与 NSIS 安装包，Linux 提供 AppImage / deb / rpm / tar.gz，安装与许可合规见「桌面端安装与分发」；暂不提供 macOS 二进制
@@ -107,6 +107,28 @@ Gitee、GitHub 等其他平台提交的 Issue/PR 不纳入处理范围，可能�
 
 除桌面二进制包外，也可以继续使用原来的 Node 版本（浏览器访问 `http://localhost:<端口>`）。该版本已打包为 **`OJqACM-x.x.x-node.zip`**（位于 `desktop/build/dist/`），Windows / Linux 双端共用同一个 zip；它**不内置 Go 后端与原生窗口**，需要按第 3 节先安装 Node.js。
 
+#### 想提前体验新功能
+
+如果希望在正式发布前体验仓库中的新功能，建议按以下顺序操作：
+
+1. **先导出信息**：在当前使用的版本中进入「设置 → 个人信息备份」，导出 JSON 备份。备份包含当前账号的提交、个人题单、私有导入题目、草稿与题单进度，不包含密码、会话和 AI API Key。
+2. **从仓库 clone 最新源码**：
+
+   ```bash
+   git clone https://atomgit.com/sgap_guard/OJqACM.git
+   cd OJqACM
+   ```
+
+3. **用 Node 运行服务**（需要 Node.js 20+）：
+
+   ```bash
+   node server.js
+   ```
+
+   也可以使用 `./start-local.sh`（Linux / WSL / macOS / Git Bash）或 `start-local.bat`（Windows），然后访问 `http://localhost:28500`。启动后在新版本中导入第 1 步导出的 JSON；导入为合并模式，不会覆盖已有数据。
+
+提前体验版来自仓库当前源码，可能尚未经过正式发布验证；升级前请保留导出备份和原 `data/` 目录。
+
 - **压缩包只保留双端运行所需文件**：`server.js`、`lib/`、`public/`、`start-local.bat`、`start-local.sh`、`stop.bat`、`stop.sh`、`stop.ps1`、`tools/isolate-setup.sh`；另外保留 `LICENSE` 与 `public/fonts/` 内的字体许可说明。**不包含** `data/`、`desktop/`、`build-offline.js`、根目录的 README / CONTRIBUTING / SECURITY / RELEASE_NOTES / third-party.md / THIRD_PARTY_NOTICE_GO.md 等文档。
 - **Windows**：解压后双击 `start-local.bat`（或在该目录执行 `node server.js`）。
 - **Linux / WSL / Git Bash / macOS**：执行 `./start-local.sh`（或 `node server.js`）；停止用 `./stop.sh` 或 `stop.bat`。
@@ -173,7 +195,7 @@ cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
 
 - **题库 / 题单 / 考试**：紧凑表格展示 编号 / 题目 / 首页所选语言状态（最多 8 个）/ 运行时间 / 内存 / 最后一次提交时间 / 提交代码；编号、题目、提交列固定，语言列可左右滑动。首页、题单详情和模拟考试共用设置页选择的语言列（最多 8 个），最后提交时间列始终保留。
 - **分页与分类搜索**：首页题库、题单详情与模拟考试均支持每页 10 / 20 / 50 / 100 / 200 条，底部提供首页、上一页、下一页、末页和快速跳页；顶部搜索框或 `/` 键打开分类搜索弹窗，可按来源、标签、知识点、难度筛选并直接跳转题目。
-- **判题语言**：`C`、`C++`、`Python3`、`Java`、`PyPy3`、`C#`、`Kotlin`、`Scala`、`Go`、`Rust`、`Swift`、`Objective-C`、`D`、`Pascal`、`Ruby`、`PHP`、`JavaScript`、`TypeScript`、`Racket`、`Common Lisp`、 `Haskell`、 `OCaml`、 `Lua`、 `Perl`、 `AWK`、 `Octave`、 `R`、 `Ada`、 `Nim`、 `Prolog`、 `Mono`、 `Crystal`、 	`Vala`、 `汇编`，共 34 种；每种独立记录 AC 状态。`C`/`C++`/`Python3` 为必装，其余只检测不强制；新增语言走本机进程（isolate 仅覆盖原有 5 门）。`C` / `C++` 提交旁边提供 O2 优化开关。
+- **判题语言**：`C(gcc)`、`C++(g++)`、`C(clang)`、`C++(clang++)`、`Python3`、`Java`、`PyPy3`、`C#`、`Kotlin`、`Scala`、`Go`、`Rust`、`Swift`、`Objective-C`、`D`、`Pascal`、`Ruby`、`PHP`、`JavaScript`、`TypeScript`、`Racket`、`Common Lisp`、 `Haskell`、 `OCaml`、 `Lua`、 `Perl`、 `AWK`、 `Octave`、 `R`、 `Ada`、 `Nim`、 `Prolog`、 `Mono`、 `Crystal`、 	`Vala`、 `汇编`，共 36 种；每种独立记录 AC 状态。`C(gcc)`/`C++(g++)`/`Python3` 为必装，C(clang)/C++(clang++) 等其余语言只检测不强制；新增语言走本机进程（isolate 覆盖原有编译器组合）。四门 C/C++ 提交旁边提供 O2 优化开关。
 - **提交状态**：`AC`、`WA`、`PE`、`CE`、`RE`、`TLE`、`MLE`、`OLE`、`SE`，共 9 种。
 
 |代码|解释|代码|解释|
@@ -201,7 +223,7 @@ cp ojqacm.png ~/.local/share/icons/hicolor/256x256/apps/
 - **AI 编题与 AI 测试点（实验性 / 可选）**：添加题目页可按方向与 0–5 星难度调用豆包、千问、元宝、DeepSeek、千帆或 Kimi 生成题面、样例和 20 个测试点，并先运行参考程序验证；题目页与编辑页也可手动点击「AI 生成测试」，为当前题目生成 20 个测试点并验证。**这是可选操作，不点击不会影响题目保存**；生成时会显示进度，失败会显示错误，不会静默无响应，也不会填入未验证数据。设置页按用户独立配置模型、BaseURL、Key 与温度，Key 用 AES-GCM 加密保存，主密钥来自 `OJ_AI_MASTER_KEY` 或 `data/ai-master.key`。管理员可在设置页给普通用户授权。
 - **题单 / 考试**：自由练习或模拟考试；内置「基本算法与拔高算法（40 题）」题单，覆盖排序、前缀和、二分、动态规划、图论、莫队、BFS/DFS、记忆化搜索、最小生成树、红黑树、面向对象与数位 DP 等；每题 20 个测试点、每个 5 分；ACM 罚时制或按测试点计分；可配置封榜；可导出考生答卷 JSON；可在题单页从 PTA / 牛客 / 洛谷 / VJudge 导入整份题单/考试。
 - **题库批量管理**：题库表格支持勾选题目，批量删除、加入现有题单，或创建新题单并加入；题单内题目顺序按选择顺序追加。
-- **题库 / 题单 / 考试语言列**：设置 →「题库 / 题单 / 考试语言列（最多 8 个）」勾选并保存；设置同时作用于首页题库、题单详情和模拟考试表格的语言列，题目详情、提交页和设置页仍支持全部 34 门语言。
+- **题库 / 题单 / 考试语言列**：设置 →「题库 / 题单 / 考试语言列（最多 8 个）」勾选并保存；设置同时作用于首页题库、题单详情和模拟考试表格的语言列，题目详情、提交页和设置页仍支持全部 36 门语言。
 - **站点图标**：`public/favicon.ico` 为多尺寸 ICO，浏览器标签页与本地收藏使用同一图标；离线单文件版在构建时以 data URI 内联。
 - **编辑器**：VSCode 风格高亮（2026 浅色 / 深色）、设置页可配置 Tab 长度、默认编辑模式（普通 / Vim / Emacs）、全局代码字体、字号、默认格式化、壁纸背景（全页固定显示，代码框也使用同一张壁纸）、可折叠代码大纲（`struct`/`class` 字段、全局变量、函数 / 类，按包含关系树形折叠，点击跳行）、主要语言补全（`C`/`C++`/`Python`/`Java`/`Go` 的关键字、类型、标准库 / 内置函数、容器与字符串方法、常用比赛代码片段、同文件标识符；其余语言使用通用高亮回退）、括号自动闭合、行首 Tab 跳到首个非空白位置、缩进区 Backspace 按设置页 Tab 长度对齐删除、行注释切换。
 - **模板与草稿**：每种语言独立代码模板；提交页 Ctrl+S 保存草稿。
@@ -244,7 +266,7 @@ D:\OJqACM
 │  └─ views-misc.js        # 统计、设置
 ├─ lib/
 │  ├─ env.js               # 编译器/标准探测
-│  ├─ languages.js         # 34 门语言元数据（名称、扩展名、必装、路径键、时间倍率）
+│  ├─ languages.js         # 36 门语言元数据（名称、扩展名、必装、路径键、时间倍率）
 │  ├─ judge.js             # 编译运行调度、后端分流（isolate / 本机）、结果比对、特殊评判汇总
 │  ├─ isolate.js           # isolate 沙箱执行层（仅 Linux：探测、box 池、沙箱内编译运行、meta 解析）
 │  ├─ spj.js               # 特殊评判（浮点误差比较 / 自定义校验器）
@@ -328,7 +350,7 @@ sudo apt install -y build-essential gcc g++ gdb python3 python3-dev python3-pip 
   golang-go binutils libc6-dev ca-certificates-java openjdk-27-jdk
 ```
 
-如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27（如果需要）。项目会分别实测 `javac --release 17/21/27`，不可用的档位不会在页面上提供。
+如果源内没有 `openjdk-27-jdk`，改用 `openjdk-21-jdk`，再按 3.1.2.2 补 JDK 27（如果需要）。项目会分别实测 `javac --release 17/21/25/27`，不可用的档位不会在页面上提供。
 
 Node.js 按 3.1.1 的 Debian / Ubuntu 命令安装；如果 apt 的 `nodejs` 低于 20，使用同一节的二进制备选。
 
@@ -382,7 +404,9 @@ Windows 浏览器打开 `http://localhost:28500`。WSL2 默认会把 Windows 的
 ### 3.1 环境要求
 
 - Node.js：最低 **20**；开发与测试版本为 v26.13.1。自动读取浏览器 Cookie 的 `node:sqlite` 需要 Node 22.5+，不影响启动与判题。
-- 编译器：C / C++（`gcc` / `g++`）、Python（Linux 为 `python3`）、Java（`javac` / `java`）；Go 与其他语言只检测。若路径不在默认位置，启动后在「设置 → 编译器路径」覆盖即可。
+- 编译器：C / C++ 同时支持 GCC（`gcc` / `g++`）与 Clang（`clang` / `clang++`），Python（Linux 为 `python3`）、Java（`javac` / `java`）；Go 与其他语言只检测。Clang 为可选安装；若路径不在默认位置，启动后在「设置 → 编译器路径」覆盖即可。
+- **Clang 仅面向 Linux，x64 Windows 默认不可用**：项目不将 Clang 作为 x64 Windows 的判题编译选项；Windows 用户请使用 C(gcc) / C++(g++)。Clang 的 C/C++ 选项仅在 Linux（含 WSL）环境安装并启用后出现。
+- Clang Linux 安装：Debian / Ubuntu 执行 `sudo apt install -y clang`；Fedora 执行 `sudo dnf install -y clang`。如需 LLVM 预编译安装包，可从南京大学镜像站下载：<https://mirrors.nju.edu.cn/github-release/llvm/llvm-project/LatestRelease>。未安装 Clang 时，C(gcc) 与 C++(g++) 仍可正常使用。
 - 判题后端：
   - **WSL / Debian / Ubuntu**：isolate 可用时固定使用沙箱；未安装或不可用时回退本机进程。
   - **原生 Windows**：本机进程，只有超时、内存、输出大小与进程树限制，**没有**文件系统 / 网络隔离。
@@ -435,7 +459,7 @@ node -e "require('node:sqlite'); console.log('node:sqlite OK')"
 
 ### 3.1.2 安装编译器、调试器、JDK 与 Python
 
-判题实际调用 `gcc`、`g++`、`python3`（原生 Windows 为 `python`）、`javac` / `java` 和 `go`；`gdb` 只用于本地调试，不参与判题。要求：C 支持 `-std=gnu23`；C++ 至少支持 `gnu++20`（更高版本自动选用）；Python 使用源内最新版；Java 提供 17 / 21 / 27 三档，只有本机 `javac --release` 实测通过的档位才可用。
+判题实际调用 `gcc`、`g++`、`clang`、`clang++`、`python3`（原生 Windows 为 `python`）、`javac` / `java` 和 `go`；`gdb` 只用于本地调试，不参与判题。GCC 侧 C 支持 `-std=gnu23`、C++ 至少支持 `gnu++20`；Clang 侧 C 使用 `c23` / `c17` / `c11`、C++ 使用 `c++26` 至 `c++11`，均以 ISO 模式编译并附加 `-pedantic-errors`，禁用 GNU 扩展，且不允许使用 `<bits/stdc++.h>` 万能头。Python 使用源内最新版；Java 提供 17 / 21 / 25 / 27 四档，只有本机 `javac --release` 实测通过的档位才可用。
 
 **Debian / Ubuntu / WSL：**
 
@@ -468,7 +492,7 @@ java -version
 go version
 ```
 
-C++ 标准按 `gnu++26` → `gnu++23` → `gnu++20` 自动降级；Java 在设置页分别显示 17 / 21 / 27 是否可用。
+C++ 标准按 `gnu++26` → `gnu++23` → `gnu++20` 自动降级；Java 在设置页分别显示 17 / 21 / 25 / 27 是否可用。
 
 #### 3.1.2.2 Linux 版本不足时
 
@@ -492,7 +516,7 @@ javac -version
 
 在「此电脑 → 属性 → 高级系统设置 → 环境变量 → 系统变量 Path」中依次加入 `D:\mingw64\bin`、`D:\Program Files\Python315`、`D:\Program Files\Java\jdk-27.0.1.1\bin`，保存后重开终端。各语言的 Windows 安装入口见 3.1.3；没有 isolate，恶意代码防护只到进程级。
 
-### 3.1.3 34 种语言安装方式（apt / dnf / 原生 Windows 备选）
+### 3.1.3 36 种语言安装方式（apt / dnf / 原生 Windows 备选）
 
 > **必装语言只有 C、C++、Python**；其余语言只检测、不强制安装。未安装的语言会在提交页显示为不可用，设置页会标出“未检测到”，不会阻止服务启动。
 >
@@ -517,7 +541,7 @@ javac -version
 </details>
 
 <details>
-<summary><b>Java 17 / 21 / 27</b></summary>
+<summary><b>Java 17 / 21 / 25 / 27</b></summary>
 
 - **apt**
   ```bash
@@ -525,8 +549,8 @@ javac -version
   sudo apt install -y ca-certificates-java openjdk-27-jdk
   javac -version && java -version
   ```
-  源内没有 `openjdk-27-jdk` 时改用 `openjdk-21-jdk`，再用 3.1.2.2 的 NJU JDK 27 二进制包补齐。项目会分别实测 17/21/27 的 `javac --release` 能力。
-- **dnf**：`sudo dnf install -y ca-certificates java-27-openjdk-devel`（源内无 27 时改用 `java-21-openjdk-devel`），验证 `javac --release 17/21/27`；需要 27 时使用 NJU 的 JDK 27 包。
+  源内没有 `openjdk-27-jdk` 时改用 `openjdk-21-jdk`，再用 3.1.2.2 的 NJU JDK 27 二进制包补齐。项目会分别实测 17/21/25/27 的 `javac --release` 能力。
+- **dnf**：`sudo dnf install -y ca-certificates java-27-openjdk-devel`（源内无 27 时改用 `java-21-openjdk-devel`），验证 `javac --release 17/21/25/27`；需要 27 时使用 NJU 的 JDK 27 包。
 - **Windows**：按 3.1.2.3 安装 OpenJDK 27，把 `...\bin` 加入系统 `Path`；验证 `javac -version`、`java -version`。
 </details>
 
@@ -881,22 +905,24 @@ PORT=3000 ./start-local.sh        # Linux / macOS / Git Bash
 
 | 语言 | 标准选项 | 说明 |
 | --- | --- | --- |
-| C | `gnu23` / `gnu17` / `gnu11` | 使用 gcc 实际测试可用性后展示 |
-| C++ | `gnu++26` / `gnu++23` / `gnu++20` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 从高到低实际测试，自动使用本机最高可用标准 |
+| C(gcc) | `gnu23` / `gnu17` / `gnu11` | 使用 gcc 实际测试可用性后展示 |
+| C++(g++) | `gnu++26` / `gnu++23` / `gnu++20` / `gnu++17` / `gnu++14` / `gnu++11` | 使用 g++ 从高到低实际测试，自动使用本机最高可用标准 |
+| C(clang) | `c23` / `c17` / `c11` | 使用 clang 的 ISO 标准模式，逐级降级；不允许 GNU 扩展与 `bits/stdc++.h` |
+| C++(clang++) | `c++26` / `c++23` / `c++20` / `c++17` / `c++14` / `c++11` | 使用 clang++ 的 ISO 标准模式，逐级降级；不允许 GNU 扩展与 `bits/stdc++.h` |
 | Python / PyPy3 | 当前解释器版本 | PyPy3 使用 `pypy3 Main.py` |
-| Java | `Java 17` / `Java 21` / `Java 27` | 通过 `javac --release 17/21/27` 编译 |
+| Java | `Java 17` / `Java 21` / `Java 25` / `Java 27` | 通过 `javac --release 17/21/25/27` 编译 |
 | C# | `.NET 10.0 LTS` | 只检测 10.x SDK，使用 `dotnet build` |
 | Go | 本机安装版本，如 `1.26.8` | 使用 `go build` 编译，提交文件固定为 `Main.go` |
-| 其余 28 门 | 本机检测到的最新版本 | 按语言使用 `gcc/g++/javac/kotlinc/scalac/go/rustc/...` 或解释器执行；详见 3.1.3 |
+| 其余 30 门 | 本机检测到的最新版本 | 按语言使用 `gcc/g++/clang/clang++/javac/kotlinc/scalac/go/rustc/...` 或解释器执行；详见 3.1.3 |
 
-- C++ 启动时按 `gnu++26` → `gnu++23` → `gnu++20` → `gnu++17` → `gnu++14` → `gnu++11` 实际测试；最高标准不可用时，页面默认值和提交/自测都会自动降级到下一档可用标准。
+- C++(g++) 启动时按 `gnu++26` → `gnu++23` → `gnu++20` → `gnu++17` → `gnu++14` → `gnu++11` 实际测试；C(clang) / C++(clang++) 按对应的 ISO 标准从高到低测试。最高标准不可用时，页面默认值和提交/自测都会自动降级到下一档可用标准。
 - 时间限制：编译型语言（C/C++/Go/Rust/Swift/ObjC/D/Pascal/Haskell/OCaml/Ada/Nim/Crystal/Vala/汇编）为 1×；JVM/.NET/Mono 与 Racket/Common Lisp/Prolog 等为 2×；Python/PyPy3/Ruby/PHP/JavaScript/TypeScript/Lua/Perl/AWK/Octave/R 为 3×。
 - 内存限制：Python/PyPy3 额外放宽 96 MB；Java/Kotlin/Scala 使用 `-Xmx`，C#/Mono 由运行时自身管理；其余语言使用进程级 rss 兜底。
 - O2 优化：C / C++ 提交与自测默认带 `-O2`，可在提交按钮旁关闭；关闭后按无优化编译，便于对比调试。Go 由 `go build` 自身优化，不提供该开关。
 - 代码长度：题目可设置上限（默认 600 KB），提交与自测都按 UTF-8 字节数校验，超限直接拒绝。
 - 栈限制：题目可设置（0 = 不限制）；isolate 使用 `--stack`，本机进程使用 `prlimit --stack`；Java 用 `-Xss` 设置线程栈，Windows 下 C/C++ 用 `-Wl,--stack` 链接参数。
 - Java 提交要求 **`public class Main`**，文件名固定为 `Main.java`，不要写包名。
-- Java 标准按 17 / 21 / 27 三档提供，启动时用 `javac --release 17/21/27` 实测：只有本机 JDK 支持的目标才会标记「可用」，设置页会标出不可用项（如 JDK 21 无法编译 `--release 27`）。
+- Java 标准按 17 / 21 / 25 / 27 四档提供，启动时用 `javac --release 17/21/27` 实测：只有本机 JDK 支持的目标才会标记「可用」，设置页会标出不可用项（如 JDK 21 无法编译 `--release 27`）。
 - 每个测试点独立进程运行，输出大小有上限；超时、超内存、异常退出会被强制结束进程树。
 
 ---
@@ -1189,10 +1215,10 @@ int main(int argc, char** argv) {
 - **设置**：
   - 账户信息与修改密码 / 切换 / 退出、浅色 / 深色 / 跟随系统主题；
   - 个人信息备份：导出当前账号的提交、个人题单、私有导入题目、草稿与题单进度为 JSON；导入为合并模式，冲突的提交号会重新生成，缺失题目会跳过；
-  - 编译器检测结果与 6 个路径覆盖输入框（gcc / g++ / python / javac / java / go）；
+  - 编译器检测结果与 8 个路径覆盖输入框（gcc / g++ / clang / clangpp / python / javac / java / go）；
   - 判题执行方式：显示当前后端（isolate 沙箱 / 本机进程）与 isolate 状态（版本、cgroup 或 rlimit 限额、不可用原因），固定策略为 isolate 可用时始终用沙箱，只有「重新检测 isolate」按钮；
   - 站外 Cookie 管理（手动粘贴或自动读取）；
-  - 34 种语言的代码模板编辑与保存（每种语言独立模板；未填写的语言回退为空模板）；
+  - 36 种语言的代码模板编辑与保存（每种语言独立模板；未填写的语言回退为空模板）；
   - 数据维护：清空做题记录（两步确认，见第 11 章）。
 - **统计**：
   - 个人已解决题目数、总题数、AC 率、连续解题天数；
@@ -1387,7 +1413,7 @@ sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair  # 只修权限
 
 <summary><strong>Q：Java 一直 CE？</strong></summary>
 <details>
-<p> A：类名必须是 <code>Main</code> 且为 <code>public class Main</code>；不要使用包名；文件名由系统固定生成。若选的是 <code>Java 27</code>，而本机 JDK 版本低于 27，<code>javac --release 27</code> 会失败——在设置页看该标准是否标了「✗」，换成 17 / 21 即可。
+<p> A：类名必须是 <code>Main</code> 且为 <code>public class Main</code>；不要使用包名；文件名由系统固定生成。若选的是 <code>Java 27</code>，而本机 JDK 版本低于 27，<code>javac --release 27</code> 会失败——在设置页看该标准是否标了「✗」，换成 17 / 21 / 25 即可。
 </details>
 
 <summary><strong>Q：初始账号是什么？忘记密码怎么办？</strong></summary>
@@ -1512,7 +1538,8 @@ sudo OJ_USER="$(id -un)" bash tools/isolate-setup.sh --repair  # 只修权限
 | --- | --- | --- | --- |
 | Node.js ≥ 18（实测 22.22） | 运行服务与判题调度 | MIT | 否，系统安装 |
 | isolate 2.x（实测 2.7） | Linux 判题沙箱，独立进程调用 | GPL-2.0-or-later | 否，官方 apt 源安装（仅 Debian / Ubuntu，见 12.3） |
-| GCC / G++（实测 12.3） | 编译 C / C++ 提交 | GPL-3.0-or-later + GCC Runtime Exception | 否，系统安装 |
+| GCC / G++（实测 12.3） | 编译 C(gcc) / C++(g++) 提交 | GPL-3.0-or-later + GCC Runtime Exception | 否，系统安装 |
+| Clang / Clang++ | 编译 C(clang) / C++(clang++) 提交（ISO 模式） | Apache-2.0 WITH LLVM-exception | 否，系统安装 |
 | Python 3（实测 3.13） | 解释执行 Python 提交 | PSF-2.0 | 否，系统安装 |
 | OpenJDK（实测 17） | 编译并运行 Java 提交 | GPL-2.0-or-later + Classpath Exception | 否，系统安装 |
 | Go（实测 1.26.8） | 编译并运行 Go 提交 | BSD-3-Clause | 否，系统安装 |

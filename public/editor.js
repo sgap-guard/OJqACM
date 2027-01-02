@@ -463,6 +463,143 @@
     ['sync.WaitGroup', '等待组']
   ];
 
+  const C_HEADERS = [
+    ['assert.h', '断言'], ['ctype.h', '字符分类'], ['errno.h', '错误码'], ['float.h', '浮点限制'],
+    ['limits.h', '整数限制'], ['locale.h', '本地化'], ['math.h', '数学函数'], ['setjmp.h', '非局部跳转'],
+    ['signal.h', '信号'], ['stdarg.h', '可变参数'], ['stddef.h', '标准定义'], ['stdio.h', '标准输入输出'],
+    ['stdlib.h', '通用工具'], ['string.h', '字符串'], ['time.h', '时间'], ['stdint.h', '定宽整数'],
+    ['inttypes.h', '整数格式'], ['stdbool.h', '布尔类型'], ['stdalign.h', '对齐'], ['stdatomic.h', '原子操作'],
+    ['threads.h', '线程'], ['uchar.h', 'Unicode 字符'], ['wchar.h', '宽字符'], ['wctype.h', '宽字符分类'],
+    ['unistd.h', 'POSIX 系统调用'], ['fcntl.h', '文件控制'], ['sys/types.h', '系统类型'], ['sys/stat.h', '文件状态'],
+    ['sys/time.h', '时间'], ['dirent.h', '目录'], ['pthread.h', '线程'], ['sys/socket.h', '套接字'],
+    ['netinet/in.h', '网络地址'], ['arpa/inet.h', '网络字节序']
+  ];
+  const CPP_HEADERS = [
+    ['iostream', '输入输出流'], ['iomanip', '格式化输出'], ['fstream', '文件流'], ['sstream', '字符串流'],
+    ['string', '字符串'], ['string_view', '只读字符串视图'], ['vector', '动态数组'], ['array', '固定数组'],
+    ['deque', '双端队列'], ['list', '双向链表'], ['forward_list', '单向链表'], ['stack', '栈'],
+    ['queue', '队列'], ['set', '有序集合'], ['multiset', '可重集合'], ['map', '有序映射'],
+    ['multimap', '可重映射'], ['unordered_set', '哈希集合'], ['unordered_map', '哈希映射'],
+    ['unordered_multiset', '可重哈希集合'], ['unordered_multimap', '可重哈希映射'], ['bitset', '位集'],
+    ['algorithm', '算法'], ['numeric', '数值算法'], ['functional', '函数对象'], ['utility', '工具'],
+    ['tuple', '多元组'], ['memory', '智能指针与内存'], ['cmath', 'C++ 数学'], ['cstdio', 'C 输入输出'],
+    ['cstdlib', 'C 通用工具'], ['cstring', 'C 字符串'], ['cctype', 'C 字符分类'], ['climits', '整数限制'],
+    ['cstdint', '定宽整数'], ['chrono', '时间'], ['random', '随机数'], ['thread', '线程'],
+    ['mutex', '互斥量'], ['atomic', '原子类型'], ['regex', '正则表达式'], ['complex', '复数'],
+    ['valarray', '数值数组'], ['type_traits', '类型特征'], ['limits', '数值限制'], ['stdexcept', '异常'],
+    ['cassert', '断言'], ['optional', '可选值'], ['variant', '类型安全联合体'], ['any', '任意类型'],
+    ['span', '连续视图'], ['ranges', '范围库'], ['bit', '位操作'], ['concepts', '概念']
+  ];
+  const OBJC_HEADERS = [
+    ['Foundation/Foundation.h', 'Foundation 基础框架'], ['UIKit/UIKit.h', 'iOS UI 框架'],
+    ['AppKit/AppKit.h', 'macOS UI 框架'], ['Cocoa/Cocoa.h', 'macOS Cocoa 框架'],
+    ['objc/objc.h', 'Objective-C 基础类型'], ['objc/runtime.h', 'Objective-C 运行时'],
+    ['objc/message.h', '消息发送'], ['stdio.h', '标准输入输出'], ['stdlib.h', '通用工具'],
+    ['string.h', '字符串'], ['math.h', '数学'], ['stdint.h', '定宽整数'], ['stdbool.h', '布尔类型'],
+    ['unistd.h', 'POSIX 系统调用'], ['pthread.h', '线程']
+  ];
+  const CSHARP_KEYWORDS = [
+    'abstract', 'as', 'base', 'bool', 'break', 'byte', 'case', 'catch', 'char', 'checked', 'class',
+    'const', 'continue', 'decimal', 'default', 'delegate', 'do', 'double', 'else', 'enum', 'event',
+    'explicit', 'extern', 'false', 'finally', 'fixed', 'float', 'for', 'foreach', 'goto', 'if',
+    'implicit', 'in', 'int', 'interface', 'internal', 'is', 'lock', 'long', 'namespace', 'new',
+    'null', 'object', 'operator', 'out', 'override', 'params', 'private', 'protected', 'public',
+    'readonly', 'ref', 'return', 'sbyte', 'sealed', 'short', 'sizeof', 'stackalloc', 'static',
+    'string', 'struct', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'uint', 'ulong',
+    'unchecked', 'unsafe', 'ushort', 'using', 'virtual', 'void', 'volatile', 'while', 'async',
+    'await', 'var', 'record', 'init', 'with', 'required'
+  ];
+  const CSHARP_COMPLETE = [
+    ['Console', '控制台输入输出'], ['Math', '数学函数'], ['Array', '数组工具'], ['List', '动态数组'],
+    ['Dictionary', '键值映射'], ['HashSet', '哈希集合'], ['Queue', '队列'], ['Stack', '栈'],
+    ['StringBuilder', '可变字符串'], ['Convert', '类型转换'], ['Enumerable', 'LINQ 查询'],
+    ['Task', '异步任务'], ['String', '字符串'], ['Int32', '32 位整数'], ['Int64', '64 位整数'],
+    ['Double', '双精度浮点'], ['Decimal', '高精度小数'], ['Boolean', '布尔'], ['Char', '字符'],
+    ['ReadLine', '读取一行'], ['WriteLine', '输出并换行'], ['Write', '输出'], ['Parse', '字符串转值'],
+    ['TryParse', '安全转换'], ['ToString', '转为字符串'], ['Length', '长度'], ['Sort', '排序'],
+    ['BinarySearch', '二分查找'], ['Range', '范围'], ['Select', '投影'], ['Where', '过滤'],
+    ['Any', '是否存在'], ['All', '是否全部'], ['Sum', '求和'], ['Max', '最大值'], ['Min', '最小值'],
+    ['OrderBy', '排序'], ['ToList', '转列表'], ['Add', '添加'], ['Remove', '删除'], ['Contains', '包含'],
+    ['TryGetValue', '尝试读取'], ['Push', '入栈'], ['Pop', '出栈'], ['Peek', '查看顶部']
+  ];
+  const RUST_KEYWORDS = [
+    'as', 'async', 'await', 'break', 'const', 'continue', 'crate', 'dyn', 'else', 'enum', 'extern',
+    'false', 'fn', 'for', 'if', 'impl', 'in', 'let', 'loop', 'match', 'mod', 'move', 'mut', 'pub',
+    'ref', 'return', 'self', 'Self', 'static', 'struct', 'super', 'trait', 'true', 'type', 'unsafe',
+    'use', 'where', 'while', 'yield'
+  ];
+  const RUST_COMPLETE = [
+    ['i32', '32 位有符号整数'], ['i64', '64 位有符号整数'], ['u32', '32 位无符号整数'],
+    ['u64', '64 位无符号整数'], ['usize', '指针大小无符号整数'], ['isize', '指针大小有符号整数'],
+    ['f32', '单精度浮点'], ['f64', '双精度浮点'], ['bool', '布尔'], ['char', '字符'],
+    ['String', '字符串'], ['Vec', '动态数组'], ['HashMap', '哈希映射'], ['HashSet', '哈希集合'],
+    ['BTreeMap', '有序映射'], ['BTreeSet', '有序集合'], ['Option', '可选值'], ['Result', '结果'],
+    ['Box', '堆分配'], ['Rc', '引用计数'], ['Arc', '原子引用计数'], ['println!', '输出并换行'],
+    ['print!', '输出'], ['eprintln!', '错误输出'], ['format!', '格式化字符串'], ['vec!', '创建向量'],
+    ['push', '追加元素'], ['pop', '弹出元素'], ['len', '长度'], ['is_empty', '是否为空'],
+    ['iter', '迭代器'], ['collect', '收集'], ['map', '映射'], ['filter', '过滤'], ['sum', '求和'],
+    ['min', '最小值'], ['max', '最大值'], ['sort', '排序'], ['sort_by', '自定义排序'],
+    ['binary_search', '二分查找'], ['contains', '包含'], ['insert', '插入'], ['remove', '删除'],
+    ['get', '读取'], ['unwrap', '取出或 panic'], ['expect', '取出或报错'], ['parse', '解析'],
+    ['to_string', '转字符串']
+  ];
+  const JS_KEYWORDS = [
+    'const', 'let', 'var', 'function', 'return', 'if', 'else', 'for', 'while', 'do', 'switch',
+    'case', 'break', 'continue', 'class', 'extends', 'new', 'this', 'try', 'catch', 'finally',
+    'throw', 'async', 'await', 'import', 'export', 'from', 'default', 'typeof', 'instanceof',
+    'in', 'of', 'null', 'undefined', 'true', 'false', 'static', 'yield', 'delete', 'void'
+  ];
+  const JS_COMPLETE = [
+    ['Array', '数组'], ['Object', '对象'], ['String', '字符串'], ['Number', '数字'], ['Boolean', '布尔'],
+    ['Map', '映射'], ['Set', '集合'], ['Promise', '异步 Promise'], ['Date', '日期'], ['RegExp', '正则'],
+    ['Math', '数学'], ['JSON', 'JSON 编解码'], ['console', '控制台'], ['length', '长度'],
+    ['push', '尾部添加'], ['pop', '尾部删除'], ['shift', '头部删除'], ['unshift', '头部添加'],
+    ['slice', '截取'], ['splice', '删除/插入'], ['map', '映射'], ['filter', '过滤'], ['reduce', '归约'],
+    ['forEach', '遍历'], ['find', '查找'], ['findIndex', '查找索引'], ['includes', '包含'],
+    ['indexOf', '索引'], ['join', '连接'], ['split', '切分'], ['sort', '排序'], ['reverse', '反转'],
+    ['concat', '拼接'], ['toString', '转字符串'], ['parseInt', '解析整数'], ['parseFloat', '解析浮点'],
+    ['isNaN', '是否 NaN'], ['setTimeout', '延时执行'], ['addEventListener', '监听事件'],
+    ['querySelector', '查询元素'], ['getElementById', '按 ID 查询']
+  ];
+  const OBJC_KEYWORDS = [
+    '@interface', '@implementation', '@end', '@property', '@synthesize', '@dynamic', '@protocol',
+    '@optional', '@required', '@public', '@private', '@protected', '@try', '@catch', '@finally',
+    '@throw', '@selector', '@encode', '@synchronize', 'id', 'instancetype', 'BOOL', 'SEL', 'Class',
+    'NSInteger', 'NSUInteger', 'CGFloat', 'YES', 'NO', 'nil', 'NULL'
+  ];
+  const OBJC_COMPLETE = [
+    ['NSString', '字符串'], ['NSMutableString', '可变字符串'], ['NSArray', '数组'],
+    ['NSMutableArray', '可变数组'], ['NSDictionary', '字典'], ['NSMutableDictionary', '可变字典'],
+    ['NSSet', '集合'], ['NSMutableSet', '可变集合'], ['NSNumber', '数字包装'], ['NSObject', '基类'],
+    ['NSLog', '日志输出'], ['alloc', '分配对象'], ['init', '初始化对象'], ['new', '创建对象'],
+    ['copy', '复制对象'], ['mutableCopy', '可变复制'], ['retain', '增加引用'], ['release', '释放对象'],
+    ['autorelease', '自动释放'], ['strong', '强引用'], ['weak', '弱引用'], ['assign', '赋值'],
+    ['nonatomic', '非原子'], ['atomic', '原子'], ['readwrite', '可读写'], ['readonly', '只读'],
+    ['getter', '读取方法'], ['setter', '设置方法'], ['length', '长度'], ['count', '元素个数'],
+    ['objectAtIndex', '按下标读取'], ['addObject', '添加对象'], ['removeObject', '删除对象'],
+    ['objectForKey', '按键读取'], ['setObject', '设置键值'], ['containsObject', '是否包含']
+  ];
+  const KOTLIN_KEYWORDS = [
+    'fun', 'val', 'var', 'class', 'object', 'interface', 'data', 'sealed', 'enum', 'companion',
+    'init', 'constructor', 'by', 'lazy', 'lateinit', 'open', 'override', 'abstract', 'final',
+    'private', 'protected', 'public', 'internal', 'package', 'import', 'return', 'if', 'else',
+    'when', 'for', 'while', 'do', 'try', 'catch', 'finally', 'throw', 'is', 'as', 'in', 'out',
+    'where', 'typealias', 'this', 'super', 'null', 'true', 'false'
+  ];
+  const KOTLIN_COMPLETE = [
+    ['Int', '整数'], ['Long', '长整数'], ['Short', '短整数'], ['Byte', '字节'], ['Float', '单精度浮点'],
+    ['Double', '双精度浮点'], ['Boolean', '布尔'], ['Char', '字符'], ['String', '字符串'],
+    ['Array', '数组'], ['List', '列表'], ['MutableList', '可变列表'], ['Set', '集合'],
+    ['MutableSet', '可变集合'], ['Map', '映射'], ['MutableMap', '可变映射'], ['Pair', '二元组'],
+    ['Triple', '三元组'], ['Sequence', '序列'], ['Result', '结果'], ['println', '输出并换行'],
+    ['print', '输出'], ['readLine', '读取一行'], ['listOf', '创建列表'], ['mutableListOf', '创建可变列表'],
+    ['mapOf', '创建映射'], ['mutableMapOf', '创建可变映射'], ['setOf', '创建集合'], ['arrayOf', '创建数组'],
+    ['forEach', '遍历'], ['map', '映射'], ['filter', '过滤'], ['fold', '折叠'], ['reduce', '归约'],
+    ['sorted', '排序'], ['sortedBy', '按字段排序'], ['sum', '求和'], ['minOrNull', '最小值'],
+    ['maxOrNull', '最大值'], ['first', '首元素'], ['last', '末元素'], ['contains', '包含'],
+    ['indexOf', '索引'], ['joinToString', '连接字符串'], ['toInt', '转整数'], ['toLong', '转长整数'],
+    ['toString', '转字符串'], ['let', '作用域函数'], ['also', '附加操作'], ['apply', '配置对象']
+  ];
   const C_SNIPPETS = [
     ['#include <stdio.h>', '标准输入输出头文件', 'snippet'],
     ['#include <stdlib.h>', '标准库头文件', 'snippet'],
@@ -544,7 +681,7 @@
   function getHighlightSpec(lang) {
     if (REGEX_CACHE[lang]) return REGEX_CACHE[lang];
     let spec;
-    if (lang === 'c' || lang === 'cpp' || lang === 'java') {
+    if (lang === 'c' || lang === 'cpp' || lang === 'c_clang' || lang === 'cpp_clang' || lang === 'java') {
       const kwAlt = lang === 'java' ? alt([...JAVA_KEYWORDS, ...JAVA_TYPES]) : KW_RE_C;
       const parts = [
         { re: '(^[ \\t]*#[^\\n]*)', cls: 'pp' },
@@ -645,7 +782,7 @@
       seen.add(label);
       items.push({ label, hint: hint || '标识符', kind });
     }
-    if (lang === 'c') {
+    if (lang === 'c' || lang === 'c_clang') {
       for (const w of C_KEYWORDS) add(w, HINTS[w] || '关键字', 'kw');
       for (const [n, h] of C_FUNCS) add(n, h, 'fn');
       for (const [n, h] of C_FUNCS_EXTRA) add(n, h, 'fn');
@@ -653,8 +790,9 @@
       for (const n of C_TYPES_EXTRA) add(n, 'C 标准整数 / 库类型', 'type');
       for (const [n, h] of C_CONSTANTS) add(n, h, 'type');
       for (const [n, h, k] of C_SNIPPETS) add(n, h, k || 'snippet');
+      for (const [n, h] of C_HEADERS) add('#include <' + n + '>', h + ' 头文件', 'snippet');
       add('main', '程序入口函数', 'fn');
-    } else if (lang === 'cpp') {
+    } else if (lang === 'cpp' || lang === 'cpp_clang') {
       for (const w of C_ALL_KEYWORDS) add(w, HINTS[w] || '关键字 / 类型', 'kw');
       for (const n of C_TYPES) add(n, 'C 类型', 'type');
       for (const n of C_TYPES_EXTRA) add(n, 'C 标准整数 / 库类型', 'type');
@@ -665,8 +803,10 @@
       for (const [n, h] of CPP_STL_EXTRA) add(n, h, 'fn');
       for (const [n, h, k] of CPP_SNIPPETS) add(n, h, k || 'snippet');
       for (const [n, h, k] of CPP_SNIPPETS_EXTRA) add(n, h, k || 'snippet');
+      for (const [n, h] of C_HEADERS) add('#include <' + n + '>', h + ' 头文件', 'snippet');
+      for (const [n, h] of CPP_HEADERS) add('#include <' + n + '>', h + ' 头文件', 'snippet');
       add('main', '程序入口函数', 'fn');
-    } else if (lang === 'python') {
+    } else if (lang === 'python' || lang === 'pypy3') {
       for (const w of PY_KEYWORDS) add(w, HINTS[w] || '关键字', 'kw');
       for (const [n, h] of PY_BUILTINS) add(n, h, 'fn');
       for (const [n, h] of PY_BUILTINS_EXTRA) add(n, h, 'fn');
@@ -686,6 +826,41 @@
       for (const w of GO_KEYWORDS) add(w, HINTS[w] || '关键字 / 预定义标识符', 'kw');
       for (const [n, h, k] of GO_COMPLETE) add(n, h, k || 'fn');
       add('main', '程序入口函数', 'fn');
+    } else if (lang === 'csharp') {
+      for (const w of CSHARP_KEYWORDS) add(w, 'C# 关键字', 'kw');
+      for (const [n, h] of CSHARP_COMPLETE) add(n, h, 'fn');
+      add('Main', '程序入口方法', 'fn');
+      add('Console.ReadLine()', '读取一行', 'snippet');
+      add('Console.WriteLine()', '输出并换行', 'snippet');
+    } else if (lang === 'rust') {
+      for (const w of RUST_KEYWORDS) add(w, 'Rust 关键字', 'kw');
+      for (const [n, h] of RUST_COMPLETE) add(n, h, 'fn');
+      add('fn main() {', '主函数模板', 'snippet');
+      add('let mut ', '可变变量声明', 'snippet');
+      add('match ', '模式匹配', 'snippet');
+    } else if (lang === 'javascript') {
+      for (const w of JS_KEYWORDS) add(w, 'JavaScript 关键字', 'kw');
+      for (const [n, h] of JS_COMPLETE) add(n, h, 'fn');
+      add('function ', '函数声明', 'snippet');
+      add('console.log()', '输出到控制台', 'snippet');
+      add('const ', '常量声明', 'snippet');
+      add('let ', '块级变量声明', 'snippet');
+    } else if (lang === 'objc') {
+      for (const w of OBJC_KEYWORDS) add(w, 'Objective-C 关键字 / 类型', 'kw');
+      for (const [n, h] of OBJC_COMPLETE) add(n, h, 'fn');
+      for (const [n, h] of C_HEADERS) add('#include <' + n + '>', h + ' 头文件', 'snippet');
+      for (const [n, h] of OBJC_HEADERS) add('#import <' + n + '>', h, 'snippet');
+      add('@interface ', '声明类', 'snippet');
+      add('@implementation ', '实现类', 'snippet');
+      add('@end', '结束声明 / 实现', 'snippet');
+      add('int main(int argc, const char * argv[]) {', '主函数模板', 'snippet');
+    } else if (lang === 'kotlin') {
+      for (const w of KOTLIN_KEYWORDS) add(w, 'Kotlin 关键字', 'kw');
+      for (const [n, h] of KOTLIN_COMPLETE) add(n, h, 'fn');
+      add('fun main() {', '主函数模板', 'snippet');
+      add('val ', '只读变量', 'snippet');
+      add('var ', '可变变量', 'snippet');
+      add('println()', '输出并换行', 'snippet');
     }
     COMP_CACHE[lang] = items;
     return items;
@@ -1448,7 +1623,7 @@
       if (state.suppress) return;
       if (explicit && ta.selectionStart !== ta.selectionEnd) { closePopup(); return; }
       const before = ta.value.slice(0, ta.selectionStart);
-      const hash = explicit && state.lang === 'cpp' && /#$/.test(before);
+      const hash = explicit && (state.lang === 'cpp' || state.lang === 'cpp_clang') && /#$/.test(before);
       const wm = /[A-Za-z_$][\w$]*$/.exec(before);
       const word = hash ? '#' : (wm ? wm[0] : '');
       const index = buildIndex(ta.value, state.lang);
@@ -1726,7 +1901,7 @@
     ta.addEventListener('input', (e) => {
       sync();
       if (state.suppress) return;
-      if (e.data === '#' && state.lang === 'cpp') {
+      if (e.data === '#' && (state.lang === 'cpp' || state.lang === 'cpp_clang')) {
         maybeComplete(true);
       } else if (e.data && /^[A-Za-z_$]$/.test(e.data)) {
         maybeComplete(false);

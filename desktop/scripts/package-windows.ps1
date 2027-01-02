@@ -52,7 +52,17 @@ OJqACM $version 对应源码说明
   Set-Content -Path (Join-Path $licDir 'SOURCE.txt') -Value $sourceText -Encoding UTF8
   Copy-Item (Join-Path $repo 'LICENSE') (Join-Path $installerDir 'license.txt') -Force
 
+  Write-Host '[2.5/5] 构建 update.exe'
+  $env:GOCACHE = Join-Path $repo '.work\go-cache'
+  $env:GOTMPDIR = Join-Path $repo '.work\go-tmp'
+  $env:GOTELEMETRY = 'off'
+  New-Item -ItemType Directory -Force $env:GOCACHE, $env:GOTMPDIR, $bin | Out-Null
+  & go build -trimpath -ldflags '-s -w' -o (Join-Path $bin 'update.exe') ./cmd/update
+  if ($LASTEXITCODE -ne 0) { throw 'update.exe 构建失败' }
+
   Write-Host '[3/5] wails build -nsis（生成 OJqACM.exe 与 NSIS 安装包）'
+  $env:OJQ_DATA_DIR = Join-Path $build 'build-data'
+  New-Item -ItemType Directory -Force $env:OJQ_DATA_DIR | Out-Null
   & $wails build -nsis -installscope user -webview2 download
   if ($LASTEXITCODE -ne 0) { throw 'wails build 失败' }
 }
@@ -73,6 +83,7 @@ if (Test-Path $stageRoot) { Remove-Item -Recurse -Force $stageRoot }
 $stageDir = Join-Path $stageRoot "OJqACM-$version-windows-amd64-portable"
 New-Item -ItemType Directory -Force $stageDir | Out-Null
 Copy-Item $exe (Join-Path $stageDir 'OJqACM.exe') -Force
+Copy-Item (Join-Path $bin 'update.exe') (Join-Path $stageDir 'update.exe') -Force
 Copy-Item (Join-Path $repo 'LICENSE') (Join-Path $stageDir 'LICENSE') -Force
 Copy-Item (Join-Path $repo 'THIRD_PARTY_NOTICE') (Join-Path $stageDir 'THIRD_PARTY_NOTICE') -Force
 Copy-Item (Join-Path $repo 'THIRD_PARTY_NOTICE_GO.md') (Join-Path $stageDir 'THIRD_PARTY_NOTICE_GO.md') -Force

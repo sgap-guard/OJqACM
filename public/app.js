@@ -141,8 +141,10 @@
   App.isGuest = function () { return !!S.online && !S.auth.user; };
 
   const LANGS = App.LANGS = {
-    c: { name: 'C', ext: 'c', digit: 1, required: true, pathKey: 'gcc' },
-    cpp: { name: 'C++', ext: 'cpp', digit: 2, required: true, pathKey: 'gpp' },
+    c: { name: 'C(gcc)', ext: 'c', digit: 1, required: true, pathKey: 'gcc' },
+    cpp: { name: 'C++(g++)', ext: 'cpp', digit: 2, required: true, pathKey: 'gpp' },
+    c_clang: { name: 'C(clang)', ext: 'c', digit: 35, required: false, pathKey: 'clang' },
+    cpp_clang: { name: 'C++(clang++)', ext: 'cpp', digit: 36, required: false, pathKey: 'clangpp' },
     java: { name: 'Java', ext: 'java', digit: 3, required: false, pathKey: 'javac' },
     python: { name: 'Python', ext: 'py', digit: 4, required: true, pathKey: 'python' },
     pypy3: { name: 'PyPy3', ext: 'py', digit: 5, required: false, pathKey: 'pypy3' },
@@ -176,7 +178,7 @@
     vala: { name: 'Vala', ext: 'vala', digit: 33, required: false, pathKey: 'valac' },
     asm: { name: '汇编', ext: 'asm', digit: 34, required: false, pathKey: 'nasm' }
   };
-  App.LANG_ORDER = ['c', 'cpp', 'java', 'python', 'pypy3', 'csharp', 'kotlin', 'scala', 'go', 'rust', 'swift', 'objc', 'd', 'pascal', 'ruby', 'php', 'javascript', 'typescript', 'racket', 'commonlisp', 'haskell', 'ocaml', 'lua', 'perl', 'awk', 'octave', 'r', 'ada', 'nim', 'prolog', 'mono', 'crystal', 'vala', 'asm'];
+  App.LANG_ORDER = ['c', 'cpp', 'c_clang', 'cpp_clang', 'java', 'python', 'pypy3', 'csharp', 'kotlin', 'scala', 'go', 'rust', 'swift', 'objc', 'd', 'pascal', 'ruby', 'php', 'javascript', 'typescript', 'racket', 'commonlisp', 'haskell', 'ocaml', 'lua', 'perl', 'awk', 'octave', 'r', 'ada', 'nim', 'prolog', 'mono', 'crystal', 'vala', 'asm'];
 
   // 首页默认展示 8 门最常用语言；设置页可改，最多 8 门。
   const DEFAULT_HOME_LANGS = ['c', 'cpp', 'java', 'python', 'go', 'rust', 'csharp', 'javascript'];
@@ -224,7 +226,9 @@
   const STD_FALLBACK = App.STD_FALLBACK = {
     c: ['gnu23', 'gnu17', 'gnu11'],
     cpp: ['gnu++26', 'gnu++23', 'gnu++20', 'gnu++17', 'gnu++14', 'gnu++11'],
-    java: ['17', '21', '27'],
+    c_clang: ['c23', 'c17', 'c11'],
+    cpp_clang: ['c++26', 'c++23', 'c++20', 'c++17', 'c++14', 'c++11'],
+    java: ['17', '21', '25', '27'],
     python: ['3.15'],
     pypy3: ['7.3'],
     csharp: ['10.0'],
@@ -314,15 +318,17 @@ function fmtTime(ms) {
   App.fmtTime = fmtTime; App.fmtMem = fmtMem; App.fmtDate = fmtDate; App.fmtDateShort = fmtDateShort;
   App.fmtClock = fmtClock; App.dayKey = dayKey;
   App.langName = function (lang) { return (LANGS[lang] || {}).name || lang || ''; };
-  App.supportsO2 = function (lang) { return lang === 'c' || lang === 'cpp'; };
+  App.supportsO2 = function (lang) { return lang === 'c' || lang === 'cpp' || lang === 'c_clang' || lang === 'cpp_clang'; };
   App.compileCommand = function (lang, std, o2, stackKB) {
     const opt = o2 !== false;
-    if (lang === 'c' || lang === 'cpp') {
-      const cc = lang === 'c' ? 'gcc' : 'g++';
-      const ext = lang === 'c' ? 'c' : 'cpp';
-      return cc + ' -std=' + std + (opt ? ' -O2' : '') + ' -pipe -finput-charset=UTF-8' +
-        (stackKB > 0 ? ' -Wl,--stack,' + (Number(stackKB) * 1024) : '') + ' Main.' + ext + ' -o main' +
-        (lang === 'c' ? ' -lm' : '');
+    if (lang === 'c' || lang === 'cpp' || lang === 'c_clang' || lang === 'cpp_clang') {
+      const clang = lang === 'c_clang' || lang === 'cpp_clang';
+      const isC = lang === 'c' || lang === 'c_clang';
+      const cc = isC ? (clang ? 'clang' : 'gcc') : (clang ? 'clang++' : 'g++');
+      const ext = isC ? 'c' : 'cpp';
+      return cc + ' -std=' + std + (clang ? ' -pedantic-errors' : '') + (opt ? ' -O2' : '') +
+        ' -pipe -finput-charset=UTF-8' + (stackKB > 0 ? ' -Wl,--stack,' + (Number(stackKB) * 1024) : '') +
+        ' Main.' + ext + ' -o main' + (isC ? ' -lm' : '');
     }
     if (lang === 'python') return 'python3 -X utf8 -m py_compile Main.py';
     if (lang === 'pypy3') return 'pypy3 Main.py';
@@ -955,6 +961,8 @@ function fmtTime(ms) {
   const FALLBACK_TEMPLATES = {
     c: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
     cpp: '#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n    \n    return 0;\n}\n',
+    c_clang: '#include <stdio.h>\n\nint main(void) {\n    \n    return 0;\n}\n',
+    cpp_clang: '#include <iostream>\n\nint main() {\n    std::ios::sync_with_stdio(false);\n    std::cin.tie(nullptr);\n    \n    return 0;\n}\n',
     python: 'import sys\n\ndef main():\n    data = sys.stdin.read().split()\n    \n\nif __name__ == "__main__":\n    main()\n',
     java: 'import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        Scanner sc = new Scanner(System.in);\n        \n    }\n}\n',
     go: 'package main\n\nimport (\n    "bufio"\n    "fmt"\n    "os"\n)\n\nfunc main() {\n    in := bufio.NewReader(os.Stdin)\n    out := bufio.NewWriter(os.Stdout)\n    defer out.Flush()\n    _ = in\n    _ = out\n    fmt.Println()\n}\n'

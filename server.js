@@ -539,11 +539,11 @@ function standardsFor(lang) {
   return ENV.compilers[lang].standards || [];
 }
 
-// C++ 按列表从新到旧实测；请求的最高标准不可用时，自动使用下一档可用标准。
-// 其他语言保持既有选择逻辑。
+// C/C++ 按列表从新到旧实测；请求的最高标准不可用时，自动使用下一档可用标准。
+// gcc/g++ 与 clang/clang++ 共用该降级逻辑；其他语言保持既有选择逻辑。
 function resolveStandard(lang, requested) {
-  if (lang !== 'cpp') return requested;
-  const standards = standardsFor('cpp');
+  if (lang !== 'c' && lang !== 'cpp' && lang !== 'c_clang' && lang !== 'cpp_clang') return requested;
+  const standards = standardsFor(lang);
   const selected = standards.find((s) => s.id === requested);
   if (!selected || selected.ok !== false) return requested;
   const fallback = standards.find((s) => s.ok !== false);
@@ -717,7 +717,7 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/ping' && req.method === 'GET') {
-    return json(res, { ok: true, name: 'OJqACM', version: '1.5.3', port: PORT });
+    return json(res, { ok: true, name: 'OJqACM', version: '1.5.5-alpha1', port: PORT });
   }
 
   if (p === '/api/env' && req.method === 'GET') {
@@ -889,7 +889,7 @@ async function handleApi(req, res, url) {
     if (!code.trim()) bad(400, '代码不能为空');
     const overLimit = checkCodeLimit(problem, code);
     if (overLimit) bad(400, overLimit);
-    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp');
+    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp' || lang === 'c_clang' || lang === 'cpp_clang');
     const user = userName;
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再提交');
     let listId = safeString(body.listId, 20);
@@ -953,7 +953,7 @@ async function handleApi(req, res, url) {
     if (!runTests.length) bad(400, '没有可运行的样例，请输入自定义输入');
     const base = problem || { timeLimit: 2000, memoryLimit: 256, strictOutput: false };
     if (judge.queueLength() > 60) bad(429, '判题队列已满，请稍后再试');
-    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp');
+    const o2 = body.o2 !== false && (lang === 'c' || lang === 'cpp' || lang === 'c_clang' || lang === 'cpp_clang');
     const result = await judge.runOnce({
       problem: { ...base, runTests },
       lang, std, o2, code
@@ -1245,7 +1245,7 @@ async function handleApi(req, res, url) {
   if (p === '/api/templates' && req.method === 'PUT') {
     const body = await readJSON(req);
     const out = {};
-    for (const k of ['c', 'cpp', 'python', 'java', 'go']) {
+    for (const k of Object.keys(judge.LANGS)) {
       if (typeof body[k] === 'string') out[k] = body[k].slice(0, 200000);
     }
     store.state.templates = { ...store.state.templates, ...out };

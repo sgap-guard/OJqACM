@@ -281,12 +281,12 @@ func (j *Judge) StandardsFor(lang string) []map[string]any {
 	return out
 }
 
-// ResolveStandard C++ 请求的最高标准不可用时自动使用下一档可用标准（与 Node resolveStandard 一致）。
+// ResolveStandard C/C++ 请求的最高标准不可用时自动使用下一档可用标准（与 Node resolveStandard 一致）。
 func (j *Judge) ResolveStandard(lang, requested string) string {
-	if lang != "cpp" {
+	if !isCxxLangKey(lang) {
 		return requested
 	}
-	standards := j.StandardsFor("cpp")
+	standards := j.StandardsFor(lang)
 	var selected map[string]any
 	for _, s := range standards {
 		if asString(s, "id") == requested {

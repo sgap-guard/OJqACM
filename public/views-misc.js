@@ -357,10 +357,48 @@
       '<li>判题会编译并运行提交代码，不构成恶意代码沙箱；只运行你信任的代码。</li>' +
       '<li>外部题源、AI 编题与站外 Cookie 均为实验性功能，请遵守目标网站条款与版权要求。</li>' +
       '<li>项目以 GPL-3.0-or-later 发布；字体与第三方组件的许可见 README 与 <span class="mono">third-party.md</span>。</li></ul></div></div>' +
+      '<div class="settings-card"><div class="settings-title">检查更新</div>' +
+      '<div class="field"><label>下载源</label><select id="updateSource" class="select">' +
+      '<option value="atomgit">AtomGit</option><option value="gitee">Gitee</option><option value="github">GitHub</option>' +
+      '</select></div>' +
+      '<div class="actions-row"><button class="btn primary" id="updateBtn">检查更新</button>' +
+      '<span id="updateStatus" class="small muted"></span></div>' +
+      '<div class="small muted">仅 Windows 桌面端；新版本会调用更新程序并重启主程序。</div></div>' +
       '<div class="settings-card"><div class="settings-title">仓库与反馈</div>' +
       '<div class="md"><p>仓库：<a href="https://atomgit.com/sgap_guard/OJqACM" target="_blank" rel="noopener">https://atomgit.com/sgap_guard/OJqACM</a></p>' +
       '<p>本页面与项目均由 AI 参与生成，属于 vibe coding 实践；欢迎在 AtomGit 提交 Issue / PR。</p></div></div>'
     );
+    const updateSource = App.$('#updateSource');
+    const updateBtn = App.$('#updateBtn');
+    const updateStatus = App.$('#updateStatus');
+    try { updateSource.value = localStorage.getItem('ojq.updateSource') || 'atomgit'; } catch (e) { /* ignore */ }
+    updateSource.addEventListener('change', function () {
+      try { localStorage.setItem('ojq.updateSource', updateSource.value); } catch (e) { /* ignore */ }
+    });
+    updateBtn.addEventListener('click', async function () {
+      updateBtn.disabled = true;
+      updateStatus.textContent = '检查中…';
+      try {
+        const info = await App.api('/api/update', { method: 'POST', body: JSON.stringify({ source: updateSource.value }) });
+        if (!info.available) {
+          updateStatus.textContent = '暂无可用更新';
+          App.toast('暂无可用更新', 'ok');
+          return;
+        }
+        if (!window.confirm('发现新版本 v' + info.latest + '，是否下载并更新？')) {
+          updateStatus.textContent = '';
+          return;
+        }
+        updateStatus.textContent = '正在下载更新…';
+        await App.api('/api/update', { method: 'POST', body: JSON.stringify({ source: updateSource.value, apply: true }) });
+        updateStatus.textContent = '更新程序已启动，主程序即将退出…';
+      } catch (e) {
+        updateStatus.textContent = '';
+        App.toast(e.message || '检查更新失败', 'err');
+      } finally {
+        updateBtn.disabled = false;
+      }
+    });
   });
 
   App.route('settings', async function () {
@@ -474,7 +512,7 @@
       '</div></div>' +
       '<div class="actions-row"><button class="btn small primary" id="savePathsBtn"' + (S.online ? '' : ' disabled') + '>保存路径并重新检测</button>' +
       '<button class="btn small" id="redetectBtn"' + (S.online ? '' : ' disabled') + '>仅重新检测（清空自定义路径）</button>' +
-      '<span class="small muted">平台：' + esc(env.platform || '') + ' ' + esc(env.arch || '') + ' · Linux 默认使用 /usr/bin/gcc、g++、python3 等。</span></div></div>' +
+      '<span class="small muted">平台：' + esc(env.platform || '') + ' ' + esc(env.arch || '') + ' · Linux 默认使用 /usr/bin/gcc、g++、clang、clang++、python3 等。</span></div></div>' +
 
       sandboxCardHTML(S.sandbox) +
 

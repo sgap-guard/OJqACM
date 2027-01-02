@@ -200,7 +200,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request) {
 			o2 = false
 		}
 	}
-	o2 = o2 && (lang == "c" || lang == "cpp")
+	o2 = o2 && (lang == "c" || lang == "cpp" || lang == "c_clang" || lang == "cpp_clang")
 	if h.judge.QueueLength() > judgeQueueMax {
 		writeErr(w, http.StatusTooManyRequests, "判题队列已满，请稍后再提交")
 		return
@@ -351,7 +351,7 @@ func (h *Handler) run(w http.ResponseWriter, r *http.Request) {
 			o2 = false
 		}
 	}
-	o2 = o2 && (lang == "c" || lang == "cpp")
+	o2 = o2 && (lang == "c" || lang == "cpp" || lang == "c_clang" || lang == "cpp_clang")
 	result := h.judge.RunOnce(&judge.RunPayload{
 		Problem: base, RunTests: runTests, Lang: lang, Std: std, Code: code, O2: o2,
 	})

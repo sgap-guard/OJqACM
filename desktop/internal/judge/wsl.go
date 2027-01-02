@@ -201,7 +201,7 @@ keeper1=$(systemctl is-active isolate-cg-keeper.service 2>/dev/null)
 keeper2=$(systemctl is-active isolate.service 2>/dev/null)
 echo "keeper1=$keeper1"
 echo "keeper2=$keeper2"
-for c in gcc g++ python3 javac java go; do
+for c in gcc g++ clang clang++ python3 javac java go; do
   p=$(command -v "$c" 2>/dev/null)
   if [ -n "$p" ]; then
     rp=$(readlink -f "$p" 2>/dev/null)
@@ -375,6 +375,8 @@ func (j *Judge) probeWSLLocked(force bool) {
 
 	j.wsl.Tools["gcc"] = kv["tool:gcc"]
 	j.wsl.Tools["g++"] = kv["tool:g++"]
+	j.wsl.Tools["clang"] = kv["tool:clang"]
+	j.wsl.Tools["clang++"] = kv["tool:clang++"]
 	j.wsl.Tools["python3"] = kv["tool:python3"]
 	j.wsl.Tools["javac"] = kv["tool:javac"]
 	j.wsl.Tools["java"] = kv["tool:java"]

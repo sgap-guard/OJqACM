@@ -375,6 +375,20 @@ func detect(cfgPaths map[string]string) map[string]any {
 		unixPath(isWin, "/usr/bin/g++"),
 		unixPath(isWin, "/usr/local/bin/g++"),
 	}, "g++")
+	clang := r.firstWithWhich(cfgPaths["clang"], []string{
+		winPath(isWin, "D:\\Program Files\\LLVM\\bin\\clang.exe"),
+		winPath(isWin, "C:\\Program Files\\LLVM\\bin\\clang.exe"),
+		winPath(isWin, "D:\\mingw64\\bin\\clang.exe"),
+		unixPath(isWin, "/usr/bin/clang"),
+		unixPath(isWin, "/usr/local/bin/clang"),
+	}, "clang")
+	clangpp := r.firstWithWhich(cfgPaths["clangpp"], []string{
+		winPath(isWin, "D:\\Program Files\\LLVM\\bin\\clang++.exe"),
+		winPath(isWin, "C:\\Program Files\\LLVM\\bin\\clang++.exe"),
+		winPath(isWin, "D:\\mingw64\\bin\\clang++.exe"),
+		unixPath(isWin, "/usr/bin/clang++"),
+		unixPath(isWin, "/usr/local/bin/clang++"),
+	}, "clang++")
 	python := r.firstWithWhich(cfgPaths["python"], []string{
 		winPath(isWin, "D:\\Program Files\\Python315\\python.exe"),
 		winPath(isWin, "D:\\Program Files\\Python315\\python3.exe"),
@@ -415,21 +429,30 @@ func detect(cfgPaths map[string]string) map[string]any {
 		{"gnu++26", "GNU C++26"}, {"gnu++23", "GNU C++23"}, {"gnu++20", "GNU C++20"},
 		{"gnu++17", "GNU C++17"}, {"gnu++14", "GNU C++14"}, {"gnu++11", "GNU C++11"},
 	}
+	clangCStdDefs := []struct{ id, label string }{
+		{"c23", "ISO C23"}, {"c17", "ISO C17"}, {"c11", "ISO C11"},
+	}
+	clangCppStdDefs := []struct{ id, label string }{
+		{"c++26", "ISO C++26"}, {"c++23", "ISO C++23"}, {"c++20", "ISO C++20"},
+		{"c++17", "ISO C++17"}, {"c++14", "ISO C++14"}, {"c++11", "ISO C++11"},
+	}
 	javaReleaseDefs := []struct {
 		id, label string
 		rel       int
 	}{
-		{"17", "Java 17", 17}, {"21", "Java 21", 21}, {"27", "Java 27", 27},
+		{"17", "Java 17", 17}, {"21", "Java 21", 21}, {"25", "Java 25", 25}, {"27", "Java 27", 27},
 	}
 
 	// 版本与标准探测并发执行（各编译器/标准互不依赖）；order 保持不变。
 	cStdOK := make([]bool, len(cStdDefs))
 	cppStdOK := make([]bool, len(cppStdDefs))
+	clangCStdOK := make([]bool, len(clangCStdDefs))
+	clangCppStdOK := make([]bool, len(clangCppStdDefs))
 	javaRelOK := make([]bool, len(javaReleaseDefs))
 	var (
-		probeWG                             sync.WaitGroup
-		gccVer, gppVer, javacVer, gdbVerRaw string
-		pyVersionRaw, goVersionRaw          string
+		probeWG                                                   sync.WaitGroup
+		gccVer, gppVer, clangVer, clangppVer, javacVer, gdbVerRaw string
+		pyVersionRaw, goVersionRaw                                string
 	)
 	for i, s := range cStdDefs {
 		probeWG.Add(1)
@@ -445,6 +468,20 @@ func detect(cfgPaths map[string]string) map[string]any {
 			cppStdOK[i] = testCppStandard(r, gpp, id)
 		}(i, s.id)
 	}
+	for i, s := range clangCStdDefs {
+		probeWG.Add(1)
+		go func(i int, id string) {
+			defer probeWG.Done()
+			clangCStdOK[i] = testCStandard(r, clang, id)
+		}(i, s.id)
+	}
+	for i, s := range clangCppStdDefs {
+		probeWG.Add(1)
+		go func(i int, id string) {
+			defer probeWG.Done()
+			clangCppStdOK[i] = testCppStandard(r, clangpp, id)
+		}(i, s.id)
+	}
 	for i, s := range javaReleaseDefs {
 		probeWG.Add(1)
 		go func(i int, rel int) {
@@ -452,9 +489,11 @@ func detect(cfgPaths map[string]string) map[string]any {
 			javaRelOK[i] = testJavaRelease(r, javac, rel)
 		}(i, s.rel)
 	}
-	probeWG.Add(6)
+	probeWG.Add(8)
 	go func() { defer probeWG.Done(); gccVer = r.versionOf(gcc, []string{"--version"}) }()
 	go func() { defer probeWG.Done(); gppVer = r.versionOf(gpp, []string{"--version"}) }()
+	go func() { defer probeWG.Done(); clangVer = r.versionOf(clang, []string{"--version"}) }()
+	go func() { defer probeWG.Done(); clangppVer = r.versionOf(clangpp, []string{"--version"}) }()
 	go func() { defer probeWG.Done(); javacVer = r.versionOf(javac, []string{"-version"}) }()
 	go func() { defer probeWG.Done(); gdbVerRaw = r.versionOf(gdb, []string{"--version"}) }()
 	go func() { defer probeWG.Done(); pyVersionRaw = r.versionOf(python, []string{"--version"}) }()
@@ -470,7 +509,7 @@ func detect(cfgPaths map[string]string) map[string]any {
 	probes := map[string]*langProbe{}
 	var langWG sync.WaitGroup
 	for _, id := range langs.Order {
-		if id == "c" || id == "cpp" || id == "python" || id == "java" || id == "go" {
+		if id == "c" || id == "cpp" || id == "c_clang" || id == "cpp_clang" || id == "python" || id == "java" || id == "go" {
 			continue
 		}
 		meta := langs.ByID[id]
@@ -541,6 +580,14 @@ func detect(cfgPaths map[string]string) map[string]any {
 	for i, s := range cppStdDefs {
 		cppStandards = append(cppStandards, map[string]any{"id": s.id, "label": s.label, "ok": cppStdOK[i]})
 	}
+	clangCStandards := make([]map[string]any, 0, len(clangCStdDefs))
+	for i, s := range clangCStdDefs {
+		clangCStandards = append(clangCStandards, map[string]any{"id": s.id, "label": s.label, "ok": clangCStdOK[i]})
+	}
+	clangCppStandards := make([]map[string]any, 0, len(clangCppStdDefs))
+	for i, s := range clangCppStdDefs {
+		clangCppStandards = append(clangCppStandards, map[string]any{"id": s.id, "label": s.label, "ok": clangCppStdOK[i]})
+	}
 	javaStandards := make([]map[string]any, 0, len(javaReleaseDefs))
 	for i, s := range javaReleaseDefs {
 		javaStandards = append(javaStandards, map[string]any{"id": s.id, "label": s.label, "ok": javaRelOK[i]})
@@ -578,6 +625,8 @@ func detect(cfgPaths map[string]string) map[string]any {
 
 	put("c", map[string]any{"ok": gcc != "", "path": gcc, "version": gccVer, "standards": cStandards, "tool": "gcc"})
 	put("cpp", map[string]any{"ok": gpp != "", "path": gpp, "version": gppVer, "standards": cppStandards, "tool": "g++"})
+	put("c_clang", map[string]any{"ok": clang != "", "path": clang, "version": clangVer, "standards": clangCStandards, "tool": "clang"})
+	put("cpp_clang", map[string]any{"ok": clangpp != "", "path": clangpp, "version": clangppVer, "standards": clangCppStandards, "tool": "clang++"})
 	put("java", map[string]any{
 		"ok": javac != "" && java != "", "path": javac, "javaPath": java, "javacPath": javac,
 		"version": javacVer, "standards": javaStandards, "tool": "javac",

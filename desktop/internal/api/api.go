@@ -86,6 +86,7 @@ func New(d Deps) *Handler {
 	mux.HandleFunc("PUT /api/config", h.configPut)
 	mux.HandleFunc("GET /api/templates", h.templatesGet)
 	mux.HandleFunc("PUT /api/templates", h.templatesPut)
+	mux.HandleFunc("POST /api/update", h.update)
 	mux.HandleFunc("/api/drafts", h.drafts)
 	mux.HandleFunc("POST /api/uploads", h.uploadCreate)
 	mux.HandleFunc("GET /uploads/{name}", h.uploadGet)
@@ -432,7 +433,7 @@ func (h *Handler) templatesPut(w http.ResponseWriter, r *http.Request) {
 		if st.Templates == nil {
 			st.Templates = map[string]any{}
 		}
-		for _, k := range []string{"c", "cpp", "python", "java", "go"} {
+		for _, k := range langs.Order {
 			if v, ok := b[k].(string); ok {
 				st.Templates[k] = safeString(v, 200000)
 			}
